@@ -402,6 +402,11 @@ function buildHtmlDocument(
     color: #ef4444;
   }
 
+  /* Disable entrance animations during static screenshot capture so popovers render at full opacity */
+  .smart-red-popover {
+    animation: none !important;
+  }
+
   ${stylesCss}
 </style>
 </head>
@@ -679,7 +684,7 @@ async function main() {
 
   const themes: Array<'dark' | 'light'> = opts.theme === 'both' ? ['dark', 'light'] : [opts.theme];
   const shotWidth = opts.width * 3 + 100;
-  const shotHeight = 1720;
+  const shotHeight = 1800;
   let lastShotPath = '';
 
   for (const theme of themes) {
