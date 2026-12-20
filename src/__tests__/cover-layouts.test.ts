@@ -189,15 +189,32 @@ describe("rendering all cover layouts (Shadow DOM and Light DOM)", () => {
   });
 
   test("rejects unsafe javascript: coverImage URLs in split layout", () => {
-    const el = document.createElement("div");
-    layoutTitleCover(el, {
-      title: "安全图片测试",
+    for (const unsafe of [
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "data:image/svg+xml,<svg onload=alert(1)>",
+      "ftp://example.com/a.png",
+    ]) {
+      const el = document.createElement("div");
+      layoutTitleCover(el, {
+        title: "安全图片测试",
+        coverLayout: "split",
+        coverImage: unsafe,
+      });
+      expect(el.querySelector(".cover-split-media")).toBeNull();
+      expect(el.querySelector(".cover-split-hero")?.classList.contains("has-media")).toBe(false);
+      expect(el.querySelector(".cover-split-hero .cover-title")).not.toBeNull();
+    }
+
+    const okEl = document.createElement("div");
+    layoutTitleCover(okEl, {
+      title: "允许图片测试",
       coverLayout: "split",
-      coverImage: "javascript:alert(1)",
+      coverImage: "data:image/png;base64,AAAA",
     });
-    expect(el.querySelector(".cover-split-media")).toBeNull();
-    expect(el.querySelector(".cover-split-hero")?.classList.contains("has-media")).toBe(false);
-    expect(el.querySelector(".cover-split-hero .cover-title")).not.toBeNull();
+    expect(okEl.querySelector(".cover-split-media")?.getAttribute("src")).toBe(
+      "data:image/png;base64,AAAA"
+    );
   });
 });
 

@@ -238,6 +238,19 @@ describe("extractFrontmatterMeta", () => {
     });
   });
 
+  test("preserves commas inside quoted flow-array tags", () => {
+    expect(
+      extractFrontmatterMeta('---\ntags: ["AI, 组织", "工具"]\n---\n')
+    ).toEqual({
+      series: "AI, 组织",
+    });
+    expect(
+      extractFrontmatterMeta("---\ntags: ['效率, 复盘', '杂记']\n---\n")
+    ).toEqual({
+      series: "效率, 复盘",
+    });
+  });
+
   test("returns empty object when frontmatter is missing or empty", () => {
     expect(extractFrontmatterMeta("# No frontmatter\n\nBody")).toEqual({});
     expect(extractFrontmatterMeta("---\n\n---\n")).toEqual({});

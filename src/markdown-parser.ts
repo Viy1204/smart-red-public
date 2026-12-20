@@ -31,18 +31,43 @@ function normalizeCoverValue(raw: string): string {
   return val;
 }
 
+function firstCommaItem(raw: string): string {
+  let quote: '"' | "'" | null = null;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (quote) {
+      if (ch === '\\' && quote === '"') {
+        i++;
+        continue;
+      }
+      if (ch === quote) {
+        if (quote === "'" && raw[i + 1] === "'") {
+          i++;
+          continue;
+        }
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === ',') {
+      return raw.slice(0, i);
+    }
+  }
+  return raw;
+}
+
 function parseYamlFirstTag(rawValue: string, followingLines: string[]): string {
   const trimmed = rawValue.trim();
   if (trimmed.startsWith('[')) {
     if (!trimmed.endsWith(']')) return '';
     const inner = trimmed.slice(1, -1).trim();
     if (!inner) return '';
-    const first = inner.split(',')[0] ?? '';
-    return normalizeYamlValue(first);
+    return normalizeYamlValue(firstCommaItem(inner));
   }
   if (trimmed) {
-    const first = trimmed.includes(',') ? trimmed.split(',')[0] : trimmed;
-    return normalizeYamlValue(first);
+    return normalizeYamlValue(firstCommaItem(trimmed));
   }
   for (const line of followingLines) {
     if (!line.trim() || line.trim().startsWith('#')) continue;
