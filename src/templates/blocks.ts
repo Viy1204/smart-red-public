@@ -117,7 +117,7 @@ export function renderCodeBlock(block: SemanticBlock): string {
   return `<figure class="code-block"><figcaption>${escapeHtml(language)}</figcaption><pre>${rows.join("")}</pre></figure>`;
 }
 
-type CalloutKind = "tip" | "warning" | "quote" | "note";
+export type CalloutKind = "tip" | "warning" | "quote" | "note";
 
 const CALLOUT_KIND_MAP: Record<string, { kind: CalloutKind; defaultTitle: string }> = {
   tip: { kind: "tip", defaultTitle: "提示" },
@@ -132,6 +132,16 @@ const CALLOUT_KIND_MAP: Record<string, { kind: CalloutKind; defaultTitle: string
   quote: { kind: "quote", defaultTitle: "引用" },
   cite: { kind: "quote", defaultTitle: "引用" },
 };
+
+export function resolveCalloutMeta(rawType: string): { kind: CalloutKind; defaultTitle: string } {
+  return CALLOUT_KIND_MAP[rawType.trim().toLowerCase()] ?? { kind: "note", defaultTitle: "备忘" };
+}
+
+export function isQuoteCardPage(blocks: SemanticBlock[]): boolean {
+  const meaningful = blocks.filter((b) => b.type !== BlockType.Spacer);
+  return meaningful.length === 1 && meaningful[0].type === BlockType.Blockquote &&
+    stripInlineMarkdown(meaningful[0].content).length <= 180;
+}
 
 function renderCallout(block: SemanticBlock): string {
   const rawType =
