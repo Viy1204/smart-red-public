@@ -7,7 +7,15 @@ export const FRESH_TEMPLATE_ID = 'fresh-editorial';
 // These templates carry a complete palette and type pairing. The global
 // custom theme is ignored for them so the design stays recognizable; font
 // size, chrome size and paragraph spacing still follow the shared controls.
-const OWN_PALETTE_TEMPLATES = new Set(['fresh-editorial', 'data-brief', 'letter', 'dossier']);
+const OWN_PALETTE_TEMPLATES = new Set([
+  'swiss-gallery',
+  'chromatic-poster',
+  'ink-editorial',
+  'fresh-editorial',
+  'data-brief',
+  'letter',
+  'dossier',
+]);
 
 export function usesOwnPalette(templateId: string | undefined): boolean {
   return !!templateId && OWN_PALETTE_TEMPLATES.has(templateId);

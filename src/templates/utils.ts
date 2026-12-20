@@ -1,4 +1,7 @@
 export type TemplateId =
+  | "swiss-gallery"
+  | "chromatic-poster"
+  | "ink-editorial"
   | "fresh-editorial"
   | "data-brief"
   | "letter"

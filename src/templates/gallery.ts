@@ -17,6 +17,13 @@ import {
 } from "./utils";
 import { HEADER_RESERVE_BASE_PX, FOOTER_CONTENT_RESERVE_PX } from "../template-renderer";
 import { FRESH_DESIGN, DEFAULT_FRESH_READING, freshHeadingSizes } from "../typography";
+import {
+  swissGalleryTemplate,
+  chromaticPosterTemplate,
+  inkEditorialTemplate,
+} from "./presets/flagship";
+
+export { swissGalleryTemplate, chromaticPosterTemplate, inkEditorialTemplate };
 
 const SYSTEM_SANS = `-apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
 const SYSTEM_SERIF = `"Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif`;
@@ -1937,9 +1944,9 @@ export const dataBriefTemplate = makeTemplate({
 }
 .sr-data-brief-card blockquote {
   border: 0;
-  border-left: 8px solid var(--accent);
+  border-left: 4px solid var(--accent);
   background: var(--quote-bg);
-  padding: 22px 26px;
+  padding: 20px 24px;
   font-family: var(--sans);
   font-size: var(--quote-size);
 }
@@ -1958,14 +1965,25 @@ export const dataBriefTemplate = makeTemplate({
   border-radius: 1px;
 }
 .sr-data-brief-card ol li::before { font-weight: 700; }
-.sr-data-brief-card table { border-top: 3px solid var(--accent); font-size: 0.78em; }
+.sr-data-brief-card table {
+  border-top: 2px solid var(--accent);
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.78em;
+}
+.sr-data-brief-card th,
+.sr-data-brief-card td {
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--hairline);
+}
 .sr-data-brief-card th {
   font-family: var(--mono);
   font-size: 0.72em;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  border-bottom: 1px solid var(--rule);
 }
-.sr-data-brief-card td { border-left: 0; border-right: 0; }
 .sr-data-brief-card .code-block { border-left: 6px solid var(--accent); }
 .sr-data-brief-card .cover-title { letter-spacing: 0; }
 .sr-data-brief-card .cover-flow::before {
@@ -2385,6 +2403,9 @@ export const freshEditorialTemplate = makeTemplate({
 });
 
 export const templates = [
+  swissGalleryTemplate,
+  chromaticPosterTemplate,
+  inkEditorialTemplate,
   freshEditorialTemplate,
   dataBriefTemplate,
   letterTemplate,
@@ -2413,6 +2434,9 @@ export const templates = [
 ] as const;
 
 export const templateMap: Record<TemplateId, Template> = {
+  "swiss-gallery": swissGalleryTemplate,
+  "chromatic-poster": chromaticPosterTemplate,
+  "ink-editorial": inkEditorialTemplate,
   "fresh-editorial": freshEditorialTemplate,
   "data-brief": dataBriefTemplate,
   letter: letterTemplate,

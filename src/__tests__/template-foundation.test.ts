@@ -168,7 +168,7 @@ describe("Domain-split template utils modules and facade re-exports", () => {
 
 describe("Template capability metadata", () => {
   test("every template declares valid category, paletteMode, typographyMode, and defaultCoverLayout", () => {
-    expect(templates).toHaveLength(25);
+    expect(templates).toHaveLength(28);
 
     for (const template of templates) {
       expect(template.category).toBeDefined();
@@ -186,7 +186,15 @@ describe("Template capability metadata", () => {
   });
 
   test("semantic palette, scaled typography, and brand categories match template capabilities", () => {
-    const semanticIds = ["fresh-editorial", "data-brief", "letter", "dossier"] as const;
+    const semanticIds = [
+      "swiss-gallery",
+      "chromatic-poster",
+      "ink-editorial",
+      "fresh-editorial",
+      "data-brief",
+      "letter",
+      "dossier",
+    ] as const;
     for (const id of semanticIds) {
       expect(templateMap[id].paletteMode).toBe("semantic");
     }
@@ -197,9 +205,17 @@ describe("Template capability metadata", () => {
       }
     }
 
-    expect(templateMap["fresh-editorial"].typographyMode).toBe("scaled");
+    const scaledIds = [
+      "swiss-gallery",
+      "chromatic-poster",
+      "ink-editorial",
+      "fresh-editorial",
+    ] as const;
+    for (const id of scaledIds) {
+      expect(templateMap[id].typographyMode).toBe("scaled");
+    }
     for (const template of templates) {
-      if (template.name !== "fresh-editorial") {
+      if (!scaledIds.includes(template.name as (typeof scaledIds)[number])) {
         expect(template.typographyMode).toBe("fixed");
       }
     }

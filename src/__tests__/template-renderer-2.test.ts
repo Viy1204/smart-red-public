@@ -31,6 +31,9 @@ describe("Template switching", () => {
 
     expect(classNames).toEqual(
       [
+        "sr-swiss-gallery-card",
+        "sr-chromatic-poster-card",
+        "sr-ink-editorial-card",
         "sr-fresh-editorial-card",
         "sr-data-brief-card",
         "sr-letter-card",
@@ -61,8 +64,11 @@ describe("Template switching", () => {
   });
 
   test("ships every polished template", () => {
-    expect(templates.length).toBe(25);
+    expect(templates.length).toBe(28);
     expect(templates.map((template) => template.name)).toEqual([
+      "swiss-gallery",
+      "chromatic-poster",
+      "ink-editorial",
       "fresh-editorial",
       "data-brief",
       "letter",
