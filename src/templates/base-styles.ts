@@ -321,12 +321,10 @@ th {
   font-weight: 900;
   color: var(--h1-color, var(--heading));
   line-height: 1.26;
-  letter-spacing: 0.02em;
-  text-wrap: balance;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  letter-spacing: 0;
+  text-wrap: normal;
+  display: block;
+  overflow: visible;
 }
 .cover-underline {
   width: 220px;

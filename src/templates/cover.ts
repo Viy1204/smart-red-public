@@ -11,6 +11,7 @@ import { VERIFIED_BADGE_SVG } from "./chrome";
 // --- Cover page (big-type title card) ---
 
 export const COVER_TITLE_MIN_PX = 84;
+export const COVER_TITLE_FIT_MIN_PX = 56;
 export const COVER_TITLE_MAX_PX = 150;
 
 export function resolveCoverLayout(
@@ -139,7 +140,7 @@ export function coverTitleFontSize(title: string, availWidth = 920): number {
 export function fitCoverTitle(
   titleEl: HTMLElement,
   boxEl: HTMLElement,
-  minPx = COVER_TITLE_MIN_PX,
+  minPx = COVER_TITLE_FIT_MIN_PX,
   maxPx = COVER_TITLE_MAX_PX
 ): void {
   const boxWidth = boxEl.clientWidth;
@@ -152,30 +153,40 @@ export function fitCoverTitle(
   const ceiling = Math.min(maxPx, Number.isFinite(seeded) && seeded > 0 ? seeded : maxPx);
   const maxTitleHeight = boxHeight * 0.62;
   const lineEls = Array.from(titleEl.querySelectorAll<HTMLElement>(".cover-title-line"));
-  const linesFitWithoutWrap = (): boolean => {
+  const linesFitWithoutWrap = (fontSize: number): boolean => {
     if (lineEls.length === 0) return true;
     const prevWhiteSpaces = lineEls.map((lineEl) => lineEl.style.whiteSpace);
+    let nowrapFits = true;
     try {
       for (const lineEl of lineEls) {
         lineEl.style.whiteSpace = "nowrap";
       }
-      return lineEls.every((lineEl) => lineEl.scrollWidth <= boxWidth + 1);
+      // Leave a 2px safety margin for subpixel serif kerning.
+      nowrapFits = lineEls.every((lineEl) => lineEl.scrollWidth <= boxWidth - 2);
     } finally {
       lineEls.forEach((lineEl, index) => {
         lineEl.style.whiteSpace = prevWhiteSpaces[index];
       });
     }
+    if (!nowrapFits) return false;
+    return lineEls.every((lineEl) => {
+      const lineHeight = lineEl.getBoundingClientRect().height;
+      return lineHeight <= 0 || lineHeight <= fontSize * 1.65;
+    });
   };
   const fits = (fontSize: number): boolean => {
     titleEl.style.fontSize = `${fontSize}px`;
     if (titleEl.scrollHeight > maxTitleHeight || titleEl.scrollWidth > boxWidth) {
       return false;
     }
-    return linesFitWithoutWrap();
+    return linesFitWithoutWrap(fontSize);
   };
 
   if (fits(ceiling)) return;
-  if (!fits(minPx)) return; // keep the floor; allow normal wrapping at minPx
+  if (!fits(minPx)) {
+    titleEl.style.fontSize = `${minPx}px`;
+    return; // keep the floor; allow normal wrapping at minPx
+  }
   let lo = minPx;
   let hi = ceiling;
   while (hi - lo > 2) {
