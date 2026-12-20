@@ -860,6 +860,36 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
 }
 
+.smart-red-rhythm-seg .smart-red-seg-btn {
+  padding: 0 4px;
+  font-size: 11.5px;
+}
+
+.smart-red-switch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.smart-red-switch-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  box-sizing: border-box;
+}
+
+.smart-red-switch-cell .smart-red-switch-label {
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+}
+
 /* Inline & Row Switches */
 .smart-red-inline-switch-wrap {
   display: inline-flex;

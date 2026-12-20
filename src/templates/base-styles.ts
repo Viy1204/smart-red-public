@@ -6,7 +6,15 @@ export const BASE_STYLES = `
 * { box-sizing: border-box; }
 a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 strong { font-weight: 800; color: var(--strong-color, inherit); }
-mark { background: var(--highlight-color, rgba(255, 208, 0, 0.25)); color: inherit; }
+mark {
+  background: linear-gradient(transparent 42%, var(--highlight-color, rgba(255, 208, 0, 0.28)) 42%, var(--highlight-color, rgba(255, 208, 0, 0.28)) 96%, transparent 96%);
+  color: inherit;
+  padding: 0.06em 0;
+  margin: 0;
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
 em { font-style: italic; }
 del { opacity: 0.62; }
 code {
@@ -37,6 +45,8 @@ h4, h5, h6 { font-size: var(--h4); line-height: 1.28; margin: 30px 0 18px; }
 p {
   margin: 0 0 var(--para-gap);
   color: var(--body);
+  line-height: var(--line-height, inherit);
+  letter-spacing: var(--letter-spacing, inherit);
 }
 blockquote {
   margin: 30px 0;
@@ -58,6 +68,8 @@ li {
   margin: 0 0 14px;
   padding-left: 42px;
   color: var(--body);
+  line-height: var(--line-height, inherit);
+  letter-spacing: var(--letter-spacing, inherit);
 }
 ul li::before {
   content: "";

@@ -26,6 +26,8 @@ export interface TemplateThemeOverrides {
   h2Color: string;
   h3Color: string;
   spacing: number;
+  lineHeight?: number;
+  letterSpacing?: number;
 }
 
 export interface TemplateRenderContext {
@@ -68,6 +70,10 @@ export interface Template {
   defaultCoverLayout?: TemplateCoverLayout;
   cardClassName: string;
   cardPadding: number;
+  paddingTop?: number;
+  paddingBottom?: number;
+  chromeGapTop?: number;
+  chromeGapBottom?: number;
   baseFontSize: number;
   lineHeightRatio: number;
   backgroundColor: string;

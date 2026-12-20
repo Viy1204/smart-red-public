@@ -194,6 +194,17 @@ export class TemplateRenderer {
     if (typeof theme?.spacing === "number" && theme.spacing > 0) {
       cardEl.setCssProps({ "--para-gap": `${theme.spacing}px` });
     }
+    if (typeof theme?.lineHeight === "number" && theme.lineHeight >= 1.2 && theme.lineHeight <= 2.4) {
+      cardEl.setCssProps({ "--line-height": String(theme.lineHeight) });
+    }
+    if (
+      typeof theme?.letterSpacing === "number" &&
+      Number.isFinite(theme.letterSpacing) &&
+      theme.letterSpacing >= -0.05 &&
+      theme.letterSpacing <= 0.15
+    ) {
+      cardEl.setCssProps({ "--letter-spacing": `${theme.letterSpacing}em` });
+    }
   }
 
   /**

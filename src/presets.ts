@@ -15,6 +15,9 @@ export interface BrandPresetSnapshot {
   coverLayout: CoverLayoutSetting;
   showHeader: boolean;
   showFooter: boolean;
+  spacing?: number;
+  lineHeight?: number;
+  letterSpacing?: number;
 }
 
 export interface BrandPreset {
@@ -116,21 +119,31 @@ export function formatPresetRecipe(preset: BrandPreset): string {
 }
 
 export function captureBrandPreset(name: string, settings: SmartRedSettings, id?: string): BrandPreset {
+  const snapshot: BrandPresetSnapshot = {
+    template: settings.template,
+    paletteId: settings.paletteId,
+    fontSize: settings.fontSize,
+    chromeFontSize: settings.chromeFontSize,
+    sidePadding: settings.sidePadding,
+    fontFamily: settings.theme.fontFamily,
+    coverEnabled: settings.cover.enabled,
+    coverLayout: settings.cover.layout || 'auto',
+    showHeader: settings.user.showHeader,
+    showFooter: settings.user.showFooter,
+  };
+  if (typeof settings.theme.spacing === 'number' && Number.isFinite(settings.theme.spacing)) {
+    snapshot.spacing = settings.theme.spacing;
+  }
+  if (typeof settings.theme.lineHeight === 'number' && Number.isFinite(settings.theme.lineHeight)) {
+    snapshot.lineHeight = settings.theme.lineHeight;
+  }
+  if (typeof settings.theme.letterSpacing === 'number' && Number.isFinite(settings.theme.letterSpacing)) {
+    snapshot.letterSpacing = settings.theme.letterSpacing;
+  }
   return {
     id: id?.trim() || `${slug(name)}-${Math.random().toString(36).slice(2, 8)}`,
     name: name.trim(),
-    snapshot: {
-      template: settings.template,
-      paletteId: settings.paletteId,
-      fontSize: settings.fontSize,
-      chromeFontSize: settings.chromeFontSize,
-      sidePadding: settings.sidePadding,
-      fontFamily: settings.theme.fontFamily,
-      coverEnabled: settings.cover.enabled,
-      coverLayout: settings.cover.layout || 'auto',
-      showHeader: settings.user.showHeader,
-      showFooter: settings.user.showFooter,
-    },
+    snapshot,
   };
 }
 
@@ -142,6 +155,19 @@ export function applyBrandPreset(settings: SmartRedSettings, preset: BrandPreset
   result.chromeFontSize = p.chromeFontSize;
   result.sidePadding = p.sidePadding;
   result.theme.fontFamily = p.fontFamily;
+  if (typeof p.spacing === 'number' && Number.isFinite(p.spacing)) {
+    result.theme.spacing = p.spacing;
+  }
+  if (typeof p.lineHeight === 'number' && Number.isFinite(p.lineHeight)) {
+    result.theme.lineHeight = p.lineHeight;
+  } else {
+    delete result.theme.lineHeight;
+  }
+  if (typeof p.letterSpacing === 'number' && Number.isFinite(p.letterSpacing)) {
+    result.theme.letterSpacing = p.letterSpacing;
+  } else {
+    delete result.theme.letterSpacing;
+  }
   result.cover.enabled = p.coverEnabled;
   result.cover.layout = p.coverLayout;
   result.user.showHeader = p.showHeader;
@@ -188,22 +214,32 @@ export function normalizeBrandPresets(raw: unknown): BrandPreset[] {
     const p = item.snapshot;
     if (typeof p.template !== 'string' || typeof p.paletteId !== 'string') return [];
     const layout: CoverLayoutSetting = layouts.includes(p.coverLayout) ? p.coverLayout : 'auto';
+    const snapshot: BrandPresetSnapshot = {
+      template: p.template as TemplateId,
+      paletteId: p.paletteId,
+      fontSize: Number(p.fontSize) || 30,
+      chromeFontSize: Number(p.chromeFontSize) || 20,
+      sidePadding: Number(p.sidePadding) || 0,
+      fontFamily: typeof p.fontFamily === 'string' ? p.fontFamily : '',
+      coverEnabled: p.coverEnabled !== false,
+      coverLayout: layout,
+      showHeader: p.showHeader !== false,
+      showFooter: p.showFooter !== false,
+    };
+    if (typeof p.spacing === 'number' && Number.isFinite(p.spacing)) {
+      snapshot.spacing = p.spacing;
+    }
+    if (typeof p.lineHeight === 'number' && Number.isFinite(p.lineHeight)) {
+      snapshot.lineHeight = p.lineHeight;
+    }
+    if (typeof p.letterSpacing === 'number' && Number.isFinite(p.letterSpacing)) {
+      snapshot.letterSpacing = p.letterSpacing;
+    }
     return [
       {
         id: item.id.trim(),
         name: item.name.trim(),
-        snapshot: {
-          template: p.template as TemplateId,
-          paletteId: p.paletteId,
-          fontSize: Number(p.fontSize) || 30,
-          chromeFontSize: Number(p.chromeFontSize) || 20,
-          sidePadding: Number(p.sidePadding) || 0,
-          fontFamily: typeof p.fontFamily === 'string' ? p.fontFamily : '',
-          coverEnabled: p.coverEnabled !== false,
-          coverLayout: layout,
-          showHeader: p.showHeader !== false,
-          showFooter: p.showFooter !== false,
-        },
+        snapshot,
       },
     ];
   });

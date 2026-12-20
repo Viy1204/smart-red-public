@@ -342,7 +342,7 @@ export class SmartRedSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('显示页眉')
-      .setDesc('显示每页顶部的作者信息')
+      .setDesc('显示每页顶部的作者信息（也可在右侧样式弹窗中一键开关）。')
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.user.showHeader)
@@ -355,7 +355,7 @@ export class SmartRedSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('显示页脚')
-      .setDesc('显示每页底部的页脚和页码')
+      .setDesc('显示每页底部的分隔线、「未完 · 接下页」提示与页码（也可在右侧样式弹窗中一键开关）。')
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.user.showFooter)

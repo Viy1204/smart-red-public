@@ -300,7 +300,7 @@ describe('RedView', () => {
     }
   });
 
-  test('XHS style controls update cover, sliders, clean header, chrome size, and font family', async () => {
+  test('XHS style controls update cover, reading rhythm, sliders, header/footer switches, chrome size, and font family', async () => {
     let savedSettings = makeFreshSettings({ activePresetId: 'ai-deep-column' });
     const leaf = new WorkspaceLeaf(app);
     view = new RedView(leaf as any, savedSettings, async (settings) => {
@@ -331,7 +331,24 @@ describe('RedView', () => {
     expect(coverSwitch.getAttribute('aria-checked')).toBe('false');
     expect(segRow.hidden).toBe(true);
 
-    // Font size slider (24-42)
+    // 3-segment reading rhythm control
+    const rhythmSeg = stylePopover.querySelector('.smart-red-rhythm-seg') as HTMLElement;
+    expect(rhythmSeg).not.toBeNull();
+    expect(
+      Array.from(rhythmSeg.querySelectorAll('[data-rhythm-id]')).map((el) => (el as HTMLElement).dataset.rhythmId)
+    ).toEqual(['longform', 'editorial', 'airy']);
+    const editorialBtn = rhythmSeg.querySelector('[data-rhythm-id="editorial"]') as HTMLButtonElement;
+    editorialBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(savedSettings.fontSize).toBe(38);
+    expect(savedSettings.sidePadding).toBe(92);
+    expect(savedSettings.theme.spacing).toBe(34);
+    expect(savedSettings.theme.lineHeight).toBe(1.62);
+    expect(savedSettings.theme.letterSpacing).toBe(0.015);
+    expect(savedSettings.activePresetId).toBeUndefined();
+    expect(editorialBtn.classList.contains('is-active')).toBe(true);
+
+    // Font size slider (24-42) deselects rhythm when adjusted manually
     const fontSlider = stylePopover.querySelector('.smart-red-font-slider') as HTMLInputElement;
     expect(fontSlider.min).toBe('24');
     expect(fontSlider.max).toBe('42');
@@ -340,6 +357,7 @@ describe('RedView', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(savedSettings.fontSize).toBe(35);
     expect(stylePopover.querySelector('.smart-red-font-size-label')?.textContent).toBe('35px');
+    expect(editorialBtn.classList.contains('is-active')).toBe(false);
 
     // Side padding slider (40-140)
     const sideSlider = stylePopover.querySelector('.smart-red-side-slider') as HTMLInputElement;
@@ -351,13 +369,20 @@ describe('RedView', () => {
     expect(savedSettings.sidePadding).toBe(92);
     expect(stylePopover.querySelector('.smart-red-side-size-label')?.textContent).toBe('92px');
 
-    // Clean header switch toggles !user.showHeader
-    const cleanSwitch = stylePopover.querySelector('.smart-red-clean-header-switch') as HTMLButtonElement;
-    expect(cleanSwitch.getAttribute('aria-checked')).toBe('false');
-    cleanSwitch.click();
+    // Positive show-header and show-footer switches
+    const showHeaderSwitch = stylePopover.querySelector('.smart-red-show-header-switch') as HTMLButtonElement;
+    expect(showHeaderSwitch.getAttribute('aria-checked')).toBe('true');
+    showHeaderSwitch.click();
     await new Promise((r) => setTimeout(r, 0));
     expect(savedSettings.user.showHeader).toBe(false);
-    expect(cleanSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(showHeaderSwitch.getAttribute('aria-checked')).toBe('false');
+
+    const showFooterSwitch = stylePopover.querySelector('.smart-red-show-footer-switch') as HTMLButtonElement;
+    expect(showFooterSwitch.getAttribute('aria-checked')).toBe('true');
+    showFooterSwitch.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(savedSettings.user.showFooter).toBe(false);
+    expect(showFooterSwitch.getAttribute('aria-checked')).toBe('false');
 
     // Chrome font size H+ button
     const chromeButtons = Array.from(
@@ -415,6 +440,12 @@ describe('RedView', () => {
     stylePopover.querySelectorAll('.smart-red-xhs-only').forEach((el) => {
       expect((el as HTMLElement).hidden).toBe(true);
     });
+    expect(stylePopover.querySelector('.smart-red-rhythm-seg')?.closest('.smart-red-xhs-only')).not.toBeNull();
+    expect(stylePopover.querySelector('.smart-red-show-header-switch')?.closest('.smart-red-xhs-only')).not.toBeNull();
+    expect(stylePopover.querySelector('.smart-red-show-footer-switch')?.closest('.smart-red-xhs-only')).not.toBeNull();
+    expect((stylePopover.querySelector('.smart-red-rhythm-seg')?.closest('.smart-red-xhs-only') as HTMLElement).hidden).toBe(true);
+    expect((stylePopover.querySelector('.smart-red-show-header-switch')?.closest('.smart-red-xhs-only') as HTMLElement).hidden).toBe(true);
+    expect((stylePopover.querySelector('.smart-red-show-footer-switch')?.closest('.smart-red-xhs-only') as HTMLElement).hidden).toBe(true);
     stylePopover.querySelectorAll('.smart-red-wechat-only').forEach((el) => {
       expect((el as HTMLElement).hidden).toBe(false);
     });
@@ -607,6 +638,20 @@ describe('RedView', () => {
 
     expect(available).toBeGreaterThan(oldConservativeAvailable);
     expect(available).toBeLessThan(withoutFooterAvailable);
+  });
+
+  test('flagship available content height uses vertical padding and chrome gaps and reclaims 60px without footer', () => {
+    for (const id of ['swiss-gallery', 'chromatic-poster', 'ink-editorial'] as const) {
+      const template = getTemplate(id);
+      view.setSettings(makeFreshSettings({ template: id, user: { ...DEFAULT_SETTINGS.user, showHeader: true, showFooter: true } }));
+      const withFooter = (view as any).getAvailableContentHeight(template);
+      expect(withFooter).toBe(1160);
+
+      view.setSettings(makeFreshSettings({ template: id, user: { ...DEFAULT_SETTINGS.user, showHeader: true, showFooter: false } }));
+      const withoutFooter = (view as any).getAvailableContentHeight(template);
+      expect(withoutFooter).toBe(1220);
+      expect(withoutFooter - withFooter).toBe(60);
+    }
   });
 
   test('page fit measurement can ignore the final block trailing margin', () => {
