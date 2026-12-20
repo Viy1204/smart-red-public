@@ -168,7 +168,7 @@ describe("Domain-split template utils modules and facade re-exports", () => {
 
 describe("Template capability metadata", () => {
   test("every template declares valid category, paletteMode, typographyMode, and defaultCoverLayout", () => {
-    expect(templates).toHaveLength(28);
+    expect(templates).toHaveLength(27);
 
     for (const template of templates) {
       expect(template.category).toBeDefined();
@@ -190,7 +190,6 @@ describe("Template capability metadata", () => {
       "swiss-gallery",
       "chromatic-poster",
       "ink-editorial",
-      "fresh-editorial",
       "data-brief",
       "letter",
       "dossier",
@@ -209,7 +208,6 @@ describe("Template capability metadata", () => {
       "swiss-gallery",
       "chromatic-poster",
       "ink-editorial",
-      "fresh-editorial",
     ] as const;
     for (const id of scaledIds) {
       expect(templateMap[id].typographyMode).toBe("scaled");

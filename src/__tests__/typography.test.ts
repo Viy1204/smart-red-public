@@ -1,17 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import {
-  DEFAULT_FRESH_READING,
-  freshHeadingSizes,
-  getActiveTypography,
-  READING_PRESETS,
-} from "../typography";
+import { getActiveTypography, scaledHeadingSizes } from "../typography";
 
 const baseSettings = {
   fontSize: 31,
   chromeFontSize: 22,
   template: "letter",
   theme: { textColor: "#ffffff", backgroundColor: "#000000", spacing: 30 },
-  freshReading: DEFAULT_FRESH_READING,
 } as any;
 
 describe("getActiveTypography", () => {
@@ -43,26 +37,14 @@ describe("getActiveTypography", () => {
   });
 });
 
-describe("freshHeadingSizes", () => {
+describe("scaledHeadingSizes", () => {
   test("keeps every heading level distinct and ordered", () => {
     for (const fontSize of [28, 36, 40, 48, 52]) {
-      const sizes = freshHeadingSizes(fontSize);
+      const sizes = scaledHeadingSizes(fontSize);
       for (let index = 1; index < sizes.length; index += 1) {
         expect(sizes[index]).toBeLessThan(sizes[index - 1]);
       }
       expect(sizes[0]).toBeGreaterThan(fontSize);
     }
-  });
-});
-
-describe("reading presets", () => {
-  test("default reading size matches the comfortable preset", () => {
-    expect(DEFAULT_FRESH_READING.fontSize).toBe(READING_PRESETS.comfortable.fontSize);
-    expect(DEFAULT_FRESH_READING.spacing).toBe(READING_PRESETS.comfortable.spacing);
-  });
-
-  test("compact preset keeps a readable body size", () => {
-    expect(READING_PRESETS.compact.fontSize).toBeGreaterThanOrEqual(34);
-    expect(READING_PRESETS.compact.fontSize).toBeLessThan(READING_PRESETS.comfortable.fontSize);
   });
 });

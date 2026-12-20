@@ -4,7 +4,7 @@ import SmartRedPlugin from "../main";
 import { DEFAULT_SETTINGS, SmartRedSettingTab } from "../settings";
 import { App } from "./obsidian-mock";
 
-async function fontSizeControl(template: "fresh-editorial" | "editorial") {
+async function fontSizeControl(template: "swiss-gallery" | "editorial") {
   const app = new App();
   const plugin = new SmartRedPlugin(app as any);
   let stored = structuredClone({ ...DEFAULT_SETTINGS, template });
@@ -17,26 +17,23 @@ async function fontSizeControl(template: "fresh-editorial" | "editorial") {
     '[aria-label="正文字号"] input[type="range"]'
   ) as HTMLInputElement;
   expect(slider).not.toBeNull();
-  return { plugin, slider };
+  return { plugin, tab, slider };
 }
 
 describe("body font size settings control", () => {
-  test("fresh reading allows 28px and excludes 24–27px", async () => {
-    const { plugin, slider } = await fontSizeControl("fresh-editorial");
+  test("default template uses unified 24–42px slider without reading presets", async () => {
+    const { plugin, tab, slider } = await fontSizeControl("swiss-gallery");
 
-    expect(slider.min).toBe("28");
-    expect(slider.max).toBe("52");
-    for (const value of [24, 25, 26, 27]) {
-      expect(value).toBeLessThan(Number(slider.min));
-    }
+    expect(slider.min).toBe("24");
+    expect(slider.max).toBe("42");
+    expect(tab.containerEl.textContent).not.toContain("阅读档位");
     slider.value = "28";
     slider.dispatchEvent(new window.Event("input"));
     await Promise.resolve();
     await plugin.loadSettings();
 
     expect(slider.value).toBe("28");
-    expect(plugin.settings.freshReading.fontSize).toBe(28);
-    expect(plugin.settings.fontSize).toBe(DEFAULT_SETTINGS.fontSize);
+    expect(plugin.settings.fontSize).toBe(28);
   });
 
   test("legacy templates still allow 24px", async () => {
@@ -49,6 +46,5 @@ describe("body font size settings control", () => {
     await plugin.loadSettings();
 
     expect(plugin.settings.fontSize).toBe(24);
-    expect(plugin.settings.freshReading.fontSize).toBe(DEFAULT_SETTINGS.freshReading.fontSize);
   });
 });

@@ -7,7 +7,7 @@ import type {
   TemplateUserInfo,
 } from "./templates/types";
 import { fitCoverTitle, resolveCoverLayout } from "./templates/cover";
-import { FRESH_DESIGN, FRESH_TEMPLATE_ID, freshHeadingSizes } from "./typography";
+import { scaledHeadingSizes } from "./typography";
 import { deriveSemanticTokens } from "./palettes";
 
 export const CARD_WIDTH = 1080;
@@ -100,8 +100,8 @@ export class TemplateRenderer {
     const theme = context?.theme;
     const fontSize = context?.fontSize;
     const chromeFontSize = context?.chromeFontSize;
-    if (template.typographyMode === "scaled" || template.name === FRESH_TEMPLATE_ID) {
-      const sizes = freshHeadingSizes(fontSize || template.baseFontSize);
+    if (template.typographyMode === "scaled") {
+      const sizes = scaledHeadingSizes(fontSize || template.baseFontSize);
       cardEl.setCssProps({
         "--h1": `${sizes[0]}px`,
         "--h2": `${sizes[1]}px`,
@@ -263,15 +263,7 @@ export class TemplateRenderer {
     cardEl.classList.add("is-cover", `cover-layout-${layout}`);
 
     const hasPaletteOverride = !!(context?.theme?.textColor && context?.theme?.backgroundColor);
-    if (template.name === FRESH_TEMPLATE_ID) {
-      const coverPaper = hasPaletteOverride
-        ? deriveSemanticTokens(context.theme!, template.backgroundColor).coverPaper
-        : context?.theme?.highlightColor ||
-          context?.theme?.backgroundColor ||
-          FRESH_DESIGN.coverPaper;
-      cardEl.setCssStyles({ backgroundColor: coverPaper });
-      cardEl.setCssProps({ "--paper": coverPaper, "--cover-paper": coverPaper });
-    } else if (template.paletteMode === "semantic" && hasPaletteOverride) {
+    if (template.paletteMode === "semantic" && hasPaletteOverride) {
       const coverPaper = deriveSemanticTokens(context.theme!, template.backgroundColor).coverPaper;
       cardEl.setCssStyles({ backgroundColor: coverPaper });
       cardEl.setCssProps({ "--cover-paper": coverPaper });
@@ -286,7 +278,7 @@ export class TemplateRenderer {
     const titleEl = cardEl.querySelector(".cover-title") as HTMLElement | null;
     const boxEl = cardEl.querySelector(".cover-title-box") as HTMLElement | null;
     if (titleEl && boxEl) {
-      fitCoverTitle(titleEl, boxEl, cardEl.classList.contains("sr-fresh-editorial-card") ? 64 : undefined);
+      fitCoverTitle(titleEl, boxEl);
     }
   }
 

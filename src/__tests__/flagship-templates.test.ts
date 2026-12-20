@@ -4,7 +4,6 @@ import { TemplateRenderer } from "../template-renderer";
 import {
   BASE_STYLES,
   chromaticPosterTemplate,
-  freshEditorialTemplate,
   getTemplate,
   inkEditorialTemplate,
   swissGalleryTemplate,
@@ -15,7 +14,7 @@ import {
   buildTemplateCss,
   extractTemplateStyles,
 } from "../../scripts/build-template-css.mjs";
-import { DEFAULT_FRESH_READING, getActiveTypography, usesOwnPalette } from "../typography";
+import { getActiveTypography, usesOwnPalette } from "../typography";
 import { BlockType } from "../types";
 import type { PaginationDecision } from "../pagination-engine";
 
@@ -28,7 +27,7 @@ const FLAGSHIP_TEMPLATES = [
 
 describe("Flagship templates registration and metadata", () => {
   test("registers all 3 flagship templates at the front of templates and in templateMap", () => {
-    expect(templates).toHaveLength(28);
+    expect(templates).toHaveLength(27);
     expect(templates.slice(0, 3).map((template) => template.name)).toEqual([...FLAGSHIP_IDS]);
 
     for (const template of FLAGSHIP_TEMPLATES) {
@@ -36,8 +35,11 @@ describe("Flagship templates registration and metadata", () => {
       expect(getTemplate(template.name)).toBe(template);
     }
 
-    // Default template stays fresh-editorial so existing default behavior is preserved.
-    expect(getTemplate(undefined)).toBe(freshEditorialTemplate);
+    // Default and removed/unknown IDs safely fall back to swiss-gallery.
+    expect(getTemplate(undefined)).toBe(swissGalleryTemplate);
+    expect(getTemplate("")).toBe(swissGalleryTemplate);
+    expect(getTemplate("fresh-editorial")).toBe(swissGalleryTemplate);
+    expect(getTemplate("non-existent-template")).toBe(swissGalleryTemplate);
   });
 
   test("declares featured, semantic, scaled capabilities and approved cover defaults", () => {
@@ -135,7 +137,6 @@ describe("Flagship templates rendering (Shadow DOM and Light DOM)", () => {
       chromeFontSize: 22,
       paletteId: "template",
       theme: { textColor: "#00ff00", backgroundColor: "#111111", spacing: 26 },
-      freshReading: DEFAULT_FRESH_READING,
     } as any;
 
     for (const id of FLAGSHIP_IDS) {
@@ -158,7 +159,7 @@ describe("Flagship templates rendering (Shadow DOM and Light DOM)", () => {
   });
 });
 
-describe("build-template-css compatibility with all 28 templates", () => {
+describe("build-template-css compatibility with all 27 templates", () => {
   test("extracts all 3 flagship templates and emits single .sr-card block", () => {
     const generated = buildTemplateCss(templates, BASE_STYLES);
     const srCardBlocks = generated.match(/^\.sr-card \{$/gm) ?? [];

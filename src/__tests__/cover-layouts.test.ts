@@ -6,7 +6,6 @@ import {
   dataBriefTemplate,
   dossierTemplate,
   editorialTemplate,
-  freshEditorialTemplate,
   inkEditorialTemplate,
   letterTemplate,
   swissGalleryTemplate,
@@ -176,10 +175,10 @@ describe("rendering all cover layouts (Shadow DOM and Light DOM)", () => {
     expect(cardA.classList.contains(`cover-layout-${dossierTemplate.defaultCoverLayout}`)).toBe(true);
 
     const hostB = document.createElement("div");
-    const cardB = renderer.renderExportCoverCard(hostB, freshEditorialTemplate, {
-      title: "清爽封面",
+    const cardB = renderer.renderExportCoverCard(hostB, swissGalleryTemplate, {
+      title: "瑞士画廊封面",
     });
-    expect(cardB.classList.contains(`cover-layout-${freshEditorialTemplate.defaultCoverLayout}`)).toBe(true);
+    expect(cardB.classList.contains(`cover-layout-${swissGalleryTemplate.defaultCoverLayout}`)).toBe(true);
   });
 
   test("omits empty subtitle and series elements across all layouts", () => {
@@ -328,7 +327,7 @@ describe("flagship template cover CSS isolation", () => {
 
 describe("semantic palette cover paper override", () => {
   const semanticTemplates = [
-    freshEditorialTemplate,
+    swissGalleryTemplate,
     dataBriefTemplate,
     letterTemplate,
     dossierTemplate,

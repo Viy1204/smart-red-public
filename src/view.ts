@@ -25,13 +25,8 @@ import type { CoverRenderContext, Template, TemplateRenderContext } from './temp
 import { BlockType, type FrontmatterMeta, type SemanticBlock } from './types';
 
 import {
-  FRESH_DESIGN,
-  FRESH_TEMPLATE_ID,
-  READING_PRESETS,
-  freshHeadingSizes,
   getActiveTypography,
-  normalizeFreshReading,
-  readingPresetId,
+  scaledHeadingSizes,
   usesOwnPalette,
 } from './typography';
 
@@ -124,8 +119,6 @@ export class RedView extends ItemView {
   private sidePaddingLabel: HTMLElement | null = null;
   private paletteBtn: HTMLButtonElement | null = null;
   private fontFamilySelect: HTMLSelectElement | null = null;
-  private readingPresetSelect: HTMLSelectElement | null = null;
-  private readingPresetLabel: HTMLLabelElement | null = null;
   private emptyStateEl: HTMLElement | null = null;
   private currentPageEl: HTMLElement | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -236,18 +229,6 @@ export class RedView extends ItemView {
     this.paletteBtn.addEventListener('click', () => this.openPaletteModal());
 
     const typographyGroup = toolRow.createEl('div', { cls: 'smart-red-toolbar-group smart-red-typography-group' });
-    this.readingPresetLabel = typographyGroup.createEl('label', { cls: 'smart-red-reading-label' });
-    this.readingPresetLabel.createEl('span', { text: '阅读' });
-    this.readingPresetSelect = this.readingPresetLabel.createEl('select', {
-      cls: 'smart-red-reading-select',
-      attr: { 'aria-label': '清爽编辑版阅读档位' },
-    });
-    const customPreset = this.readingPresetSelect.createEl('option', { text: '自定义', value: 'custom' });
-    customPreset.disabled = true;
-    for (const [id, preset] of Object.entries(READING_PRESETS)) {
-      this.readingPresetSelect.createEl('option', { text: preset.label, value: id });
-    }
-    this.readingPresetSelect.addEventListener('change', () => this.changeReadingPreset(this.readingPresetSelect!.value));
     const fontDownBtn = typographyGroup.createEl('button', {
       cls: 'smart-red-tool-btn smart-red-font-step-btn',
       text: 'A-',
@@ -417,7 +398,6 @@ export class RedView extends ItemView {
       ...settings,
       template: getTemplate(settings.template).name as SmartRedSettings['template'],
       paletteId: settings.paletteId || 'template',
-      freshReading: normalizeFreshReading(settings.freshReading),
       sidePadding: Math.min(160, Math.max(0, Math.round(settings.sidePadding || 0))),
       avoidWidows: settings.avoidWidows !== false,
       fontSize: this.clampFontSize(settings.fontSize),
@@ -482,7 +462,6 @@ export class RedView extends ItemView {
   }
 
   private updateTypographyControls(): void {
-    const fresh = this.pluginSettings.template === FRESH_TEMPLATE_ID;
     const typography = getActiveTypography(this.pluginSettings);
     if (this.fontSizeLabel) {
       this.fontSizeLabel.textContent = `${typography.fontSize}px`;
@@ -494,13 +473,9 @@ export class RedView extends ItemView {
       this.sidePaddingLabel.textContent = `${this.effectiveSidePadding(getTemplate(this.pluginSettings.template))}px`;
     }
     this.updatePaletteButton();
-    if (this.readingPresetLabel) this.readingPresetLabel.hidden = !fresh;
-    if (this.readingPresetSelect) {
-      this.readingPresetSelect.value = readingPresetId(this.pluginSettings.freshReading);
-    }
     if (this.fontFamilySelect) {
-      this.fontFamilySelect.hidden = usesOwnPalette(this.pluginSettings.template) && !fresh;
-      const fontFamily = fresh ? this.pluginSettings.freshReading.bodyFontFamily : this.pluginSettings.theme.fontFamily;
+      this.fontFamilySelect.hidden = usesOwnPalette(this.pluginSettings.template);
+      const fontFamily = this.pluginSettings.theme.fontFamily;
       const custom = this.fontFamilySelect.querySelector('option[data-custom]');
       custom?.remove();
       if (fontFamily && !FONT_OPTIONS.some((font) => font.value === fontFamily)) {
@@ -511,7 +486,7 @@ export class RedView extends ItemView {
         });
       }
       this.fontFamilySelect.value = fontFamily || '';
-      this.fontFamilySelect.setAttribute('aria-label', fresh ? '正文字体' : '字体');
+      this.fontFamilySelect.setAttribute('aria-label', '字体');
       this.updateFontAvailability();
     }
   }
@@ -538,29 +513,11 @@ export class RedView extends ItemView {
     }
   }
 
-  private async changeReadingPreset(value: string): Promise<void> {
-    if (this.pluginSettings.template !== FRESH_TEMPLATE_ID || (value !== 'comfortable' && value !== 'compact')) return;
-    const preset = READING_PRESETS[value];
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      freshReading: { ...this.pluginSettings.freshReading, fontSize: preset.fontSize, spacing: preset.spacing },
-    };
-    this.lastRenderKey = null;
-    this.updateTypographyControls();
-    await this.persistSettings();
-    this.refreshPreview();
-  }
-
   private async changeFontSize(delta: number): Promise<void> {
-    const fresh = this.pluginSettings.template === FRESH_TEMPLATE_ID;
     const current = getActiveTypography(this.pluginSettings).fontSize;
-    const fontSize = fresh
-      ? Math.min(FRESH_DESIGN.maxFontSize, Math.max(FRESH_DESIGN.minFontSize, current + delta))
-      : this.clampFontSize(current + delta);
+    const fontSize = this.clampFontSize(current + delta);
     if (fontSize === current) return;
-    this.pluginSettings = fresh
-      ? { ...this.pluginSettings, freshReading: { ...this.pluginSettings.freshReading, fontSize } }
-      : { ...this.pluginSettings, fontSize };
+    this.pluginSettings = { ...this.pluginSettings, fontSize };
     this.lastRenderKey = null;
     this.updateTypographyControls();
     await this.persistSettings();
@@ -571,9 +528,7 @@ export class RedView extends ItemView {
     const current = getActiveTypography(this.pluginSettings).chromeFontSize;
     const chromeFontSize = this.clampChromeFontSize(current + delta);
     if (chromeFontSize === current) return;
-    this.pluginSettings = this.pluginSettings.template === FRESH_TEMPLATE_ID
-      ? { ...this.pluginSettings, freshReading: { ...this.pluginSettings.freshReading, chromeFontSize } }
-      : { ...this.pluginSettings, chromeFontSize };
+    this.pluginSettings = { ...this.pluginSettings, chromeFontSize };
     this.lastRenderKey = null;
     this.updateTypographyControls();
     await this.persistSettings();
@@ -642,9 +597,7 @@ export class RedView extends ItemView {
   }
 
   private async changeFontFamily(fontFamily: string): Promise<void> {
-    this.pluginSettings = this.pluginSettings.template === FRESH_TEMPLATE_ID
-      ? { ...this.pluginSettings, freshReading: { ...this.pluginSettings.freshReading, bodyFontFamily: fontFamily } }
-      : { ...this.pluginSettings, theme: { ...this.pluginSettings.theme, fontFamily } };
+    this.pluginSettings = { ...this.pluginSettings, theme: { ...this.pluginSettings.theme, fontFamily } };
     this.lastRenderKey = null;
     this.updateTypographyControls();
     await this.persistSettings();
@@ -1000,7 +953,7 @@ export class RedView extends ItemView {
     const paragraphGap = getActiveTypography(this.pluginSettings).theme.spacing || 24;
     const lineHeightPx = fontSize * template.lineHeightRatio;
     const contentWidth = CARD_WIDTH - 2 * this.effectiveSidePadding(template);
-    const cjkCharsPerLine = Math.max(8, Math.floor(contentWidth / (fontSize * (template.name === FRESH_TEMPLATE_ID ? 1 : 0.86))));
+    const cjkCharsPerLine = Math.max(8, Math.floor(contentWidth / (fontSize * (template.typographyMode === 'scaled' ? 1 : 0.86))));
 
     let root: HTMLElement | null = null;
 
@@ -1113,7 +1066,7 @@ export class RedView extends ItemView {
     contentWidth: number,
     charsPerLine: number
   ): { height: number; lines: number } {
-      const fresh = this.pluginSettings.template === FRESH_TEMPLATE_ID;
+      const scaled = getTemplate(this.pluginSettings.template).typographyMode === 'scaled';
       const lines = this.estimateLines(block.content, charsPerLine);
       let height = Math.ceil(lines * lineHeightPx + paragraphGap);
       let measuredLines = lines;
@@ -1121,14 +1074,14 @@ export class RedView extends ItemView {
       switch (block.type) {
         case BlockType.Heading: {
           const level = typeof block.metadata?.level === 'number' ? block.metadata.level : 2;
-          const headingScale = fresh
-            ? freshHeadingSizes(fontSize)[Math.min(3, Math.max(0, level - 1))] / fontSize
+          const headingScale = scaled
+            ? scaledHeadingSizes(fontSize)[Math.min(3, Math.max(0, level - 1))] / fontSize
             : level <= 1 ? 1.78 : level === 2 ? 1.48 : 1.24;
-          const headingLineHeight = fontSize * headingScale * (fresh ? FRESH_DESIGN.headingLineHeight : level <= 2 ? 1.14 : 1.22);
+          const headingLineHeight = fontSize * headingScale * (scaled ? 1.28 : level <= 2 ? 1.14 : 1.22);
           const headingChars = Math.max(6, Math.floor(charsPerLine / headingScale));
           measuredLines = this.estimateLines(block.content, headingChars);
           // Include the same heading margins used by the active template.
-          height = Math.ceil(measuredLines * headingLineHeight + (fresh ? (level <= 2 ? 72 : 56) : level <= 2 ? 50 : 32));
+          height = Math.ceil(measuredLines * headingLineHeight + (scaled ? (level <= 2 ? 72 : 56) : level <= 2 ? 50 : 32));
           break;
         }
         case BlockType.CodeBlock: {
@@ -1149,11 +1102,11 @@ export class RedView extends ItemView {
         case BlockType.List: {
           const items = block.content.split('\n').filter((line) => line.trim()).length || 1;
           measuredLines = Math.max(items, lines);
-          height = Math.ceil(measuredLines * lineHeightPx + items * (fresh ? 16 : 14) + paragraphGap);
+          height = Math.ceil(measuredLines * lineHeightPx + items * (scaled ? 16 : 14) + paragraphGap);
           break;
         }
         case BlockType.Blockquote:
-          height = Math.ceil(lines * fontSize * (fresh ? 1.6 : 1.42) + (fresh ? 116 : 78));
+          height = Math.ceil(lines * fontSize * (scaled ? 1.6 : 1.42) + (scaled ? 116 : 78));
           break;
         case BlockType.Callout:
           height = Math.ceil((lines + 1) * lineHeightPx + 96);
