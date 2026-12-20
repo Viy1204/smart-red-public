@@ -46,10 +46,19 @@ export interface CoverRenderContext extends TemplateRenderContext {
   showAuthor?: boolean;
 }
 
+export type TemplateCategory = "featured" | "editorial" | "brief" | "magazine" | "brand";
+export type TemplatePaletteMode = "semantic" | "legacy-custom";
+export type TemplateTypographyMode = "scaled" | "fixed";
+export type TemplateCoverLayout = "classic" | "poster" | "split";
+
 export interface Template {
   name: string;
   displayName: string;
   description?: string;
+  category?: TemplateCategory;
+  paletteMode?: TemplatePaletteMode;
+  typographyMode?: TemplateTypographyMode;
+  defaultCoverLayout?: TemplateCoverLayout;
   cardClassName: string;
   cardPadding: number;
   baseFontSize: number;

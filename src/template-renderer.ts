@@ -77,7 +77,7 @@ export class TemplateRenderer {
     context?: TemplateRenderContext
   ): HTMLElement {
     const cardEl = document.createElement("div");
-    cardEl.className = template.cardClassName;
+    cardEl.className = `sr-card ${template.cardClassName}`;
     cardEl.setCssStyles({
       width: `${CARD_WIDTH}px`,
       height: `${CARD_HEIGHT}px`,
@@ -241,7 +241,7 @@ export class TemplateRenderer {
 
   private createCoverCardElement(template: Template, context: CoverRenderContext): HTMLElement {
     const cardEl = document.createElement("div");
-    cardEl.className = template.cardClassName;
+    cardEl.className = `sr-card ${template.cardClassName}`;
     cardEl.setCssStyles({
       width: `${CARD_WIDTH}px`,
       height: `${CARD_HEIGHT}px`,

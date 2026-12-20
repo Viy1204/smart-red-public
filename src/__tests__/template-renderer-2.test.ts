@@ -24,36 +24,40 @@ describe("Template switching", () => {
       const container = document.createElement("div");
       const shadow = renderer.renderCard(container, [block], page, t);
       const card = shadow.querySelector("[class]") as HTMLElement;
+      expect(card.classList.contains("sr-card")).toBe(true);
+      expect(card.classList.contains(t.cardClassName)).toBe(true);
       return card.className;
     });
 
-    expect(classNames).toEqual([
-      "sr-fresh-editorial-card",
-      "sr-data-brief-card",
-      "sr-letter-card",
-      "sr-dossier-card",
-      "sr-editorial-card",
-      "sr-monochrome-card",
-      "sr-neo-grid-card",
-      "sr-warm-zine-card",
-      "sr-warm-sun-card",
-      "sr-memo-card",
-      "sr-noir-card",
-      "sr-ivory-essay-card",
-      "sr-red-ledger-card",
-      "sr-slate-journal-card",
-      "sr-pearl-magazine-card",
-      "sr-ink-report-card",
-      "sr-claude-card",
-      "sr-minimax-card",
-      "sr-xai-card",
-      "sr-lovable-card",
-      "sr-notion-card",
-      "sr-figma-card",
-      "sr-apple-card",
-      "sr-the-verge-card",
-      "sr-wired-card",
-    ]);
+    expect(classNames).toEqual(
+      [
+        "sr-fresh-editorial-card",
+        "sr-data-brief-card",
+        "sr-letter-card",
+        "sr-dossier-card",
+        "sr-editorial-card",
+        "sr-monochrome-card",
+        "sr-neo-grid-card",
+        "sr-warm-zine-card",
+        "sr-warm-sun-card",
+        "sr-memo-card",
+        "sr-noir-card",
+        "sr-ivory-essay-card",
+        "sr-red-ledger-card",
+        "sr-slate-journal-card",
+        "sr-pearl-magazine-card",
+        "sr-ink-report-card",
+        "sr-claude-card",
+        "sr-minimax-card",
+        "sr-xai-card",
+        "sr-lovable-card",
+        "sr-notion-card",
+        "sr-figma-card",
+        "sr-apple-card",
+        "sr-the-verge-card",
+        "sr-wired-card",
+      ].map((cls) => `sr-card ${cls}`)
+    );
   });
 
   test("ships every polished template", () => {

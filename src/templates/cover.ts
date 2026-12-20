@@ -1,0 +1,178 @@
+import { sanitizeHTMLToDom } from "obsidian";
+import type { CoverRenderContext, TemplateRenderContext } from "./types";
+import { escapeHtml } from "./blocks";
+import { VERIFIED_BADGE_SVG } from "./chrome";
+
+// --- Cover page (big-type title card) ---
+
+export const COVER_TITLE_MIN_PX = 84;
+export const COVER_TITLE_MAX_PX = 150;
+
+// CJK glyphs are one em wide; latin letters, digits and spaces roughly half.
+function effectiveTitleLength(title: string): number {
+  return Array.from(title).reduce(
+    (sum, ch) => sum + (/[⺀-鿿豈-﫿＀-￯]/.test(ch) ? 1 : 0.55),
+    0
+  );
+}
+
+// Split at word boundaries so a cover title does not break inside a Chinese
+// compound ("空 / 间"). Intl.Segmenter is available in Obsidian's Chromium and
+// in the test runtime; per-character splitting is the fallback.
+function titleWords(title: string): string[] {
+  const Segmenter = (Intl as unknown as {
+    Segmenter?: new (
+      locale: string,
+      options: { granularity: string }
+    ) => { segment: (input: string) => Iterable<{ segment: string }> };
+  }).Segmenter;
+  if (Segmenter) {
+    const segments = new Segmenter("zh", { granularity: "word" }).segment(title);
+    return Array.from(segments, (part) => part.segment).filter(Boolean);
+  }
+  return Array.from(title);
+}
+
+const forbiddenLineStart = /^[，。！？：；、）】」』”’…—的了着过是在和与而但就也都把被给让对从向为以于]/;
+const forbiddenLineEnd = /[（【「『“‘]$/;
+
+export function coverTitleLines(title: string, availWidth = 920): string[] {
+  const text = title.trim();
+  if (!text) return [""];
+  const total = Math.max(1, effectiveTitleLength(text));
+  const fontSize = coverTitleFontSize(text, availWidth);
+  const maxPerLine = Math.max(1, Math.floor(availWidth / fontSize));
+  const targetLines = Math.min(3, Math.max(1, Math.ceil(total / maxPerLine)));
+  if (targetLines === 1) return [text];
+
+  const words = titleWords(text);
+  const target = total / targetLines;
+  const lines: string[] = [];
+  let current = "";
+  let currentLength = 0;
+  for (const word of words) {
+    const wordLength = effectiveTitleLength(word);
+    const wouldBe = currentLength + wordLength;
+    if (current && wouldBe > target + 1.2 && lines.length < targetLines - 1) {
+      lines.push(current.trimEnd());
+      current = word.trimStart();
+      currentLength = wordLength;
+    } else {
+      current += word;
+      currentLength = wouldBe;
+    }
+  }
+  if (current.trim()) lines.push(current.trim());
+
+  for (let index = 1; index < lines.length; index += 1) {
+    if (
+      forbiddenLineStart.test(lines[index]) &&
+      lines[index - 1] &&
+      effectiveTitleLength(lines[index - 1]) + 1 <= maxPerLine
+    ) {
+      lines[index - 1] += lines[index][0];
+      lines[index] = lines[index].slice(1);
+    }
+  }
+  for (let index = 0; index < lines.length - 1; index += 1) {
+    if (forbiddenLineEnd.test(lines[index])) {
+      const last = lines[index].slice(-1);
+      lines[index] = lines[index].slice(0, -1);
+      lines[index + 1] = last + lines[index + 1];
+    }
+  }
+  return lines.filter((line) => line.length > 0);
+}
+
+// Formula-first size so headless environments (happy-dom measures 0) and the
+// pre-fit first paint both land near the final value; fitCoverTitle only
+// shrinks from here against real DOM metrics.
+export function coverTitleFontSize(title: string, availWidth = 920): number {
+  const len = Math.max(1, effectiveTitleLength(title));
+  // Budget up to 3 wrapped lines; per-line chars drive the size so the value
+  // is monotonically non-increasing in title length (no jumps at row breaks).
+  // The 0.9 factor leaves side breathing room instead of edge-to-edge type.
+  const perLine = Math.ceil(len / 3);
+  return Math.max(
+    COVER_TITLE_MIN_PX,
+    Math.min(COVER_TITLE_MAX_PX, Math.floor((availWidth / perLine) * 0.9))
+  );
+}
+
+export function fitCoverTitle(
+  titleEl: HTMLElement,
+  boxEl: HTMLElement,
+  minPx = COVER_TITLE_MIN_PX,
+  maxPx = COVER_TITLE_MAX_PX
+): void {
+  const boxWidth = boxEl.clientWidth;
+  const boxHeight = boxEl.clientHeight;
+  if (!boxWidth || !boxHeight) return;
+
+  // Shrink-only: the formula seed is the ceiling, so the fit never inflates
+  // the title to fill the whole box. Height cap keeps whitespace around it.
+  const seeded = parseFloat(titleEl.style.fontSize);
+  const ceiling = Math.min(maxPx, Number.isFinite(seeded) && seeded > 0 ? seeded : maxPx);
+  const maxTitleHeight = boxHeight * 0.62;
+  const fits = (fontSize: number): boolean => {
+    titleEl.style.fontSize = `${fontSize}px`;
+    return titleEl.scrollHeight <= maxTitleHeight && titleEl.scrollWidth <= boxWidth;
+  };
+
+  if (fits(ceiling)) return;
+  if (!fits(minPx)) return; // keep the floor; line-clamp guards the overflow
+  let lo = minPx;
+  let hi = ceiling;
+  while (hi - lo > 2) {
+    const mid = Math.round((lo + hi) / 2);
+    if (fits(mid)) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  titleEl.style.fontSize = `${lo}px`;
+}
+
+function renderCoverProfile(context?: TemplateRenderContext): string {
+  const user = context?.user;
+  const avatar = (user?.avatar || "").trim();
+  const nickname = (user?.nickname || "").trim();
+  const handle = (user?.handle || "").trim().replace(/^@+/, "");
+  if (!avatar && !nickname && !handle) return "";
+  const roundAvatar = user?.roundAvatar !== false;
+  const badge = user?.verifiedBadge === true && nickname ? VERIFIED_BADGE_SVG : "";
+  return `
+    <div class="cover-profile">
+      ${avatar ? `<img class="cover-avatar ${roundAvatar ? "is-round" : ""}" src="${escapeHtml(avatar)}" alt="${escapeHtml(nickname || "avatar")}" />` : ""}
+      <span class="cover-profile-copy">
+        ${nickname ? `<span class="cover-profile-name">${escapeHtml(nickname)}${badge}</span>` : ""}
+        ${handle ? `<span class="cover-profile-handle">@${escapeHtml(handle)}</span>` : ""}
+      </span>
+    </div>
+  `;
+}
+
+export function layoutTitleCover(el: HTMLElement, ctx: CoverRenderContext): void {
+  const title = (ctx.title || "").trim() || "Smart RED";
+  const availWidth =
+    typeof ctx.sidePadding === "number" && ctx.sidePadding > 0
+      ? Math.max(320, 1080 - 2 * ctx.sidePadding)
+      : 920;
+  const fontSize = coverTitleFontSize(title, availWidth);
+  const titleHtml = coverTitleLines(title, availWidth)
+    .map((line) => escapeHtml(line))
+    .join("<br />");
+  const profile = ctx.showAuthor !== false ? renderCoverProfile(ctx) : "";
+  const html = `
+    <div class="cover-flow">
+      <div class="cover-title-box">
+        <h1 class="cover-title" style="font-size: ${fontSize}px">${titleHtml}</h1>
+        <div class="cover-underline"></div>
+      </div>
+      ${profile}
+    </div>
+  `;
+  el.empty();
+  el.appendChild(sanitizeHTMLToDom(html));
+}
