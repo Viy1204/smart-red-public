@@ -60,10 +60,12 @@ export function extractFrontmatterMeta(markdown: string): FrontmatterMeta {
     const subtitle = scalars.get('subtitle') || scalars.get('summary') || scalars.get('description');
     const series = scalars.get('series') || scalars.get('kicker');
     const cover = scalars.get('cover');
+    const preset = scalars.get('preset');
 
     if (subtitle) meta.subtitle = subtitle;
     if (series) meta.series = series;
     if (cover) meta.cover = cover;
+    if (preset) meta.preset = preset;
 
     return meta;
   } catch {

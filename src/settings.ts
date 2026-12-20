@@ -2,6 +2,8 @@ import { App, PluginSettingTab, Setting } from 'obsidian';
 import type SmartRedPlugin from './main';
 import { getTemplate, templates } from './templates/gallery';
 import type { TemplateId } from './templates/utils';
+import type { BrandPreset } from './presets';
+import type { WeChatSettings } from './wechat-compiler';
 import type {
   CoverLayoutSetting,
   TemplateThemeOverrides,
@@ -23,6 +25,8 @@ import {
 } from './typography';
 
 export type HeadingSplitLevel = 'h1' | 'h2';
+export type OutputMode = 'xhs' | 'wechat';
+export type { WeChatSettings } from './wechat-compiler';
 
 export interface CoverSettings {
   enabled: boolean;
@@ -34,6 +38,10 @@ export interface CoverSettings {
 }
 
 export interface SmartRedSettings {
+  outputMode: OutputMode;
+  brandPresets: BrandPreset[];
+  activePresetId?: string;
+  wechat: WeChatSettings;
   template: TemplateId;
   fontSize: number;
   chromeFontSize: number;
@@ -57,6 +65,10 @@ export interface SmartRedSettings {
 
 
 export const DEFAULT_SETTINGS: SmartRedSettings = {
+  outputMode: 'xhs',
+  brandPresets: [],
+  activePresetId: undefined,
+  wechat: { dividerMode: 'ignore', darkPreview: false, baseFontSize: 15, appendReferences: true },
   template: 'swiss-gallery',
   fontSize: 31,
   chromeFontSize: 22,
@@ -144,6 +156,30 @@ export class SmartRedSettingTab extends PluginSettingTab {
     const ownPalette = usesOwnPalette(this.plugin.settings.template);
     const typography = getActiveTypography(this.plugin.settings);
     new Setting(containerEl).setName('模板与排版').setHeading();
+
+    new Setting(containerEl).setName('公众号输出').setHeading();
+    new Setting(containerEl)
+      .setName('默认分页符')
+      .setDesc('公众号文章中水平分隔线的处理方式。')
+      .addDropdown((dropdown) => dropdown
+        .addOption('ignore', '忽略')
+        .addOption('hairline', '细线')
+        .setValue(this.plugin.settings.wechat.dividerMode)
+        .onChange(async (value) => {
+          this.plugin.settings.wechat.dividerMode = value === 'hairline' ? 'hairline' : 'ignore';
+          await this.plugin.saveSettings();
+          this.plugin.refreshView();
+        }));
+    new Setting(containerEl)
+      .setName('附加参考链接')
+      .setDesc('将正文中的外链汇总到文章末尾。')
+      .addToggle((toggle) => toggle
+        .setValue(this.plugin.settings.wechat.appendReferences !== false)
+        .onChange(async (value) => {
+          this.plugin.settings.wechat.appendReferences = value;
+          await this.plugin.saveSettings();
+          this.plugin.refreshView();
+        }));
 
     new Setting(containerEl)
       .setName('模板')

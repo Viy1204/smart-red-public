@@ -210,4 +210,5 @@ export const COVER_LAYOUT_STYLES = `
   padding-top: 24px;
   justify-content: flex-start;
 }
+.cover-highlight { background: var(--highlight-color, var(--accent-soft)); color: var(--strong-color, var(--heading)); padding: 0 0.14em; border-radius: 6px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 `;

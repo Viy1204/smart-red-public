@@ -15,6 +15,7 @@ export interface FrontmatterMeta {
   subtitle?: string;
   series?: string;
   cover?: string;
+  preset?: string;
 }
 
 export interface SemanticBlock {

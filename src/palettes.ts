@@ -720,6 +720,23 @@ export function deriveSemanticTokens(
   };
 }
 
+export function resolveTemplateSemanticTokens(template: { styles: string; backgroundColor?: string }, theme: Partial<TemplateThemeOverrides> = {}): SemanticPaletteTokens {
+  const parsed: Record<string, string> = {};
+  for (const key of ['paper','body','heading','accent','strong-color','highlight-color']) {
+    const m = template.styles.match(new RegExp(`--${key}\\s*:\\s*(#[0-9a-fA-F]{6})`));
+    if (m) parsed[key] = m[1];
+  }
+  const filteredTheme: Partial<TemplateThemeOverrides> = {};
+  for (const [key, value] of Object.entries(theme)) {
+    if (key === 'spacing' && typeof value === 'number') {
+      (filteredTheme as Record<string, unknown>)[key] = value;
+    } else if (typeof value === 'string' && value.trim().length > 0) {
+      (filteredTheme as Record<string, unknown>)[key] = value;
+    }
+  }
+  return deriveSemanticTokens({ backgroundColor: parsed.paper || template.backgroundColor, textColor: parsed.body, h1Color: parsed.heading, accentColor: parsed.accent, boldColor: parsed['strong-color'], highlightColor: parsed['highlight-color'], ...filteredTheme });
+}
+
 // Background luminance is enough to separate the light card designs from the
 // dark ones; labels and chrome do not change the recommendation.
 export function templateTone(background: string): PaletteTone {
