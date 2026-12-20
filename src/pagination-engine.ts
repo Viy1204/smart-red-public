@@ -12,6 +12,7 @@ export interface PaginationDecision {
   blocks: SemanticBlock[];
   hasContinuation: boolean;
   continuationFrom?: number;
+  isOverflow?: boolean;
 }
 
 export interface PaginateContext {
@@ -519,5 +520,6 @@ export function paginateMeasured(
     blocks: pageBlocks,
     hasContinuation: index < pages.length - 1,
     continuationFrom: index > 0 ? index - 1 : undefined,
+    isOverflow: pageBlocks.length === 1 && ctx.measure(pageBlocks) > ctx.availableHeight,
   }));
 }
