@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf, TFile, debounce, Notice, Modal, sanitizeHTMLToDom } from 'obsidian';
+import { ItemView, WorkspaceLeaf, TFile, debounce, Notice, sanitizeHTMLToDom } from 'obsidian';
 import { MarkdownParser, extractFrontmatterMeta } from './markdown-parser';
 import {
   paginateMeasured,
@@ -14,16 +14,37 @@ import {
 } from './template-renderer';
 import { ExportPipeline, coverFileName, pageFileName, sanitizeFileName } from './export-pipeline';
 import { copyPngBlobToClipboard, copyRichHtmlToClipboard } from './clipboard';
-import { getTemplate } from './templates/gallery';
+import { getTemplate, templates } from './templates/gallery';
 import { stripInlineMarkdown } from './templates/utils';
 import { buildRenderSegments } from './section-splitter';
 import type { SmartRedSettings } from './settings';
-import { DEFAULT_PALETTE, applyThemePreset, getPalette, templateTone, resolveTemplateSemanticTokens } from './palettes';
+import {
+  DEFAULT_PALETTE,
+  THEME_PRESETS,
+  applyThemePreset,
+  getPalette,
+  templateTone,
+  resolveTemplateSemanticTokens,
+} from './palettes';
 import { PaletteModal } from './palette-modal';
 import { TemplateModal } from './template-modal';
-import type { CoverRenderContext, Template, TemplateRenderContext } from './templates/types';
+import type {
+  CoverLayout,
+  CoverRenderContext,
+  Template,
+  TemplateRenderContext,
+} from './templates/types';
 import { BlockType, type FrontmatterMeta, type SemanticBlock } from './types';
-import { applyBrandPreset, captureBrandPreset, deleteBrandPreset, findPresetByName, upsertBrandPreset } from './presets';
+import {
+  applyBrandPreset,
+  captureBrandPreset,
+  deleteBrandPreset,
+  findPresetByName,
+  formatPresetRecipe,
+  getPresetAccentColor,
+  upsertBrandPreset,
+  type BrandPreset,
+} from './presets';
 import { compileWeChatArticle, type WeChatCompileResult } from './wechat-compiler';
 import { WeChatInspectorModal } from './wechat-inspector-modal';
 
@@ -39,9 +60,28 @@ const MIN_FONT_SIZE = 24;
 const MAX_FONT_SIZE = 42;
 const MIN_CHROME_FONT_SIZE = 14;
 const MAX_CHROME_FONT_SIZE = 32;
+const MIN_SIDE_PADDING = 40;
+const MAX_SIDE_PADDING = 140;
+const MIN_WECHAT_FONT_SIZE = 14;
+const MAX_WECHAT_FONT_SIZE = 18;
 const PAGE_SAFETY_PX = 0;
 const IMAGE_MAX_HEIGHT = 960;
 const IMAGE_LOAD_TIMEOUT_MS = 1600;
+const FLAGSHIP_TEMPLATE_IDS = ['swiss-gallery', 'chromatic-poster', 'ink-editorial'] as const;
+const COVER_LAYOUT_OPTIONS: Array<{ id: CoverLayout; label: string }> = [
+  { id: 'classic', label: '经典居中' },
+  { id: 'poster', label: '满幅海报' },
+  { id: 'split', label: '上下分割' },
+];
+const WECHAT_DIVIDER_OPTIONS: Array<{ id: 'ignore' | 'hairline'; label: string }> = [
+  { id: 'ignore', label: '忽略分页符' },
+  { id: 'hairline', label: '转为细分割线' },
+];
+
+function templateAccentHex(template: Template): string {
+  const match = template.styles.match(/--accent\s*:\s*(#[0-9a-fA-F]{6})/);
+  return match ? match[1] : template.backgroundColor;
+}
 
 // Brand display fonts are loaded from styles.css so Obsidian can manage them.
 
@@ -112,25 +152,44 @@ export class RedView extends ItemView {
   private pendingRaf: number | null = null;
   private rootContainer: HTMLElement | null = null;
   private previewContainer: HTMLElement | null = null;
+  private stageEl: HTMLElement | null = null;
   private navIndicator: HTMLElement | null = null;
-  private navGroup: HTMLElement | null = null;
-  private typographyGroup: HTMLElement | null = null;
-  private typographyToggleBtn: HTMLButtonElement | null = null;
-  private typographyExpanded = false;
-  private exportGroup: HTMLElement | null = null;
+  private exportSplitEl: HTMLElement | null = null;
+  private exportCaretBtn: HTMLButtonElement | null = null;
+  private exportMenuEl: HTMLElement | null = null;
   private lockBtn: HTMLElement | null = null;
-  private coverBtn: HTMLElement | null = null;
   private copyBtn: HTMLButtonElement | null = null;
   private pngBtn: HTMLButtonElement | null = null;
   private zipBtn: HTMLButtonElement | null = null;
+  private wechatCopyBtn: HTMLButtonElement | null = null;
   private templateBtn: HTMLButtonElement | null = null;
+  private templateDot: HTMLElement | null = null;
   private templateLabel: HTMLElement | null = null;
+  private presetBtn: HTMLButtonElement | null = null;
+  private presetDot: HTMLElement | null = null;
+  private presetLabel: HTMLElement | null = null;
+  private presetPopoverEl: HTMLElement | null = null;
+  private presetListEl: HTMLElement | null = null;
+  private presetInputEl: HTMLInputElement | null = null;
+  private stylePopoverEl: HTMLElement | null = null;
+  private flagshipGridEl: HTMLElement | null = null;
+  private paletteToneHintEl: HTMLElement | null = null;
+  private paletteGridEl: HTMLElement | null = null;
+  private xhsOnlyEls: HTMLElement[] = [];
+  private wechatOnlyEls: HTMLElement[] = [];
+  private coverEnabledSwitch: HTMLButtonElement | null = null;
+  private coverLayoutSegEl: HTMLElement | null = null;
   private fontSizeLabel: HTMLElement | null = null;
+  private fontSizeSlider: HTMLInputElement | null = null;
   private chromeSizeLabel: HTMLElement | null = null;
   private sidePaddingLabel: HTMLElement | null = null;
-  private paletteBtn: HTMLButtonElement | null = null;
-  private presetBtn: HTMLButtonElement | null = null;
+  private sidePaddingSlider: HTMLInputElement | null = null;
+  private cleanHeaderSwitch: HTMLButtonElement | null = null;
   private fontFamilySelect: HTMLSelectElement | null = null;
+  private wechatFsLabel: HTMLElement | null = null;
+  private wechatFsSlider: HTMLInputElement | null = null;
+  private wechatDividerSegEl: HTMLElement | null = null;
+  private wechatRefsSwitch: HTMLButtonElement | null = null;
   private emptyStateEl: HTMLElement | null = null;
   private currentPageEl: HTMLElement | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -144,10 +203,14 @@ export class RedView extends ItemView {
   private resolvedAvatar = '';
   private coverRawTitle = '';
   private lastWeChatResult: WeChatCompileResult | null = null;
+  private frontmatterMatchedPreset: BrandPreset | null = null;
+  private openPopover: 'preset' | 'style' | 'export' | null = null;
+  private documentMouseDownHandler: ((event: MouseEvent) => void) | null = null;
+  private documentKeyDownHandler: ((event: KeyboardEvent) => void) | null = null;
   private filmstripExpanded = false;
-  private filmstripEl: HTMLElement | null = null;
+  private filmstripDockEl: HTMLElement | null = null;
   private modeSwitch: HTMLElement | null = null;
-  private wechatActions: HTMLElement | null = null;
+  private wechatBarEl: HTMLElement | null = null;
   private wechatDarkBtn: HTMLButtonElement | null = null;
   private wechatDividerBtn: HTMLButtonElement | null = null;
   private prevBtn: HTMLButtonElement | null = null;
@@ -187,15 +250,17 @@ export class RedView extends ItemView {
     container.addClass('smart-red-view');
     this.rootContainer = container as HTMLElement;
 
+    this.xhsOnlyEls = [];
+    this.wechatOnlyEls = [];
+    this.openPopover = null;
+
+    // 1. Single-row Studio top bar
     const toolbar = container.createEl('div', { cls: 'smart-red-toolbar' });
-    const navRow = toolbar.createEl('div', {
+    const primaryRow = toolbar.createEl('div', {
       cls: 'smart-red-toolbar-row smart-red-toolbar-row-primary',
     });
-    const toolRow = toolbar.createEl('div', {
-      cls: 'smart-red-toolbar-row smart-red-toolbar-row-secondary',
-    });
 
-    this.modeSwitch = navRow.createEl('div', {
+    this.modeSwitch = primaryRow.createEl('div', {
       cls: 'smart-red-mode-switch',
       attr: { role: 'group', 'aria-label': '输出模式' },
     });
@@ -207,128 +272,124 @@ export class RedView extends ItemView {
       button.addEventListener('click', () => this.changeOutputMode(mode.id));
     }
 
-    const templateGroup = navRow.createEl('div', { cls: 'smart-red-toolbar-group smart-red-template-group' });
-    this.templateBtn = templateGroup.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-template-btn',
-      attr: { type: 'button', title: '选择模板', 'aria-label': '选择模板' },
+    const centerGroup = primaryRow.createEl('div', {
+      cls: 'smart-red-toolbar-group smart-red-center-group',
     });
-    this.templateBtn.createEl('span', { cls: 'smart-red-template-dot' });
+    this.presetBtn = centerGroup.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-preset-btn',
+      attr: { type: 'button', title: '品牌预设', 'aria-label': '品牌预设' },
+    }) as HTMLButtonElement;
+    this.presetDot = this.presetBtn.createEl('span', { cls: 'smart-red-preset-dot' });
+    this.presetLabel = this.presetBtn.createEl('span', {
+      cls: 'smart-red-preset-label',
+      text: '自定义组合',
+    });
+    this.presetBtn.createEl('span', {
+      cls: 'smart-red-template-caret',
+      text: '▾',
+      attr: { 'aria-hidden': 'true' },
+    });
+    this.presetBtn.addEventListener('click', () => this.togglePopover('preset'));
+
+    this.templateBtn = centerGroup.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-template-btn',
+      attr: { type: 'button', title: '选择模板与样式', 'aria-label': '选择模板' },
+    }) as HTMLButtonElement;
+    this.templateDot = this.templateBtn.createEl('span', { cls: 'smart-red-template-dot' });
     this.templateLabel = this.templateBtn.createEl('span', { cls: 'smart-red-template-label' });
     this.templateBtn.createEl('span', {
       cls: 'smart-red-template-caret',
       text: '▾',
       attr: { 'aria-hidden': 'true' },
     });
-    this.templateBtn.addEventListener('click', () => this.openTemplateModal());
-    this.updateTemplateButton();
+    this.templateBtn.addEventListener('click', () => this.togglePopover('style'));
 
-    this.paletteBtn = templateGroup.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-palette-btn',
-      attr: { type: 'button', title: '选择配色方案' },
+    const rightGroup = primaryRow.createEl('div', {
+      cls: 'smart-red-toolbar-group smart-red-right-group',
     });
-    this.paletteBtn.createEl('span', { cls: 'smart-red-palette-dot' });
-    this.paletteBtn.createEl('span', { text: '配色' });
-    this.paletteBtn.addEventListener('click', () => this.openPaletteModal());
-
-    const presetBtn = templateGroup.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-preset-btn',
-      text: '预设',
-      attr: { type: 'button', title: '品牌预设' },
-    }) as HTMLButtonElement;
-    this.presetBtn = presetBtn;
-    presetBtn.addEventListener('click', () => this.openBrandPresetModal());
-
-    this.lockBtn = templateGroup.createEl('button', {
+    this.lockBtn = rightGroup.createEl('button', {
       cls: 'smart-red-tool-btn smart-red-lock-btn',
       text: '锁定',
       attr: { type: 'button', title: '锁定预览，编辑时不再刷新' },
     });
     this.lockBtn.addEventListener('click', () => this.toggleLock());
 
-    this.navGroup = toolRow.createEl('div', { cls: 'smart-red-toolbar-group smart-red-nav-group' });
-    const navGroup = this.navGroup;
-
-    this.coverBtn = navGroup.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-cover-btn',
-      text: '封面',
-      attr: { type: 'button', title: '添加标题封面' },
-    });
-    this.coverBtn.addEventListener('click', () => this.toggleCover());
-    this.updateCoverButton();
-
-    const pager = navGroup.createEl('div', { cls: 'smart-red-pager' });
-    const prevBtn = pager.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-pager-btn',
-      text: '‹',
-      attr: { type: 'button', title: '上一页' },
-    });
-    this.prevBtn = prevBtn as HTMLButtonElement;
-    prevBtn.addEventListener('click', () => this.prevPage());
-
-    this.navIndicator = pager.createEl('span', {
-      cls: 'smart-red-page-indicator',
-      text: '0/0',
-    });
-
-    const nextBtn = pager.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-pager-btn',
-      text: '›',
-      attr: { type: 'button', title: '下一页' },
-    });
-    this.nextBtn = nextBtn as HTMLButtonElement;
-    nextBtn.addEventListener('click', () => this.nextPage());
-
-    this.typographyToggleBtn = navGroup.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-typo-toggle-btn',
-      text: '排版 ▾',
-      attr: { type: 'button', title: '展开或收起字号、边距与字体微调' },
-    }) as HTMLButtonElement;
-    this.typographyToggleBtn.addEventListener('click', () => {
-      this.typographyExpanded = !this.typographyExpanded;
-      this.updateModeControls();
-    });
-
-    this.exportGroup = toolRow.createEl('div', { cls: 'smart-red-toolbar-group smart-red-export-group' });
-    const exportGroup = this.exportGroup;
-    this.copyBtn = exportGroup.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-export-btn smart-red-primary-btn',
+    this.exportSplitEl = rightGroup.createEl('div', { cls: 'smart-red-export-split' });
+    this.copyBtn = this.exportSplitEl.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-export-btn smart-red-primary-btn smart-red-split-main',
       text: '复制',
       attr: { type: 'button', title: '复制当前页为图片' },
+    }) as HTMLButtonElement;
+    this.copyBtn.addEventListener('click', () => {
+      this.closePopovers();
+      this.copyCurrentPage();
     });
-    this.copyBtn.addEventListener('click', () => this.copyCurrentPage());
+    this.exportCaretBtn = this.exportSplitEl.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-primary-btn smart-red-split-caret',
+      text: '▾',
+      attr: { type: 'button', title: '更多导出选项', 'aria-label': '更多导出选项' },
+    }) as HTMLButtonElement;
+    this.exportCaretBtn.addEventListener('click', () => this.togglePopover('export'));
 
-    this.pngBtn = exportGroup.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-export-btn',
-      text: 'PNG',
-      attr: { type: 'button', title: '导出当前页为 PNG' },
+    this.wechatCopyBtn = rightGroup.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-primary-btn smart-red-wechat-copy-btn',
+      text: '复制富文本',
+      attr: { type: 'button', title: '复制内联富文本，直接粘贴到公众号后台' },
+    }) as HTMLButtonElement;
+    this.wechatCopyBtn.addEventListener('click', () => this.copyWeChatHtml());
+
+    // 2. Floating Export Menu
+    this.exportMenuEl = container.createEl('div', {
+      cls: 'smart-red-popover smart-red-export-menu',
+      attr: { hidden: '', role: 'menu', 'aria-label': '导出选项' },
     });
-    this.pngBtn.addEventListener('click', () => this.exportCurrentPage());
-
-    this.zipBtn = exportGroup.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-export-btn',
-      text: 'ZIP',
-      attr: { type: 'button', title: '导出全部页面为 ZIP' },
+    this.pngBtn = this.exportMenuEl.createEl('button', {
+      cls: 'smart-red-menu-item smart-red-export-btn',
+      attr: { type: 'button', role: 'menuitem', title: '导出当前页为 PNG' },
+    }) as HTMLButtonElement;
+    this.pngBtn.createEl('span', { cls: 'smart-red-menu-item-title', text: 'PNG' });
+    this.pngBtn.createEl('span', { cls: 'smart-red-menu-item-sub', text: '导出当前页' });
+    this.pngBtn.addEventListener('click', () => {
+      this.closePopovers();
+      this.exportCurrentPage();
     });
-    this.zipBtn.addEventListener('click', () => this.exportAllPages());
 
-    this.wechatActions = toolRow.createEl('div', { cls: 'smart-red-toolbar-group smart-red-wechat-actions' });
-    const wechatLeft = this.wechatActions.createEl('div', { cls: 'smart-red-toolbar-group smart-red-wechat-left' });
-    this.wechatDarkBtn = wechatLeft.createEl('button', {
-      cls: 'smart-red-tool-btn',
+    this.zipBtn = this.exportMenuEl.createEl('button', {
+      cls: 'smart-red-menu-item smart-red-export-btn',
+      attr: { type: 'button', role: 'menuitem', title: '导出全部页面为 ZIP' },
+    }) as HTMLButtonElement;
+    this.zipBtn.createEl('span', { cls: 'smart-red-menu-item-title', text: 'ZIP' });
+    this.zipBtn.createEl('span', { cls: 'smart-red-menu-item-sub', text: '导出全部页' });
+    this.zipBtn.addEventListener('click', () => {
+      this.closePopovers();
+      this.exportAllPages();
+    });
+
+    // 3. Floating Brand Presets Popover
+    this.buildPresetPopover(container as HTMLElement);
+
+    // 4. Floating Unified Style Studio Popover
+    this.buildStylePopover(container as HTMLElement);
+
+    // 5. Stage, WeChat bar, preview canvas, floating arrows, and floating 3:4 tray dock
+    this.stageEl = container.createEl('div', { cls: 'smart-red-stage' });
+    this.wechatBarEl = this.stageEl.createEl('div', { cls: 'smart-red-wechat-bar' });
+    this.wechatDarkBtn = this.wechatBarEl.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-wechat-dark-btn',
       text: '暗色模拟',
       attr: { type: 'button', title: '预览微信深色模式下的显示效果' },
     }) as HTMLButtonElement;
     this.wechatDarkBtn.addEventListener('click', () => this.toggleWechatSetting('darkPreview'));
-    this.wechatDividerBtn = wechatLeft.createEl('button', {
-      cls: 'smart-red-tool-btn',
+
+    this.wechatDividerBtn = this.wechatBarEl.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-wechat-divider-btn',
       text: '分页符 · 忽略',
       attr: { type: 'button', title: '切换 --- 分页符的处理方式' },
     }) as HTMLButtonElement;
     this.wechatDividerBtn.addEventListener('click', () => this.toggleWechatDivider());
 
-    const wechatRight = this.wechatActions.createEl('div', { cls: 'smart-red-toolbar-group smart-red-wechat-right' });
-    const inspectBtn = wechatRight.createEl('button', {
-      cls: 'smart-red-tool-btn',
+    const inspectBtn = this.wechatBarEl.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-wechat-inspect-btn',
       text: '发布自检',
       attr: { type: 'button', title: '查看外链、本地图与 HTML 卫生自检' },
     });
@@ -344,99 +405,64 @@ export class RedView extends ItemView {
         inspector.open();
       }
     });
-    const richCopyBtn = wechatRight.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-primary-btn',
-      text: '复制富文本',
-      attr: { type: 'button', title: '复制内联富文本，直接粘贴到公众号后台' },
-    });
-    richCopyBtn.addEventListener('click', () => this.copyWeChatHtml());
 
-    this.typographyGroup = toolRow.createEl('div', {
-      cls: 'smart-red-toolbar-group smart-red-typography-group smart-red-typography-drawer',
-    });
-    const typographyGroup = this.typographyGroup;
-
-    const fontCluster = typographyGroup.createEl('div', { cls: 'smart-red-typo-cluster' });
-    fontCluster.createEl('span', { cls: 'smart-red-typo-tag', text: '正文' });
-    const fontDownBtn = fontCluster.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-font-step-btn',
-      text: 'A-',
-      attr: { type: 'button', title: '缩小正文字号' },
-    });
-    fontDownBtn.addEventListener('click', () => this.changeFontSize(-1));
-    this.fontSizeLabel = fontCluster.createEl('span', {
-      cls: 'smart-red-font-size-label',
-      text: `${this.getRenderSettings().fontSize}px`,
-    });
-    const fontUpBtn = fontCluster.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-font-step-btn',
-      text: 'A+',
-      attr: { type: 'button', title: '放大正文字号' },
-    });
-    fontUpBtn.addEventListener('click', () => this.changeFontSize(1));
-
-    const chromeCluster = typographyGroup.createEl('div', { cls: 'smart-red-typo-cluster' });
-    chromeCluster.createEl('span', { cls: 'smart-red-typo-tag', text: '页眉' });
-    const chromeDownBtn = chromeCluster.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-chrome-step-btn',
-      text: 'H-',
-      attr: { type: 'button', title: '缩小页眉页脚字号' },
-    });
-    chromeDownBtn.addEventListener('click', () => this.changeChromeFontSize(-1));
-    this.chromeSizeLabel = chromeCluster.createEl('span', {
-      cls: 'smart-red-chrome-size-label',
-      text: `${this.getRenderSettings().chromeFontSize}px`,
-    });
-    const chromeUpBtn = chromeCluster.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-chrome-step-btn',
-      text: 'H+',
-      attr: { type: 'button', title: '放大页眉页脚字号' },
-    });
-    chromeUpBtn.addEventListener('click', () => this.changeChromeFontSize(1));
-
-    const sideCluster = typographyGroup.createEl('div', { cls: 'smart-red-typo-cluster' });
-    sideCluster.createEl('span', { cls: 'smart-red-typo-tag', text: '边距' });
-    const sideDownBtn = sideCluster.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-side-step-btn',
-      text: '边-',
-      attr: { type: 'button', title: '缩小左右边距' },
-    });
-    sideDownBtn.addEventListener('click', () => this.changeSidePadding(-2));
-    this.sidePaddingLabel = sideCluster.createEl('span', {
-      cls: 'smart-red-side-size-label',
-      text: `${this.effectiveSidePadding(getTemplate(this.getRenderSettings().template))}px`,
-    });
-    const sideUpBtn = sideCluster.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-side-step-btn',
-      text: '边+',
-      attr: { type: 'button', title: '放大左右边距' },
-    });
-    sideUpBtn.addEventListener('click', () => this.changeSidePadding(2));
-
-    this.fontFamilySelect = typographyGroup.createEl('select', {
-      cls: 'smart-red-font-select',
-      attr: { title: '正文字体' },
-    }) as HTMLSelectElement;
-    for (const font of FONT_OPTIONS) {
-      const option = document.createElement('option');
-      option.value = font.value;
-      option.textContent = font.label;
-      this.fontFamilySelect.appendChild(option);
-    }
-    this.fontFamilySelect.addEventListener('change', () => this.changeFontFamily(this.fontFamilySelect!.value));
-    this.updateTypographyControls();
-    this.updateModeControls();
-
-    this.previewContainer = container.createEl('div', {
+    this.previewContainer = this.stageEl.createEl('div', {
       cls: 'smart-red-preview-container',
     });
-    this.filmstripEl = container.createEl('div', { cls: 'smart-red-filmstrip' });
+
+    this.prevBtn = this.stageEl.createEl('button', {
+      cls: 'smart-red-canvas-arrow is-prev',
+      text: '‹',
+      attr: { type: 'button', title: '上一页', 'aria-label': '上一页' },
+    }) as HTMLButtonElement;
+    this.prevBtn.addEventListener('click', () => this.prevPage());
+
+    this.nextBtn = this.stageEl.createEl('button', {
+      cls: 'smart-red-canvas-arrow is-next',
+      text: '›',
+      attr: { type: 'button', title: '下一页', 'aria-label': '下一页' },
+    }) as HTMLButtonElement;
+    this.nextBtn.addEventListener('click', () => this.nextPage());
+
+    this.filmstripDockEl = this.stageEl.createEl('div', { cls: 'smart-red-filmstrip-dock' });
     this.observePreviewResize();
 
     this.emptyStateEl = this.previewContainer.createEl('div', {
       cls: 'smart-red-empty',
       text: '打开一篇 Markdown 笔记开始预览；单独一行 --- 可手动分页。',
     });
+
+    this.updatePresetButton();
+    this.updateTemplateButton();
+    this.updateStylePopover();
+    this.updateTypographyControls();
+    this.updateModeControls();
+    this.updatePopoverVisibility();
+    this.updateCanvasArrows();
+
+    this.documentMouseDownHandler = (event: MouseEvent) => {
+      if (!this.openPopover) return;
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (
+        this.presetPopoverEl?.contains(target) ||
+        this.presetBtn?.contains(target) ||
+        this.stylePopoverEl?.contains(target) ||
+        this.templateBtn?.contains(target) ||
+        this.exportMenuEl?.contains(target) ||
+        this.exportCaretBtn?.contains(target)
+      ) {
+        return;
+      }
+      this.closePopovers();
+    };
+    this.documentKeyDownHandler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && this.openPopover) {
+        this.closePopovers();
+      }
+    };
+    document.addEventListener('mousedown', this.documentMouseDownHandler);
+    document.addEventListener('keydown', this.documentKeyDownHandler);
 
     const vaultModifyRef = (file: TFile) => {
       if (this.isLocked) return;
@@ -473,6 +499,15 @@ export class RedView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    if (this.documentMouseDownHandler) {
+      document.removeEventListener('mousedown', this.documentMouseDownHandler);
+      this.documentMouseDownHandler = null;
+    }
+    if (this.documentKeyDownHandler) {
+      document.removeEventListener('keydown', this.documentKeyDownHandler);
+      this.documentKeyDownHandler = null;
+    }
+    this.openPopover = null;
     if (this.pendingRaf !== null) {
       cancelAnimationFrame(this.pendingRaf);
       this.pendingRaf = null;
@@ -487,11 +522,14 @@ export class RedView extends ItemView {
     this.sourceSettings = this.normalizeSettings(settings);
     this.pluginSettings = this.sourceSettings;
     this.effectiveSettings = null;
+    this.frontmatterMatchedPreset = null;
     this.exporter = new ExportPipeline({ pixelRatio: this.pluginSettings.exportPixelRatio });
+    this.updatePresetButton();
     this.updateTemplateButton();
+    this.updateStylePopover();
     this.updateTypographyControls();
-    this.updateCoverButton();
     this.updateModeControls();
+    this.renderPresetList();
     this.lastRenderKey = null;
     if (!this.isLocked) {
       this.refreshPreview();
@@ -578,19 +616,586 @@ export class RedView extends ItemView {
     return Math.min(MAX_CHROME_FONT_SIZE, Math.max(MIN_CHROME_FONT_SIZE, Math.round(fontSize)));
   }
 
+  private clampSidePadding(sidePadding: number): number {
+    if (!Number.isFinite(sidePadding)) return 76;
+    return Math.min(MAX_SIDE_PADDING, Math.max(MIN_SIDE_PADDING, Math.round(sidePadding)));
+  }
+
+  private clampWechatFontSize(fontSize: number): number {
+    if (!Number.isFinite(fontSize)) return 15;
+    return Math.min(MAX_WECHAT_FONT_SIZE, Math.max(MIN_WECHAT_FONT_SIZE, Math.round(fontSize)));
+  }
+
+  private getResolvedTokens(active: SmartRedSettings = this.getRenderSettings()) {
+    const template = getTemplate(active.template);
+    return resolveTemplateSemanticTokens(template, {
+      ...(getPalette(active.paletteId)?.theme ?? {}),
+      ...active.theme,
+    });
+  }
+
+  private getActivePreset(): BrandPreset | null {
+    if (this.frontmatterMatchedPreset) return this.frontmatterMatchedPreset;
+    const id = this.pluginSettings.activePresetId;
+    if (!id) return null;
+    return this.pluginSettings.brandPresets.find((item) => item.id === id) ?? null;
+  }
+
+  private buildPresetPopover(container: HTMLElement): void {
+    this.presetPopoverEl = container.createEl('div', {
+      cls: 'smart-red-popover smart-red-preset-popover',
+      attr: { hidden: '', role: 'dialog', 'aria-label': '品牌预设' },
+    });
+    const head = this.presetPopoverEl.createEl('div', { cls: 'smart-red-popover-head' });
+    head.createEl('span', { cls: 'smart-red-popover-title', text: '品牌预设' });
+    head.createEl('span', { cls: 'smart-red-popover-hint', text: '自动存本地' });
+
+    this.presetListEl = this.presetPopoverEl.createEl('div', { cls: 'smart-red-preset-list' });
+    this.renderPresetList();
+
+    this.presetPopoverEl.createEl('div', { cls: 'smart-red-popover-divider' });
+
+    const saveBlock = this.presetPopoverEl.createEl('div', { cls: 'smart-red-preset-save-block' });
+    saveBlock.createEl('div', { cls: 'smart-red-popover-section-label', text: '保存当前组合' });
+    const saveRow = saveBlock.createEl('div', { cls: 'smart-red-preset-save-row' });
+    this.presetInputEl = saveRow.createEl('input', {
+      cls: 'smart-red-preset-input',
+      attr: {
+        type: 'text',
+        placeholder: '输入预设名，如：HR 周刊',
+        'aria-label': '预设名称',
+      },
+    }) as HTMLInputElement;
+    this.presetInputEl.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        void this.saveCurrentPreset();
+      }
+    });
+    const saveBtn = saveRow.createEl('button', {
+      cls: 'smart-red-preset-save-btn',
+      text: '保存',
+      attr: { type: 'button' },
+    });
+    saveBtn.addEventListener('click', () => {
+      void this.saveCurrentPreset();
+    });
+  }
+
+  private renderPresetList(): void {
+    if (!this.presetListEl) return;
+    this.presetListEl.empty();
+    const activePreset = this.getActivePreset();
+    const activeId = activePreset?.id;
+
+    for (const preset of this.pluginSettings.brandPresets) {
+      const card = this.presetListEl.createEl('div', {
+        cls: `smart-red-preset-card${preset.id === activeId ? ' is-active' : ''}`,
+        attr: {
+          'data-preset-id': preset.id,
+          role: 'button',
+          tabindex: '0',
+        },
+      });
+      const dot = card.createEl('span', { cls: 'smart-red-preset-card-dot' });
+      dot.style.backgroundColor = getPresetAccentColor(preset);
+
+      const body = card.createEl('div', { cls: 'smart-red-preset-card-body' });
+      body.createEl('div', { cls: 'smart-red-preset-card-name', text: preset.name });
+      body.createEl('div', { cls: 'smart-red-preset-card-recipe', text: formatPresetRecipe(preset) });
+
+      const delBtn = card.createEl('button', {
+        cls: 'smart-red-preset-card-del',
+        text: '×',
+        attr: {
+          type: 'button',
+          title: `删除预设 ${preset.name}`,
+          'aria-label': `删除 ${preset.name}`,
+        },
+      });
+      delBtn.addEventListener('click', async (event: MouseEvent) => {
+        event.stopPropagation();
+        this.pluginSettings = {
+          ...this.pluginSettings,
+          brandPresets: deleteBrandPreset(this.pluginSettings.brandPresets, preset.id),
+          activePresetId:
+            this.pluginSettings.activePresetId === preset.id
+              ? undefined
+              : this.pluginSettings.activePresetId,
+        };
+        if (this.frontmatterMatchedPreset?.id === preset.id) {
+          this.frontmatterMatchedPreset = null;
+        }
+        await this.persistSettings();
+        this.renderPresetList();
+        this.updatePresetButton();
+      });
+
+      const apply = async () => {
+        await this.applyPreset(preset);
+      };
+      card.addEventListener('click', () => {
+        void apply();
+      });
+      card.addEventListener('keydown', (event: KeyboardEvent) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          void apply();
+        }
+      });
+    }
+  }
+
+  private async applyPreset(preset: BrandPreset): Promise<void> {
+    this.frontmatterMatchedPreset = null;
+    this.effectiveSettings = null;
+    this.pluginSettings = {
+      ...applyBrandPreset(this.pluginSettings, preset),
+      activePresetId: preset.id,
+    };
+    this.lastRenderKey = null;
+    this.closePopovers();
+    this.updatePresetButton();
+    this.updateTemplateButton();
+    this.updateStylePopover();
+    this.updateTypographyControls();
+    this.updateModeControls();
+    this.renderPresetList();
+    await this.persistSettings();
+    if (!this.isLocked) {
+      this.refreshPreview();
+    }
+  }
+
+  private async saveCurrentPreset(): Promise<void> {
+    const name = this.presetInputEl?.value.trim() ?? '';
+    if (!name) return;
+    const preset = captureBrandPreset(name, this.getRenderSettings());
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      brandPresets: upsertBrandPreset(this.pluginSettings.brandPresets, preset),
+      activePresetId: preset.id,
+    };
+    this.frontmatterMatchedPreset = null;
+    if (this.presetInputEl) this.presetInputEl.value = '';
+    await this.persistSettings();
+    this.renderPresetList();
+    this.updatePresetButton();
+  }
+
+  private buildStylePopover(container: HTMLElement): void {
+    this.stylePopoverEl = container.createEl('div', {
+      cls: 'smart-red-popover smart-red-style-popover',
+      attr: { hidden: '', role: 'dialog', 'aria-label': '模板与样式工作台' },
+    });
+
+    // Section 1: Flagship templates (both modes)
+    const templateSection = this.stylePopoverEl.createEl('div', { cls: 'smart-red-style-section' });
+    const templateHead = templateSection.createEl('div', { cls: 'smart-red-style-section-head' });
+    templateHead.createEl('span', { cls: 'smart-red-popover-section-label', text: '旗舰模板' });
+    const allTemplatesLink = templateHead.createEl('button', {
+      cls: 'smart-red-popover-link',
+      text: `全部 ${templates.length} 套 ▸`,
+      attr: { type: 'button' },
+    });
+    allTemplatesLink.addEventListener('click', () => {
+      this.closePopovers();
+      this.openTemplateModal();
+    });
+    this.flagshipGridEl = templateSection.createEl('div', { cls: 'smart-red-flagship-grid' });
+
+    // Section 2: Semantic palettes (both modes)
+    const paletteSection = this.stylePopoverEl.createEl('div', { cls: 'smart-red-style-section' });
+    const paletteHead = paletteSection.createEl('div', { cls: 'smart-red-style-section-head' });
+    paletteHead.createEl('span', { cls: 'smart-red-popover-section-label', text: '语义配色' });
+    const paletteHeadRight = paletteHead.createEl('div', { cls: 'smart-red-style-head-right' });
+    this.paletteToneHintEl = paletteHeadRight.createEl('span', {
+      cls: 'smart-red-popover-hint',
+      text: '推荐浅色系',
+    });
+    const allPalettesLink = paletteHeadRight.createEl('button', {
+      cls: 'smart-red-popover-link',
+      text: '全部 ▸',
+      attr: { type: 'button' },
+    });
+    allPalettesLink.addEventListener('click', () => {
+      this.closePopovers();
+      this.openPaletteModal();
+    });
+    this.paletteGridEl = paletteSection.createEl('div', { cls: 'smart-red-palette-grid' });
+
+    // Section 3: Cover layout (XHS ONLY)
+    const coverSection = this.stylePopoverEl.createEl('div', {
+      cls: 'smart-red-style-section smart-red-xhs-only',
+    });
+    this.xhsOnlyEls.push(coverSection);
+    const coverHead = coverSection.createEl('div', { cls: 'smart-red-style-section-head' });
+    coverHead.createEl('span', { cls: 'smart-red-popover-section-label', text: '封面布局' });
+    const coverSwitchWrap = coverHead.createEl('label', { cls: 'smart-red-inline-switch-wrap' });
+    coverSwitchWrap.createEl('span', { text: '显示封面' });
+    this.coverEnabledSwitch = coverSwitchWrap.createEl('button', {
+      cls: 'smart-red-switch',
+      attr: { type: 'button', role: 'switch', 'aria-checked': 'true', 'aria-label': '显示封面' },
+    }) as HTMLButtonElement;
+    this.coverEnabledSwitch.addEventListener('click', () => {
+      void this.toggleCover();
+    });
+
+    this.coverLayoutSegEl = coverSection.createEl('div', { cls: 'smart-red-segmented' });
+    for (const option of COVER_LAYOUT_OPTIONS) {
+      const btn = this.coverLayoutSegEl.createEl('button', {
+        cls: 'smart-red-seg-btn',
+        text: option.label,
+        attr: { type: 'button', 'data-cover-layout': option.id },
+      });
+      btn.addEventListener('click', () => {
+        void this.changeCoverLayout(option.id);
+      });
+    }
+
+    // Section 4: XHS typography sliders & clean header (XHS ONLY)
+    const xhsTypoSection = this.stylePopoverEl.createEl('div', {
+      cls: 'smart-red-style-section smart-red-xhs-only',
+    });
+    this.xhsOnlyEls.push(xhsTypoSection);
+
+    const fontSliderRow = xhsTypoSection.createEl('div', { cls: 'smart-red-slider-row' });
+    const fontSliderHead = fontSliderRow.createEl('div', { cls: 'smart-red-slider-head' });
+    fontSliderHead.createEl('span', { cls: 'smart-red-popover-section-label', text: '正文字号' });
+    this.fontSizeLabel = fontSliderHead.createEl('span', {
+      cls: 'smart-red-slider-val smart-red-font-size-label',
+      text: `${this.getRenderSettings().fontSize}px`,
+    });
+    this.fontSizeSlider = fontSliderRow.createEl('input', {
+      cls: 'smart-red-range smart-red-font-slider',
+      attr: {
+        type: 'range',
+        min: String(MIN_FONT_SIZE),
+        max: String(MAX_FONT_SIZE),
+        step: '1',
+        'aria-label': '正文字号',
+      },
+    }) as HTMLInputElement;
+    const onFontSliderChange = () => {
+      const val = Number(this.fontSizeSlider!.value);
+      void this.setFontSize(val);
+    };
+    this.fontSizeSlider.addEventListener('input', onFontSliderChange);
+    this.fontSizeSlider.addEventListener('change', onFontSliderChange);
+
+    const sideSliderRow = xhsTypoSection.createEl('div', { cls: 'smart-red-slider-row' });
+    const sideSliderHead = sideSliderRow.createEl('div', { cls: 'smart-red-slider-head' });
+    sideSliderHead.createEl('span', { cls: 'smart-red-popover-section-label', text: '左右留白' });
+    this.sidePaddingLabel = sideSliderHead.createEl('span', {
+      cls: 'smart-red-slider-val smart-red-side-size-label',
+      text: `${this.effectiveSidePadding(getTemplate(this.getRenderSettings().template))}px`,
+    });
+    this.sidePaddingSlider = sideSliderRow.createEl('input', {
+      cls: 'smart-red-range smart-red-side-slider',
+      attr: {
+        type: 'range',
+        min: String(MIN_SIDE_PADDING),
+        max: String(MAX_SIDE_PADDING),
+        step: '2',
+        'aria-label': '左右留白',
+      },
+    }) as HTMLInputElement;
+    const onSideSliderChange = () => {
+      const val = Number(this.sidePaddingSlider!.value);
+      void this.setSidePadding(val);
+    };
+    this.sidePaddingSlider.addEventListener('input', onSideSliderChange);
+    this.sidePaddingSlider.addEventListener('change', onSideSliderChange);
+
+    const cleanHeaderRow = xhsTypoSection.createEl('div', { cls: 'smart-red-switch-row' });
+    cleanHeaderRow.createEl('span', {
+      cls: 'smart-red-switch-label',
+      text: '极简页眉（隐藏内页顶栏文字）',
+    });
+    this.cleanHeaderSwitch = cleanHeaderRow.createEl('button', {
+      cls: 'smart-red-switch smart-red-clean-header-switch',
+      attr: { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': '极简页眉' },
+    }) as HTMLButtonElement;
+    this.cleanHeaderSwitch.addEventListener('click', () => {
+      void this.toggleCleanHeader();
+    });
+
+    const extraRow = xhsTypoSection.createEl('div', { cls: 'smart-red-style-extra-row' });
+    const chromeCluster = extraRow.createEl('div', { cls: 'smart-red-typo-cluster' });
+    chromeCluster.createEl('span', { cls: 'smart-red-typo-tag', text: '页眉' });
+    const chromeDownBtn = chromeCluster.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-chrome-step-btn',
+      text: 'H-',
+      attr: { type: 'button', title: '缩小页眉页脚字号' },
+    });
+    chromeDownBtn.addEventListener('click', () => this.changeChromeFontSize(-1));
+    this.chromeSizeLabel = chromeCluster.createEl('span', {
+      cls: 'smart-red-chrome-size-label',
+      text: `${this.getRenderSettings().chromeFontSize}px`,
+    });
+    const chromeUpBtn = chromeCluster.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-chrome-step-btn',
+      text: 'H+',
+      attr: { type: 'button', title: '放大页眉页脚字号' },
+    });
+    chromeUpBtn.addEventListener('click', () => this.changeChromeFontSize(1));
+
+    this.fontFamilySelect = extraRow.createEl('select', {
+      cls: 'smart-red-font-select',
+      attr: { title: '正文字体' },
+    }) as HTMLSelectElement;
+    for (const font of FONT_OPTIONS) {
+      const option = document.createElement('option');
+      option.value = font.value;
+      option.textContent = font.label;
+      this.fontFamilySelect.appendChild(option);
+    }
+    this.fontFamilySelect.addEventListener('change', () => {
+      void this.changeFontFamily(this.fontFamilySelect!.value);
+    });
+
+    // Section 5: WeChat-only controls (WeChat ONLY)
+    const wechatSection = this.stylePopoverEl.createEl('div', {
+      cls: 'smart-red-style-section smart-red-wechat-only',
+    });
+    this.wechatOnlyEls.push(wechatSection);
+
+    const wechatFsRow = wechatSection.createEl('div', { cls: 'smart-red-slider-row' });
+    const wechatFsHead = wechatFsRow.createEl('div', { cls: 'smart-red-slider-head' });
+    wechatFsHead.createEl('span', { cls: 'smart-red-popover-section-label', text: '公众号正文字号' });
+    this.wechatFsLabel = wechatFsHead.createEl('span', {
+      cls: 'smart-red-slider-val smart-red-wechat-fs-label',
+      text: `${this.pluginSettings.wechat.baseFontSize}px`,
+    });
+    this.wechatFsSlider = wechatFsRow.createEl('input', {
+      cls: 'smart-red-range smart-red-wechat-fs-slider',
+      attr: {
+        type: 'range',
+        min: String(MIN_WECHAT_FONT_SIZE),
+        max: String(MAX_WECHAT_FONT_SIZE),
+        step: '1',
+        'aria-label': '公众号正文字号',
+      },
+    }) as HTMLInputElement;
+    const onWechatFsChange = () => {
+      const val = Number(this.wechatFsSlider!.value);
+      void this.setWechatFontSize(val);
+    };
+    this.wechatFsSlider.addEventListener('input', onWechatFsChange);
+    this.wechatFsSlider.addEventListener('change', onWechatFsChange);
+
+    const dividerSubhead = wechatSection.createEl('div', { cls: 'smart-red-style-subhead' });
+    dividerSubhead.createEl('span', {
+      cls: 'smart-red-popover-section-label',
+      text: '--- 分页符处理',
+    });
+    this.wechatDividerSegEl = wechatSection.createEl('div', { cls: 'smart-red-segmented' });
+    for (const option of WECHAT_DIVIDER_OPTIONS) {
+      const btn = this.wechatDividerSegEl.createEl('button', {
+        cls: 'smart-red-seg-btn',
+        text: option.label,
+        attr: { type: 'button', 'data-divider-mode': option.id },
+      });
+      btn.addEventListener('click', () => {
+        void this.setWechatDividerMode(option.id);
+      });
+    }
+
+    const refsRow = wechatSection.createEl('div', { cls: 'smart-red-switch-row' });
+    refsRow.createEl('span', {
+      cls: 'smart-red-switch-label',
+      text: '文末自动附「参考链接」',
+    });
+    this.wechatRefsSwitch = refsRow.createEl('button', {
+      cls: 'smart-red-switch smart-red-wechat-refs-switch',
+      attr: {
+        type: 'button',
+        role: 'switch',
+        'aria-checked': 'true',
+        'aria-label': '文末自动附参考链接',
+      },
+    }) as HTMLButtonElement;
+    this.wechatRefsSwitch.addEventListener('click', () => {
+      void this.toggleWechatRefs();
+    });
+  }
+
+  private updateStylePopover(): void {
+    const active = this.getRenderSettings();
+    const activeTemplate = getTemplate(active.template);
+    const tone = templateTone(activeTemplate.backgroundColor);
+
+    if (this.flagshipGridEl) {
+      this.flagshipGridEl.empty();
+      for (const id of FLAGSHIP_TEMPLATE_IDS) {
+        const tpl = getTemplate(id);
+        const card = this.flagshipGridEl.createEl('button', {
+          cls: `smart-red-flagship-card${active.template === id ? ' is-active' : ''}`,
+          attr: { type: 'button', 'data-template-id': id },
+        });
+        const swatch = card.createEl('div', { cls: 'smart-red-flagship-swatch' });
+        swatch.style.backgroundColor = tpl.backgroundColor;
+        const line = swatch.createEl('span', { cls: 'smart-red-flagship-line' });
+        line.style.backgroundColor = templateAccentHex(tpl);
+        card.createEl('span', { cls: 'smart-red-flagship-name', text: tpl.displayName });
+        card.addEventListener('click', () => {
+          void this.changeTemplate(id);
+        });
+      }
+    }
+
+    if (this.paletteToneHintEl) {
+      this.paletteToneHintEl.textContent = tone === 'dark' ? '推荐深色系' : '推荐浅色系';
+    }
+
+    if (this.paletteGridEl) {
+      this.paletteGridEl.empty();
+      const curated = THEME_PRESETS.filter((preset) => preset.group === 'curated');
+      curated.sort((a, b) => {
+        const aMatch = a.tone === tone ? 0 : 1;
+        const bMatch = b.tone === tone ? 0 : 1;
+        return aMatch - bMatch;
+      });
+      const paletteList = [DEFAULT_PALETTE, ...curated];
+      const activePaletteId = active.paletteId || 'template';
+      const defaultPaper = activeTemplate.backgroundColor;
+      const defaultAccent = templateAccentHex(activeTemplate);
+
+      for (const preset of paletteList) {
+        const pill = this.paletteGridEl.createEl('button', {
+          cls: `smart-red-palette-pill${activePaletteId === preset.id ? ' is-active' : ''}`,
+          attr: { type: 'button', 'data-palette-id': preset.id },
+        });
+        const dots = pill.createEl('span', { cls: 'smart-red-palette-dots' });
+        const paperDot = dots.createEl('span', { cls: 'smart-red-palette-dot-item' });
+        paperDot.style.backgroundColor =
+          preset.id === 'template' ? defaultPaper : (preset.theme.backgroundColor || defaultPaper);
+        const accentDot = dots.createEl('span', { cls: 'smart-red-palette-dot-item' });
+        accentDot.style.backgroundColor =
+          preset.id === 'template' ? defaultAccent : (preset.theme.accentColor || defaultAccent);
+        pill.createEl('span', { cls: 'smart-red-palette-pill-name', text: preset.label });
+        pill.addEventListener('click', () => {
+          void this.applyPalette(preset);
+        });
+      }
+    }
+
+    const coverEnabled = active.cover.enabled !== false;
+    this.setSwitchState(this.coverEnabledSwitch, coverEnabled);
+    if (this.coverLayoutSegEl) {
+      this.coverLayoutSegEl.hidden = !coverEnabled;
+      const effectiveLayout: CoverLayout =
+        !active.cover.layout || active.cover.layout === 'auto'
+          ? (activeTemplate.defaultCoverLayout ?? 'classic')
+          : active.cover.layout;
+      this.coverLayoutSegEl.querySelectorAll<HTMLButtonElement>('[data-cover-layout]').forEach((btn) => {
+        btn.toggleClass('is-active', btn.dataset.coverLayout === effectiveLayout);
+      });
+    }
+
+    const cleanHeader = active.user.showHeader === false;
+    this.setSwitchState(this.cleanHeaderSwitch, cleanHeader);
+
+    const wechatFs = this.clampWechatFontSize(this.pluginSettings.wechat.baseFontSize);
+    if (this.wechatFsLabel) {
+      this.wechatFsLabel.textContent = `${wechatFs}px`;
+    }
+    if (this.wechatFsSlider) {
+      this.wechatFsSlider.value = String(wechatFs);
+    }
+    if (this.wechatDividerSegEl) {
+      const dividerMode = this.pluginSettings.wechat.dividerMode === 'hairline' ? 'hairline' : 'ignore';
+      this.wechatDividerSegEl.querySelectorAll<HTMLButtonElement>('[data-divider-mode]').forEach((btn) => {
+        btn.toggleClass('is-active', btn.dataset.dividerMode === dividerMode);
+      });
+    }
+    this.setSwitchState(
+      this.wechatRefsSwitch,
+      this.pluginSettings.wechat.appendReferences !== false
+    );
+  }
+
+  private setSwitchState(button: HTMLButtonElement | null, isOn: boolean): void {
+    if (!button) return;
+    button.setAttribute('aria-checked', String(isOn));
+    button.toggleClass('is-on', isOn);
+  }
+
+  private togglePopover(target: 'preset' | 'style' | 'export'): void {
+    this.openPopover = this.openPopover === target ? null : target;
+    if (this.openPopover === 'preset') {
+      this.renderPresetList();
+    } else if (this.openPopover === 'style') {
+      this.updateStylePopover();
+      this.updateTypographyControls();
+    }
+    this.updatePopoverVisibility();
+  }
+
+  private closePopovers(): void {
+    if (!this.openPopover) return;
+    this.openPopover = null;
+    this.updatePopoverVisibility();
+  }
+
+  private updatePopoverVisibility(): void {
+    const presetOpen = this.openPopover === 'preset';
+    const styleOpen = this.openPopover === 'style';
+    const exportOpen = this.openPopover === 'export';
+
+    if (this.presetPopoverEl) this.presetPopoverEl.hidden = !presetOpen;
+    if (this.stylePopoverEl) this.stylePopoverEl.hidden = !styleOpen;
+    if (this.exportMenuEl) this.exportMenuEl.hidden = !exportOpen;
+
+    this.presetBtn?.toggleClass('is-open', presetOpen);
+    this.templateBtn?.toggleClass('is-open', styleOpen);
+    this.exportCaretBtn?.toggleClass('is-open', exportOpen);
+  }
+
+  private updatePresetButton(): void {
+    const activePreset = this.getActivePreset();
+    if (this.presetLabel) {
+      this.presetLabel.textContent = activePreset ? activePreset.name : '自定义组合';
+    }
+    if (this.presetDot) {
+      this.presetDot.hidden = !activePreset;
+      if (activePreset) {
+        const accent = getPresetAccentColor(activePreset);
+        this.presetDot.style.setProperty('--smart-red-preset-dot', accent);
+        this.presetDot.style.backgroundColor = accent;
+      }
+    }
+    if (this.presetBtn) {
+      this.presetBtn.setAttribute(
+        'title',
+        this.frontmatterMatchedPreset
+          ? `预设：${this.frontmatterMatchedPreset.name}（仅本篇）`
+          : activePreset
+            ? `品牌预设：${activePreset.name}`
+            : '品牌预设'
+      );
+    }
+  }
+
   private updateTypographyControls(): void {
     const active = this.getRenderSettings();
     const typography = getActiveTypography(active);
+    const sidePadding = this.effectiveSidePadding(getTemplate(active.template));
     if (this.fontSizeLabel) {
       this.fontSizeLabel.textContent = `${typography.fontSize}px`;
+    }
+    if (this.fontSizeSlider) {
+      this.fontSizeSlider.value = String(typography.fontSize);
     }
     if (this.chromeSizeLabel) {
       this.chromeSizeLabel.textContent = `${typography.chromeFontSize}px`;
     }
     if (this.sidePaddingLabel) {
-      this.sidePaddingLabel.textContent = `${this.effectiveSidePadding(getTemplate(active.template))}px`;
+      this.sidePaddingLabel.textContent = `${sidePadding}px`;
     }
-    this.updatePaletteButton();
+    if (this.sidePaddingSlider) {
+      this.sidePaddingSlider.value = String(this.clampSidePadding(sidePadding));
+    }
     if (this.fontFamilySelect) {
       this.fontFamilySelect.hidden = usesOwnPalette(active.template);
       const fontFamily = active.theme.fontFamily;
@@ -634,39 +1239,58 @@ export class RedView extends ItemView {
 
   private async changeOutputMode(mode: 'xhs' | 'wechat'): Promise<void> {
     if (this.pluginSettings.outputMode === mode) return;
+    if (mode === 'wechat' && this.openPopover === 'export') {
+      this.openPopover = null;
+    }
     this.pluginSettings = { ...this.pluginSettings, outputMode: mode };
     this.lastRenderKey = null;
     this.updateModeControls();
+    this.updateStylePopover();
+    this.updatePopoverVisibility();
     await this.persistSettings();
     this.refreshPreview();
   }
 
   private updateModeControls(): void {
-    const wechat = this.pluginSettings.outputMode === 'wechat';
+    const active = this.getRenderSettings();
+    const wechat = active.outputMode === 'wechat';
     this.rootContainer?.toggleClass('is-wechat-mode', wechat);
     this.modeSwitch?.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((button) => {
-      button.toggleClass('is-active', button.dataset.mode === this.pluginSettings.outputMode);
+      button.toggleClass('is-active', button.dataset.mode === active.outputMode);
     });
-    this.wechatActions?.toggleAttribute('hidden', !wechat);
-    this.navGroup?.toggleAttribute('hidden', wechat);
-    this.exportGroup?.toggleAttribute('hidden', wechat);
-    this.typographyGroup?.toggleAttribute('hidden', wechat || !this.typographyExpanded);
-    if (this.typographyToggleBtn) {
-      this.typographyToggleBtn.toggleClass('is-active', this.typographyExpanded);
-      this.typographyToggleBtn.textContent = this.typographyExpanded ? '排版 ▴' : '排版 ▾';
+    if (this.exportSplitEl) this.exportSplitEl.hidden = wechat;
+    if (this.wechatCopyBtn) this.wechatCopyBtn.hidden = !wechat;
+    if (this.wechatBarEl) this.wechatBarEl.hidden = !wechat;
+    for (const el of this.xhsOnlyEls) {
+      el.hidden = wechat;
     }
+    for (const el of this.wechatOnlyEls) {
+      el.hidden = !wechat;
+    }
+
+    const tokens = this.getResolvedTokens(active);
+    const isDarkPaper = templateTone(tokens.paper) === 'dark';
     if (this.wechatDarkBtn) {
-      this.wechatDarkBtn.toggleClass('is-active', Boolean(this.pluginSettings.wechat.darkPreview));
+      this.wechatDarkBtn.hidden = isDarkPaper;
+      this.wechatDarkBtn.toggleClass(
+        'is-active',
+        !isDarkPaper && Boolean(this.pluginSettings.wechat.darkPreview)
+      );
     }
     if (this.wechatDividerBtn) {
       const isHairline = this.pluginSettings.wechat.dividerMode === 'hairline';
       this.wechatDividerBtn.textContent = isHairline ? '分页符 · 细线' : '分页符 · 忽略';
       this.wechatDividerBtn.toggleClass('is-active', isHairline);
     }
+    this.updateCanvasArrows();
+    this.updateFilmstrip();
   }
 
   private async toggleWechatSetting(key: 'darkPreview'): Promise<void> {
-    this.pluginSettings = { ...this.pluginSettings, wechat: { ...this.pluginSettings.wechat, [key]: !this.pluginSettings.wechat[key] } };
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      wechat: { ...this.pluginSettings.wechat, [key]: !this.pluginSettings.wechat[key] },
+    };
     this.updateModeControls();
     await this.persistSettings();
     this.lastRenderKey = null;
@@ -674,43 +1298,68 @@ export class RedView extends ItemView {
   }
 
   private async toggleWechatDivider(): Promise<void> {
-    this.pluginSettings = { ...this.pluginSettings, wechat: { ...this.pluginSettings.wechat, dividerMode: this.pluginSettings.wechat.dividerMode === 'hairline' ? 'ignore' : 'hairline' } };
+    await this.setWechatDividerMode(
+      this.pluginSettings.wechat.dividerMode === 'hairline' ? 'ignore' : 'hairline'
+    );
+  }
+
+  private async setWechatDividerMode(mode: 'ignore' | 'hairline'): Promise<void> {
+    if (this.pluginSettings.wechat.dividerMode === mode) return;
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      wechat: { ...this.pluginSettings.wechat, dividerMode: mode },
+    };
     this.updateModeControls();
+    this.updateStylePopover();
     await this.persistSettings();
     this.lastRenderKey = null;
     this.refreshPreview();
   }
 
-  private openBrandPresetModal(): void {
-    const view = this;
-    const modal = new (class extends Modal {
-      onOpen() {
-        this.titleEl.setText('品牌预设');
-        const root = this.contentEl;
-        root.empty();
-        for (const preset of view.pluginSettings.brandPresets) {
-          const row = root.createDiv({ cls: 'smart-red-preset-row' });
-          row.createSpan({ text: preset.name });
-          const apply = row.createEl('button', { text: '应用', attr: { type: 'button' } });
-          apply.onclick = async () => { view.pluginSettings = { ...applyBrandPreset(view.pluginSettings, preset), activePresetId: preset.id }; await view.persistSettings(); view.lastRenderKey = null; view.updateTypographyControls(); view.updateTemplateButton(); view.refreshPreview(); this.close(); };
-          const remove = row.createEl('button', { text: '删除', attr: { type: 'button' } });
-          remove.onclick = async () => { view.pluginSettings = { ...view.pluginSettings, brandPresets: deleteBrandPreset(view.pluginSettings.brandPresets, preset.id), activePresetId: view.pluginSettings.activePresetId === preset.id ? undefined : view.pluginSettings.activePresetId }; await view.persistSettings(); this.close(); };
-        }
-        const input = root.createEl('input', { attr: { type: 'text', placeholder: '预设名称' } });
-        const save = root.createEl('button', { text: '保存当前样式', attr: { type: 'button' } });
-        save.onclick = async () => { const name = input.value.trim(); if (!name) return; const preset = captureBrandPreset(name, view.pluginSettings); view.pluginSettings = { ...view.pluginSettings, brandPresets: upsertBrandPreset(view.pluginSettings.brandPresets, preset), activePresetId: preset.id }; await view.persistSettings(); this.close(); };
-      }
-    })(this.app);
-    modal.open();
+  private async setWechatFontSize(value: number): Promise<void> {
+    const baseFontSize = this.clampWechatFontSize(value);
+    if (this.wechatFsLabel) {
+      this.wechatFsLabel.textContent = `${baseFontSize}px`;
+    }
+    if (baseFontSize === this.pluginSettings.wechat.baseFontSize) return;
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      wechat: { ...this.pluginSettings.wechat, baseFontSize },
+    };
+    this.lastRenderKey = null;
+    this.updateStylePopover();
+    await this.persistSettings();
+    this.refreshPreview();
   }
 
-  private async changeFontSize(delta: number): Promise<void> {
+  private async toggleWechatRefs(): Promise<void> {
+    const next = !(this.pluginSettings.wechat.appendReferences !== false);
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      wechat: { ...this.pluginSettings.wechat, appendReferences: next },
+    };
+    this.updateStylePopover();
+    await this.persistSettings();
+    this.lastRenderKey = null;
+    this.refreshPreview();
+  }
+
+  private async setFontSize(value: number): Promise<void> {
     const current = getActiveTypography(this.pluginSettings).fontSize;
-    const fontSize = this.clampFontSize(current + delta);
+    const fontSize = this.clampFontSize(value);
+    if (this.fontSizeLabel) {
+      this.fontSizeLabel.textContent = `${fontSize}px`;
+    }
     if (fontSize === current) return;
-    this.pluginSettings = { ...this.pluginSettings, fontSize };
+    this.frontmatterMatchedPreset = null;
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      fontSize,
+      activePresetId: undefined,
+    };
     this.lastRenderKey = null;
     this.updateTypographyControls();
+    this.updatePresetButton();
     await this.persistSettings();
     this.refreshPreview();
   }
@@ -719,46 +1368,96 @@ export class RedView extends ItemView {
     const current = getActiveTypography(this.pluginSettings).chromeFontSize;
     const chromeFontSize = this.clampChromeFontSize(current + delta);
     if (chromeFontSize === current) return;
-    this.pluginSettings = { ...this.pluginSettings, chromeFontSize };
+    this.frontmatterMatchedPreset = null;
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      chromeFontSize,
+      activePresetId: undefined,
+    };
     this.lastRenderKey = null;
     this.updateTypographyControls();
+    this.updatePresetButton();
     await this.persistSettings();
     this.refreshPreview();
   }
 
-  private async changeSidePadding(delta: number): Promise<void> {
+  private async setSidePadding(value: number): Promise<void> {
     const template = getTemplate(this.pluginSettings.template);
     const current = this.effectiveSidePadding(template);
-    const sidePadding = Math.min(140, Math.max(40, current + delta));
+    const sidePadding = this.clampSidePadding(value);
+    if (this.sidePaddingLabel) {
+      this.sidePaddingLabel.textContent = `${sidePadding}px`;
+    }
     if (sidePadding === current) return;
-    this.pluginSettings = { ...this.pluginSettings, sidePadding };
+    this.frontmatterMatchedPreset = null;
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      sidePadding,
+      activePresetId: undefined,
+    };
     this.lastRenderKey = null;
     this.updateTypographyControls();
+    this.updatePresetButton();
+    await this.persistSettings();
+    this.refreshPreview();
+  }
+
+  private async toggleCleanHeader(): Promise<void> {
+    this.frontmatterMatchedPreset = null;
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      activePresetId: undefined,
+      user: {
+        ...this.pluginSettings.user,
+        showHeader: !this.pluginSettings.user.showHeader,
+      },
+    };
+    this.lastRenderKey = null;
+    this.updateStylePopover();
+    this.updatePresetButton();
+    await this.persistSettings();
+    this.refreshPreview();
+  }
+
+  private async applyPalette(preset: (typeof THEME_PRESETS)[number]): Promise<void> {
+    this.frontmatterMatchedPreset = null;
+    const next: SmartRedSettings = {
+      ...this.pluginSettings,
+      activePresetId: undefined,
+      theme: { ...this.pluginSettings.theme },
+    };
+    applyThemePreset(next, preset);
+    this.pluginSettings = next;
+    this.lastRenderKey = null;
+    this.updateTemplateButton();
+    this.updatePresetButton();
+    this.updateStylePopover();
+    this.updateTypographyControls();
+    this.updateModeControls();
     await this.persistSettings();
     this.refreshPreview();
   }
 
   private updateTemplateButton(): void {
     if (!this.templateBtn) return;
-    const template = getTemplate(this.getRenderSettings().template);
-    if (this.templateLabel) {
-      this.templateLabel.textContent = template.displayName;
-    }
-    this.templateBtn.style.setProperty('--smart-red-template-dot', template.backgroundColor);
-    this.templateBtn.setAttribute('title', `选择模板：${template.displayName}`);
-  }
-
-  private updatePaletteButton(): void {
-    if (!this.paletteBtn) return;
     const active = this.getRenderSettings();
-    const preset = getPalette(active.paletteId);
-    const accent = preset?.theme.accentColor;
-    const fallback = getTemplate(active.template).backgroundColor;
-    this.paletteBtn.style.setProperty('--smart-red-palette-dot', accent || fallback);
-    this.paletteBtn.setAttribute(
-      'title',
-      preset && preset.id !== 'template' ? `配色：${preset.label}` : '选择配色方案'
-    );
+    const template = getTemplate(active.template);
+    const palette = getPalette(active.paletteId);
+    const paletteLabel =
+      palette && palette.id !== 'template'
+        ? palette.label
+        : active.paletteId === 'custom'
+          ? '自定义'
+          : '默认配色';
+    const tokens = this.getResolvedTokens(active);
+    if (this.templateLabel) {
+      this.templateLabel.textContent = `${template.displayName} · ${paletteLabel}`;
+    }
+    this.templateBtn.style.setProperty('--smart-red-template-dot', tokens.accent);
+    if (this.templateDot) {
+      this.templateDot.style.backgroundColor = tokens.accent;
+    }
+    this.templateBtn.setAttribute('title', `选择模板：${template.displayName} · ${paletteLabel}`);
   }
 
   private openTemplateModal(): void {
@@ -779,72 +1478,91 @@ export class RedView extends ItemView {
       template.displayName,
       this.pluginSettings.paletteId ?? 'template',
       async (preset) => {
-        applyThemePreset(this.pluginSettings, preset);
-        this.lastRenderKey = null;
-        await this.persistSettings();
-        this.updateTypographyControls();
-        this.refreshPreview();
+        await this.applyPalette(preset);
       }
     ).open();
   }
 
   private async changeFontFamily(fontFamily: string): Promise<void> {
-    this.pluginSettings = { ...this.pluginSettings, theme: { ...this.pluginSettings.theme, fontFamily } };
+    this.frontmatterMatchedPreset = null;
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      activePresetId: undefined,
+      theme: { ...this.pluginSettings.theme, fontFamily },
+    };
     this.lastRenderKey = null;
     this.updateTypographyControls();
+    this.updatePresetButton();
     await this.persistSettings();
     this.refreshPreview();
   }
 
   private async toggleCover(): Promise<void> {
+    this.frontmatterMatchedPreset = null;
     this.pluginSettings = {
       ...this.pluginSettings,
+      activePresetId: undefined,
       cover: {
         ...this.pluginSettings.cover,
         enabled: !this.pluginSettings.cover.enabled,
       },
     };
-    this.updateCoverButton();
     this.lastRenderKey = null;
+    this.updateStylePopover();
+    this.updatePresetButton();
     await this.persistSettings();
     this.refreshPreview();
   }
 
-  private updateCoverButton(): void {
-    if (!this.coverBtn) return;
-    const enabled = this.getRenderSettings().cover.enabled;
-    this.coverBtn.toggleClass('is-active', enabled);
-    this.coverBtn.setAttribute(
-      'title',
-      enabled ? '已启用封面' : '添加标题封面'
-    );
+  private async changeCoverLayout(layout: CoverLayout): Promise<void> {
+    this.frontmatterMatchedPreset = null;
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      activePresetId: undefined,
+      cover: {
+        ...this.pluginSettings.cover,
+        layout,
+      },
+    };
+    this.lastRenderKey = null;
+    this.updateStylePopover();
+    this.updatePresetButton();
+    await this.persistSettings();
+    this.refreshPreview();
   }
 
   private toggleLock(): void {
     this.isLocked = !this.isLocked;
     if (this.lockBtn) {
-      this.lockBtn.textContent = this.isLocked ? '已锁定' : '锁定';
+      this.lockBtn.textContent = this.isLocked ? '已锁' : '锁定';
       this.lockBtn.toggleClass('is-active', this.isLocked);
       this.lockBtn.setAttribute(
         'title',
-        this.isLocked ? 'Preview locked' : '锁定预览，编辑时不再刷新'
+        this.isLocked ? '已锁定预览' : '锁定预览，编辑时不再刷新'
       );
     }
   }
 
   private async changeTemplate(template: string): Promise<void> {
     const nextTemplate = getTemplate(template);
-    this.pluginSettings = {
+    this.frontmatterMatchedPreset = null;
+    const next: SmartRedSettings = {
       ...this.pluginSettings,
+      activePresetId: undefined,
       template: nextTemplate.name as SmartRedSettings['template'],
+      theme: { ...this.pluginSettings.theme },
     };
-    const palette = getPalette(this.pluginSettings.paletteId);
+    const palette = getPalette(next.paletteId);
     if (palette?.tone && palette.tone !== templateTone(nextTemplate.backgroundColor)) {
-      applyThemePreset(this.pluginSettings, DEFAULT_PALETTE);
+      applyThemePreset(next, DEFAULT_PALETTE);
     }
+    this.pluginSettings = next;
     this.lastRenderKey = null;
     this.updateTemplateButton();
+    this.updatePresetButton();
+    this.updateStylePopover();
     this.updateTypographyControls();
+    this.updateModeControls();
     await this.persistSettings();
     if (!this.isLocked) {
       this.refreshPreview();
@@ -901,6 +1619,7 @@ export class RedView extends ItemView {
     // the settings supplied by the plugin so switching notes cannot leak one.
     this.pluginSettings = this.sourceSettings;
     this.effectiveSettings = null;
+    this.frontmatterMatchedPreset = null;
     this.updateModeControls();
     let activeFile = this.app.workspace.getActiveFile();
     if (!activeFile || !(activeFile instanceof TFile) || activeFile.extension !== 'md') {
@@ -929,6 +1648,7 @@ export class RedView extends ItemView {
 
       this.documentMeta = extractFrontmatterMeta(content);
       const matchedPreset = findPresetByName(this.pluginSettings.brandPresets, this.documentMeta.preset);
+      this.frontmatterMatchedPreset = matchedPreset ?? null;
       this.effectiveSettings = matchedPreset ? applyBrandPreset(this.pluginSettings, matchedPreset) : null;
       const active = this.getRenderSettings();
       let template = getTemplate(active.template);
@@ -937,14 +1657,11 @@ export class RedView extends ItemView {
 
       await this.waitForFonts();
       this.resolvedAvatar = await this.resolveAvatar(activeFile);
-      if (matchedPreset) {
-        this.presetBtn?.setAttribute('title', `预设：${matchedPreset.name}（仅本篇）`);
-      } else {
-        this.presetBtn?.setAttribute('title', '品牌预设');
-      }
+      this.updatePresetButton();
       this.updateTemplateButton();
+      this.updateStylePopover();
       this.updateTypographyControls();
-      this.updateCoverButton();
+      this.updateModeControls();
       this.resolvedCoverImage = await this.resolveCoverImage(this.documentMeta.cover, activeFile);
       if (seq !== this.renderSeq) return;
       const rawBlocks = this.parser.parse(content, { softLineBreaks: active.softLineBreaks !== false });
@@ -1468,6 +2185,7 @@ export class RedView extends ItemView {
         });
       }
       this.updateFilmstrip();
+      this.updateCanvasArrows();
       this.updateNavIndicator();
       return;
     }
@@ -1478,6 +2196,8 @@ export class RedView extends ItemView {
         cls: 'smart-red-empty',
         text: '没有可预览的内容',
       });
+      this.updateFilmstrip();
+      this.updateCanvasArrows();
       this.updateNavIndicator();
       return;
     }
@@ -1495,81 +2215,140 @@ export class RedView extends ItemView {
       this.renderer.renderCard(wrapper, pageBlocks, page.decision, template, this.getRenderContext());
     }
     this.updatePreviewScale();
-    this.updateNavIndicator();
     this.updateFilmstrip();
+    this.updateCanvasArrows();
+    this.updateNavIndicator();
+  }
+
+  private updateCanvasArrows(): void {
+    const isWechat = this.getRenderSettings().outputMode === 'wechat';
+    const pages = this.getPages();
+    const shouldHide = isWechat || pages.length <= 1;
+    if (this.prevBtn) {
+      this.prevBtn.hidden = shouldHide;
+      this.prevBtn.disabled = shouldHide || this.currentPageIndex <= 0;
+    }
+    if (this.nextBtn) {
+      this.nextBtn.hidden = shouldHide;
+      this.nextBtn.disabled = shouldHide || this.currentPageIndex >= pages.length - 1;
+    }
   }
 
   private updateFilmstrip(): void {
-    if (!this.filmstripEl) return;
-    this.filmstripEl.empty();
+    if (!this.filmstripDockEl) return;
+    this.filmstripDockEl.empty();
     const active = this.getRenderSettings();
     const pages = this.getPages();
-    this.filmstripEl.hidden = active.outputMode !== 'xhs' || pages.length === 0;
-    if (this.filmstripEl.hidden) return;
+    this.filmstripDockEl.hidden = active.outputMode !== 'xhs' || pages.length === 0;
+    if (this.filmstripDockEl.hidden) {
+      this.navIndicator = null;
+      return;
+    }
 
-    const bar = this.filmstripEl.createEl('div', { cls: 'smart-red-filmstrip-bar' });
-    const meta = bar.createEl('div', { cls: 'smart-red-filmstrip-meta' });
-    meta.createEl('span', {
-      cls: 'smart-red-filmstrip-count',
+    const overflow = pages.findIndex((page) => page.kind === 'content' && page.decision.isOverflow);
+
+    if (this.filmstripExpanded) {
+      const tokens = this.getResolvedTokens(active);
+      const tray = this.filmstripDockEl.createEl('div', { cls: 'smart-red-filmstrip-tray' });
+      const track = tray.createEl('div', { cls: 'smart-red-filmstrip-track' });
+      track.style.setProperty('--thumb-paper', tokens.paper);
+      track.style.setProperty('--thumb-ink', tokens.body);
+      track.style.setProperty('--thumb-muted', tokens.muted);
+      track.style.setProperty('--thumb-accent', tokens.accent);
+      track.style.setProperty('--thumb-rule', tokens.rule);
+
+      pages.forEach((page, index) => {
+        const isOverflow = page.kind === 'content' && Boolean(page.decision.isOverflow);
+        const item = track.createEl('button', {
+          cls: `smart-red-thumb-item${index === this.currentPageIndex ? ' is-active' : ''}${isOverflow ? ' is-overflow' : ''}`,
+          attr: { type: 'button', 'data-page-index': String(index) },
+        });
+        const card = item.createEl('div', {
+          cls: `smart-red-thumb-card${page.kind === 'cover' ? ' is-cover-thumb' : ''}`,
+        });
+        const snippetRaw =
+          page.kind === 'cover'
+            ? this.coverRawTitle || this.documentTitle
+            : page.decision.blocks.map((block) => block.content).join(' ');
+        const cleanSnippet = stripInlineMarkdown(snippetRaw).replace(/\s+/g, ' ').trim();
+        card.createEl('span', {
+          cls: 'smart-red-thumb-snippet',
+          text: cleanSnippet.slice(0, 36),
+        });
+        if (isOverflow) {
+          card.createEl('span', {
+            cls: 'smart-red-thumb-overflow-dot',
+            attr: { 'aria-hidden': 'true' },
+          });
+        }
+
+        let captionLabel = '封面';
+        if (page.kind === 'content') {
+          const firstHeading = page.decision.blocks.find(
+            (block) => block.type === BlockType.Heading && block.content.trim()
+          );
+          const captionSource = stripInlineMarkdown((firstHeading?.content || cleanSnippet).trim())
+            .replace(/\s+/g, ' ');
+          captionLabel = captionSource
+            ? (captionSource.length > 7 ? `${captionSource.slice(0, 7)}…` : captionSource)
+            : '正文';
+        }
+        item.createEl('span', {
+          cls: 'smart-red-thumb-caption',
+          text: `${index + 1} · ${captionLabel}`,
+        });
+        item.addEventListener('click', () => {
+          this.currentPageIndex = index;
+          this.renderCurrentPage();
+        });
+      });
+    }
+
+    const pillRow = this.filmstripDockEl.createEl('div', { cls: 'smart-red-filmstrip-pill-row' });
+    const pill = pillRow.createEl('button', {
+      cls: 'smart-red-filmstrip-pill',
+      attr: { type: 'button', 'aria-expanded': String(this.filmstripExpanded) },
+    });
+    this.navIndicator = pill.createEl('span', {
+      cls: 'smart-red-page-indicator',
       text: `第 ${this.currentPageIndex + 1} / ${pages.length} 页`,
     });
-    const overflow = pages.findIndex((page) => page.kind === 'content' && page.decision.isOverflow);
+    const pillDot = pill.createEl('span', {
+      cls: 'smart-red-pill-dot',
+      attr: { 'aria-hidden': 'true' },
+    });
+    pillDot.hidden = overflow < 0;
+    pill.createEl('span', {
+      cls: 'smart-red-pill-sep',
+      text: '·',
+      attr: { 'aria-hidden': 'true' },
+    });
+    pill.createEl('span', {
+      cls: 'smart-red-filmstrip-toggle-label',
+      text: this.filmstripExpanded ? '收起缩略图' : '展开缩略图',
+    });
+    pill.addEventListener('click', () => {
+      this.filmstripExpanded = !this.filmstripExpanded;
+      this.updateFilmstrip();
+    });
+
     if (overflow >= 0) {
-      const chip = meta.createEl('button', {
+      const chip = pillRow.createEl('button', {
         cls: 'smart-red-filmstrip-overflow',
         text: `第 ${overflow + 1} 页溢出`,
         attr: { type: 'button', title: '点击跳转到溢出页' },
       });
-      chip.onclick = () => { this.currentPageIndex = overflow; this.renderCurrentPage(); };
+      chip.addEventListener('click', () => {
+        this.currentPageIndex = overflow;
+        this.renderCurrentPage();
+      });
     }
     if (pages.length > 18) {
-      meta.createEl('span', {
+      pillRow.createEl('span', {
         cls: 'smart-red-page-limit-warn',
-        text: `超出 18 图上限`,
+        text: '超出 18 图上限',
       });
     }
-
-    const toggle = bar.createEl('button', {
-      cls: 'smart-red-filmstrip-toggle',
-      attr: { type: 'button' },
-      text: this.filmstripExpanded ? '收起缩略图 ▾' : '全页缩略图 ▴',
-    });
-    toggle.onclick = () => { this.filmstripExpanded = !this.filmstripExpanded; this.updateFilmstrip(); };
-
-    if (!this.filmstripExpanded) return;
-
-    const template = getTemplate(active.template);
-    const tokens = resolveTemplateSemanticTokens(template, {
-      ...(getPalette(active.paletteId)?.theme ?? {}),
-      ...active.theme,
-    });
-    const track = this.filmstripEl.createEl('div', { cls: 'smart-red-filmstrip-track' });
-    track.style.setProperty('--thumb-paper', tokens.paper);
-    track.style.setProperty('--thumb-ink', tokens.body);
-    track.style.setProperty('--thumb-muted', tokens.muted);
-    track.style.setProperty('--thumb-accent', tokens.accent);
-    track.style.setProperty('--thumb-rule', tokens.rule);
-
-    pages.forEach((page, index) => {
-      const card = track.createEl('button', {
-        cls: `smart-red-thumb-card${index === this.currentPageIndex ? ' is-active' : ''}${page.kind === 'cover' ? ' is-cover-thumb' : ''}`,
-        attr: { type: 'button', 'data-page-index': String(index) },
-      });
-      if (page.kind === 'content' && page.decision.isOverflow) card.addClass('is-overflow');
-      const head = card.createEl('div', { cls: 'smart-red-thumb-head' });
-      head.createEl('span', {
-        cls: 'smart-red-thumb-label',
-        text: page.kind === 'cover' ? '封面' : String(page.decision.pageIndex + 1).padStart(2, '0'),
-      });
-      const snippet = page.kind === 'cover'
-        ? this.coverRawTitle
-        : page.decision.blocks.map((block) => block.content).join(' ');
-      card.createEl('span', {
-        cls: 'smart-red-thumb-snippet',
-        text: stripInlineMarkdown(snippet).slice(0, 48),
-      });
-      card.onclick = () => { this.currentPageIndex = index; this.renderCurrentPage(); };
-    });
   }
 
   private observePreviewResize(): void {
@@ -1635,19 +2414,28 @@ export class RedView extends ItemView {
     loadingText: string,
     task: () => Promise<void>
   ): Promise<void> {
-    const originalText = button?.textContent ?? '';
+    const labelEl = button?.querySelector('.smart-red-menu-item-title') as HTMLElement | null;
+    const originalText = (labelEl ?? button)?.textContent ?? '';
     if (button) {
       button.disabled = true;
-      button.textContent = loadingText;
       button.addClass('is-loading');
+      if (labelEl) {
+        labelEl.textContent = loadingText;
+      } else {
+        button.textContent = loadingText;
+      }
     }
     try {
       await task();
     } finally {
       if (button) {
         button.disabled = false;
-        button.textContent = originalText;
         button.removeClass('is-loading');
+        if (labelEl) {
+          labelEl.textContent = originalText;
+        } else {
+          button.textContent = originalText;
+        }
       }
     }
   }
@@ -1769,7 +2557,7 @@ export class RedView extends ItemView {
     if (this.navIndicator) {
       const total = this.getPages().length;
       const current = total > 0 ? this.currentPageIndex + 1 : 0;
-      this.navIndicator.textContent = `${current}/${total}`;
+      this.navIndicator.textContent = `第 ${current} / ${total} 页`;
       this.navIndicator.setAttribute(
         'title',
         this.currentPage()?.kind === 'cover' ? 'Cover page' : ''
@@ -1781,6 +2569,7 @@ export class RedView extends ItemView {
     this.decisions = [];
     this.lastWeChatResult = null;
     this.effectiveSettings = null;
+    this.frontmatterMatchedPreset = null;
     this.currentPageIndex = 0;
     this.currentPageEl = null;
     if (this.previewContainer) {
@@ -1790,7 +2579,8 @@ export class RedView extends ItemView {
         text: message,
       });
     }
-    this.updateNavIndicator();
     this.updateFilmstrip();
+    this.updateCanvasArrows();
+    this.updateNavIndicator();
   }
 }

@@ -225,7 +225,7 @@ function buildHtmlDocument(
   initialWidth: number
 ): string {
   return `<!doctype html>
-<html lang="zh-CN" data-theme="${initialTheme}">
+<html lang="zh-CN" data-theme="${initialTheme}" class="theme-${initialTheme}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -340,7 +340,7 @@ function buildHtmlDocument(
 
   .harness-grid {
     display: grid;
-    grid-template-columns: repeat(2, var(--pane-width, ${initialWidth}px));
+    grid-template-columns: repeat(3, var(--pane-width, ${initialWidth}px));
     gap: 20px;
     justify-content: start;
   }
@@ -400,6 +400,11 @@ function buildHtmlDocument(
     border-color: rgba(239, 68, 68, 0.55);
     background: rgba(239, 68, 68, 0.16);
     color: #ef4444;
+  }
+
+  /* Disable entrance animations during static screenshot capture so popovers render at full opacity */
+  .smart-red-popover {
+    animation: none !important;
   }
 
   ${stylesCss}
@@ -489,6 +494,8 @@ function buildHtmlDocument(
       btn.addEventListener('click', () => {
         const t = btn.getAttribute('data-set-theme');
         document.documentElement.setAttribute('data-theme', t);
+        document.documentElement.classList.toggle('theme-dark', t === 'dark');
+        document.documentElement.classList.toggle('theme-light', t === 'light');
         document.querySelectorAll('[data-set-theme]').forEach((b) => b.classList.toggle('is-on', b === btn));
         requestAnimationFrame(runGeometryAudit);
       });
@@ -602,35 +609,59 @@ async function main() {
 
   const scenarios: RenderedScenario[] = [
     await renderScenario(
-      'xhs-default',
-      '1. 小红书 · 默认态（深墨刊物）',
-      '双行工具栏 + 默认折叠排版抽屉 + 贴底状态条',
-      { template: 'ink-editorial', outputMode: 'xhs' }
-    ),
-    await renderScenario(
-      'xhs-expanded',
-      '2. 小红书 · 展开排版抽屉 + 3:4 缩略图',
-      '零横向滚动条 + 模板真色 3:4 缩略卡',
+      'xhs-presets',
+      '1. XHS · 品牌预设悬浮面板展开',
+      '3 个内置预设卡 + 保存当前组合输入框',
       { template: 'ink-editorial', outputMode: 'xhs' },
       async (view) => {
-        const nextBtn = view.containerEl.querySelector('.smart-red-pager-btn:last-child') as HTMLButtonElement | null;
-        nextBtn?.click();
-        const typoBtn = view.containerEl.querySelector('.smart-red-typo-toggle-btn') as HTMLButtonElement | null;
-        typoBtn?.click();
-        const filmToggle = view.containerEl.querySelector('.smart-red-filmstrip-toggle') as HTMLButtonElement | null;
-        filmToggle?.click();
+        const presetBtn = view.containerEl.querySelector('.smart-red-preset-btn') as HTMLButtonElement | null;
+        presetBtn?.click();
+      }
+    ),
+    await renderScenario(
+      'xhs-style',
+      '2. XHS · 一体化样式悬浮面板展开',
+      '旗舰 3 套 + 双色点配色 + 封面布局 + 滑块 + 极简页眉开关',
+      { template: 'ink-editorial', outputMode: 'xhs' },
+      async (view) => {
+        const tplBtn = view.containerEl.querySelector('.smart-red-template-btn') as HTMLButtonElement | null;
+        tplBtn?.click();
+      }
+    ),
+    await renderScenario(
+      'xhs-filmstrip',
+      '3. XHS · 底部 3:4 浮层缩略图托盘 + 左右翻页箭头',
+      '浮层圆角托盘 + 缩略卡下方居中图注',
+      { template: 'ink-editorial', outputMode: 'xhs' },
+      async (view) => {
+        const pillBtn = view.containerEl.querySelector('.smart-red-filmstrip-pill') as HTMLButtonElement | null;
+        pillBtn?.click();
       }
     ),
     await renderScenario(
       'wechat-dark-tpl',
-      '3. 公众号 · 深色模板（深墨刊物）',
-      '零白边 + 小红书按钮彻底隐藏 + 克制本地图提示',
+      '4. 公众号 · 深色模板（深墨刊物）',
+      '零白边 + 零小红书控件 + 深色模板隐藏「暗色模拟」',
       { template: 'ink-editorial', outputMode: 'wechat' }
     ),
     await renderScenario(
+      'wechat-light-style',
+      '5. 公众号 · 浅色模板 + 样式面板展开（瑞士画廊）',
+      '仅显示公众号生效控件，彻底隐藏小红书专属项',
+      {
+        template: 'swiss-gallery',
+        outputMode: 'wechat',
+        wechat: { ...DEFAULT_SETTINGS.wechat, darkPreview: false, dividerMode: 'hairline' },
+      },
+      async (view) => {
+        const tplBtn = view.containerEl.querySelector('.smart-red-template-btn') as HTMLButtonElement | null;
+        tplBtn?.click();
+      }
+    ),
+    await renderScenario(
       'wechat-light-darksim',
-      '4. 公众号 · 浅色模板 + 暗色模拟（瑞士画廊）',
-      '预览层暗色可读 + 剪贴板保持浅底透明',
+      '6. 公众号 · 浅色模板 + 暗色模拟开启（瑞士画廊）',
+      '浅色模板显示「暗色模拟」+ 暗色可读 + 克制本地图提示条',
       {
         template: 'swiss-gallery',
         outputMode: 'wechat',
@@ -652,8 +683,8 @@ async function main() {
   }
 
   const themes: Array<'dark' | 'light'> = opts.theme === 'both' ? ['dark', 'light'] : [opts.theme];
-  const shotWidth = opts.width * 2 + 80;
-  const shotHeight = 1720;
+  const shotWidth = opts.width * 3 + 100;
+  const shotHeight = 1800;
   let lastShotPath = '';
 
   for (const theme of themes) {

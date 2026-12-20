@@ -4,13 +4,14 @@ import { SmartRedSettingTab, DEFAULT_SETTINGS, type SmartRedSettings } from './s
 import { getTemplate } from './templates/gallery';
 import { usesOwnPalette } from './typography';
 import { THEME_COLOR_KEYS } from './palettes';
-import { normalizeBrandPresets } from './presets';
+import { cloneDefaultBrandPresets, normalizeBrandPresets } from './presets';
 
 function normalizeSettings(raw: Partial<SmartRedSettings> & { headingLevel?: unknown }): SmartRedSettings {
   const headingLevel = raw.headingLevel === 'h1' || raw.headingLevel === 1 ? 'h1' : 'h2';
   const exportPixelRatio = typeof raw.exportPixelRatio === 'number' ? raw.exportPixelRatio : DEFAULT_SETTINGS.exportPixelRatio;
   const template = getTemplate(raw.template ?? DEFAULT_SETTINGS.template).name as SmartRedSettings['template'];
-  const brandPresets = normalizeBrandPresets(raw.brandPresets);
+  const normalizedPresets = normalizeBrandPresets(raw.brandPresets);
+  const brandPresets = normalizedPresets.length > 0 ? normalizedPresets : cloneDefaultBrandPresets();
   const hasCustomColors = THEME_COLOR_KEYS.some(
     (key) => typeof raw.theme?.[key] === 'string' &&
       !!raw.theme[key].trim()
