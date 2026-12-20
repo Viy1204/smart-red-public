@@ -240,12 +240,32 @@ export function layoutTitleCover(el: HTMLElement, ctx: CoverRenderContext): void
     typeof ctx.sidePadding === "number" && ctx.sidePadding > 0
       ? Math.max(320, 1080 - 2 * ctx.sidePadding)
       : defaultAvailWidth;
-  const fontSize = coverTitleFontSize(title, availWidth);
-  const plainTitle = stripHighlightMarkers(title);
-  const ranges: Array<[number, number]> = []; let m: RegExpExecArray | null; const re = /==(.*?)==/g;
-  while ((m = re.exec(title))) { const start = title.slice(0, m.index).replace(/==/g, "").length; ranges.push([start, start + m[1].length]); }
-  let cursor = 0;
-  const titleHtml = coverTitleLines(plainTitle, availWidth).map((line) => { const start = cursor; cursor += line.length; let out = ""; let open = false; for (let i=0;i<line.length;i++) { const hi=ranges.some(([a,b])=>start+i>=a&&start+i<b); if (hi&&!open) { out += '<mark class="cover-highlight">'; open=true; } if (!hi&&open) { out += '</mark>'; open=false; } out += escapeHtml(line[i]); } if(open) out += '</mark>'; return `<span class="cover-title-line">${out}</span>`; }).join("");
+  const trimmed = title.trim();
+  const fontSize = coverTitleFontSize(trimmed, availWidth);
+  const plainTitle = stripHighlightMarkers(trimmed);
+  const ranges: Array<[number, number]> = [];
+  const re = /==(.+?)==/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(trimmed))) {
+    const start = trimmed.slice(0, match.index).replace(/==/g, "").length;
+    if (match[1]) ranges.push([start, start + match[1].length]);
+  }
+  let searchFrom = 0;
+  const titleHtml = coverTitleLines(plainTitle, availWidth).map((line) => {
+    const found = plainTitle.indexOf(line, searchFrom);
+    const start = found < 0 ? searchFrom : found;
+    let out = "";
+    let open = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const highlighted = ranges.some(([from, to]) => start + i >= from && start + i < to);
+      if (highlighted && !open) { out += '<mark class="cover-highlight">'; open = true; }
+      if (!highlighted && open) { out += '</mark>'; open = false; }
+      out += escapeHtml(line[i]);
+    }
+    if (open) out += '</mark>';
+    searchFrom = start + line.length;
+    return `<span class="cover-title-line">${out}</span>`;
+  }).join("");
   const series = (ctx.series || "").trim();
   const subtitle = (ctx.subtitle || "").trim();
   const seriesHtml = series ? `<div class="cover-series">${escapeHtml(series)}</div>` : "";
