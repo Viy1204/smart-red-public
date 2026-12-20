@@ -31,7 +31,7 @@ const FLAGSHIP_SHARED_RULES = `
   color: var(--body);
   font-family: var(--body-font);
   font-size: var(--body-size, 30px);
-  line-height: 1.62;
+  line-height: var(--line-height, 1.62);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 `;
@@ -49,9 +49,11 @@ function buildFlagshipBodyCss(cls: string): string {
   color: var(--strong-color, var(--heading));
 }
 .${cls} mark {
-  background: var(--highlight-color);
+  background: linear-gradient(transparent 42%, var(--highlight-color) 42%, var(--highlight-color) 96%, transparent 96%);
   color: inherit;
-  padding: 0.04em 0.14em;
+  padding: 0.06em 0;
+  margin: 0;
+  border-radius: 2px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
@@ -98,6 +100,8 @@ function buildFlagshipBodyCss(cls: string): string {
   min-height: 0;
   height: auto;
   overflow: hidden;
+  line-height: var(--line-height, 1.62);
+  letter-spacing: var(--letter-spacing, 0.015em);
 }
 .${cls} .article-flow > *:first-child {
   margin-top: 0;
@@ -107,7 +111,7 @@ function buildFlagshipBodyCss(cls: string): string {
   font-size: var(--h1);
   font-weight: 800;
   line-height: 1.16;
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
   color: var(--h1-color, var(--heading));
   margin: 0 0 18px;
 }
@@ -116,7 +120,7 @@ function buildFlagshipBodyCss(cls: string): string {
   font-size: var(--h2);
   font-weight: 700;
   line-height: 1.22;
-  letter-spacing: -0.015em;
+  letter-spacing: 0;
   color: var(--h2-color, var(--heading));
   margin: 26px 0 14px;
 }
@@ -141,6 +145,8 @@ function buildFlagshipBodyCss(cls: string): string {
   margin: 0 0 var(--para-gap);
   color: var(--body);
   text-align: left;
+  line-height: var(--line-height, 1.62);
+  letter-spacing: var(--letter-spacing, 0.015em);
 }
 .${cls} ul,
 .${cls} ol {
@@ -153,6 +159,8 @@ function buildFlagshipBodyCss(cls: string): string {
   margin: 0 0 10px;
   padding-left: 34px;
   color: var(--body);
+  line-height: var(--line-height, 1.62);
+  letter-spacing: var(--letter-spacing, 0.015em);
 }
 .${cls} ul li::before {
   content: "";
@@ -191,6 +199,7 @@ function buildFlagshipBodyCss(cls: string): string {
   margin: 16px 0 22px;
   font-size: 24px;
   line-height: 1.44;
+  letter-spacing: 0;
   color: var(--body);
 }
 .${cls} th,
@@ -227,9 +236,11 @@ function buildFlagshipBodyCss(cls: string): string {
 .${cls} .code-block pre {
   font-size: 22px;
   line-height: 1.55;
+  letter-spacing: 0;
 }
 .${cls} .image-block img {
-  border: 1px solid var(--hairline);
+  border: 0;
+  border-radius: 8px;
   background: var(--image-bg);
 }
 .${cls}.is-cover {
@@ -322,6 +333,10 @@ ${config.extras ?? ""}
     defaultCoverLayout: config.defaultCoverLayout,
     cardClassName: config.className,
     cardPadding: 76,
+    paddingTop: 68,
+    paddingBottom: 56,
+    chromeGapTop: 24,
+    chromeGapBottom: 18,
     baseFontSize: config.baseFontSize,
     lineHeightRatio: config.lineHeightRatio,
     backgroundColor: config.backgroundColor,

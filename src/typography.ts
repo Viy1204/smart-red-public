@@ -27,6 +27,94 @@ function paletteColors(theme: Partial<TemplateThemeOverrides>): Partial<Template
   return colors;
 }
 
+export type ReadingRhythmId = 'longform' | 'editorial' | 'airy';
+
+export interface ReadingRhythmPreset {
+  id: ReadingRhythmId;
+  label: string;
+  desc: string;
+  fontSize: number;
+  lineHeight: number;
+  letterSpacing: number; // em
+  paragraphGap: number;  // px
+  sidePadding: number;   // px
+}
+
+export const READING_RHYTHMS: ReadingRhythmPreset[] = [
+  {
+    id: 'longform',
+    label: '长文精读',
+    desc: '26 字/行 · 干货表格',
+    fontSize: 35,
+    lineHeight: 1.65,
+    letterSpacing: 0.01,
+    paragraphGap: 26,
+    sidePadding: 84,
+  },
+  {
+    id: 'editorial',
+    label: '观点海报',
+    desc: '23 字/行 · 推荐默认',
+    fontSize: 38,
+    lineHeight: 1.62,
+    letterSpacing: 0.015,
+    paragraphGap: 34,
+    sidePadding: 92,
+  },
+  {
+    id: 'airy',
+    label: '极简留白',
+    desc: '高行距 · 刊物呼吸感',
+    fontSize: 36,
+    lineHeight: 1.8,
+    letterSpacing: 0.025,
+    paragraphGap: 40,
+    sidePadding: 112,
+  },
+];
+
+export function getReadingRhythm(id: ReadingRhythmId): ReadingRhythmPreset {
+  return READING_RHYTHMS.find((preset) => preset.id === id) ?? READING_RHYTHMS[1];
+}
+
+export function applyReadingRhythm(
+  settings: SmartRedSettings,
+  id: ReadingRhythmId
+): SmartRedSettings {
+  const preset = getReadingRhythm(id);
+  return {
+    ...settings,
+    fontSize: preset.fontSize,
+    sidePadding: preset.sidePadding,
+    activePresetId: undefined,
+    theme: {
+      ...settings.theme,
+      spacing: preset.paragraphGap,
+      lineHeight: preset.lineHeight,
+      letterSpacing: preset.letterSpacing,
+    },
+  };
+}
+
+const approxEqual = (a: number | undefined, b: number): boolean =>
+  typeof a === 'number' && Number.isFinite(a) && Math.abs(a - b) <= 0.001;
+
+export function detectReadingRhythm(settings: SmartRedSettings): ReadingRhythmId | null {
+  const theme = settings.theme;
+  for (const preset of READING_RHYTHMS) {
+    if (
+      approxEqual(settings.fontSize, preset.fontSize) &&
+      approxEqual(settings.sidePadding, preset.sidePadding) &&
+      approxEqual(theme?.spacing, preset.paragraphGap) &&
+      approxEqual(theme?.lineHeight, preset.lineHeight) &&
+      approxEqual(theme?.letterSpacing, preset.letterSpacing)
+    ) {
+      return preset.id;
+    }
+  }
+  return null;
+}
+
 export function getActiveTypography(settings: SmartRedSettings): {
   fontSize: number;
   chromeFontSize: number;
@@ -34,13 +122,20 @@ export function getActiveTypography(settings: SmartRedSettings): {
 } {
   const paletteChosen = !!settings.paletteId && settings.paletteId !== 'template';
   if (usesOwnPalette(settings.template)) {
+    const theme: Partial<TemplateThemeOverrides> = {
+      spacing: settings.theme.spacing,
+      ...(paletteChosen ? paletteColors(settings.theme) : {}),
+    };
+    if (settings.theme.lineHeight !== undefined) {
+      theme.lineHeight = settings.theme.lineHeight;
+    }
+    if (settings.theme.letterSpacing !== undefined) {
+      theme.letterSpacing = settings.theme.letterSpacing;
+    }
     return {
       fontSize: settings.fontSize,
       chromeFontSize: settings.chromeFontSize,
-      theme: {
-        spacing: settings.theme.spacing,
-        ...(paletteChosen ? paletteColors(settings.theme) : {}),
-      },
+      theme,
     };
   }
   return { fontSize: settings.fontSize, chromeFontSize: settings.chromeFontSize, theme: settings.theme };

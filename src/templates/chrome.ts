@@ -9,7 +9,7 @@ export interface TemplateChrome {
   volume: string;
 }
 
-export const VERIFIED_BADGE_SVG = `<svg class="verified-badge" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1d9bf0"></circle><path d="M8.8 12.4l2.2 2.2 4.3-4.8" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
+export const VERIFIED_BADGE_SVG = `<svg class="verified-badge" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--accent, #1d9bf0)"></circle><path d="M8.8 12.4l2.2 2.2 4.3-4.8" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
 
 function renderProfileHeader(chrome: TemplateChrome, context?: TemplateRenderContext): string {
   const user = context?.user;
