@@ -356,9 +356,9 @@
   min-width: 0;
   width: 100%;
   height: auto;
-  padding: 10px;
+  padding: 9px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--background-primary);
   box-shadow: none;
   color: var(--text-normal);
@@ -367,7 +367,7 @@
   text-align: left;
   white-space: normal;
   cursor: pointer;
-  transition: none;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
 .smart-red-palette-modal button.smart-red-palette-reset {
@@ -375,7 +375,7 @@
   justify-content: flex-start;
   min-height: 38px;
   padding: 8px 10px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
   background: var(--background-secondary);
 }
 
@@ -408,7 +408,7 @@
   line-height: 1.4;
   white-space: normal;
   cursor: pointer;
-  transition: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .smart-red-palette-modal .smart-red-palette-segments button[aria-pressed="true"] {
@@ -427,15 +427,26 @@
 .smart-red-palette-modal button.smart-red-palette-card {
   flex-direction: column;
   align-items: stretch;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 100px;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 0;
 }
 
-.smart-red-palette-modal button.smart-red-palette-reset:hover,
-.smart-red-palette-modal button.smart-red-palette-card:hover,
-.smart-red-palette-modal .smart-red-palette-segments button:hover {
-  background: var(--background-modifier-hover);
+@media (hover: hover) {
+  .smart-red-palette-modal button.smart-red-palette-reset:hover,
+  .smart-red-palette-modal .smart-red-palette-segments button:hover {
+    background: var(--background-modifier-hover);
+  }
+
+  .smart-red-palette-modal button.smart-red-palette-card:hover {
+    background: var(--background-modifier-hover);
+    border-color: var(--background-modifier-border-hover, var(--interactive-accent));
+    transform: translateY(-1px);
+  }
+}
+
+.smart-red-palette-modal button.smart-red-palette-card:active {
+  transform: translateY(0);
 }
 
 .smart-red-palette-modal button.smart-red-palette-reset.is-active,
@@ -449,21 +460,54 @@
   outline-offset: 3px;
 }
 
-.smart-red-palette-modal .smart-red-palette-swatches {
+.smart-red-palette-modal .smart-red-palette-preview {
+  box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   flex: none;
-  height: 36px;
+  gap: 5px;
+  width: 100%;
+  padding: 9px 10px;
   overflow: hidden;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
-.smart-red-palette-modal .smart-red-palette-swatch {
-  flex: 1;
-  min-width: 0;
+.smart-red-palette-modal .smart-red-palette-preview-accent {
+  width: 24px;
+  height: 3px;
+  border-radius: 999px;
+  flex: none;
 }
 
-.smart-red-palette-modal .smart-red-palette-swatch:first-child { flex: 2; }
+.smart-red-palette-modal .smart-red-palette-preview-heading {
+  width: 68%;
+  height: 5px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.smart-red-palette-modal .smart-red-palette-preview-line {
+  height: 3px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.smart-red-palette-modal .smart-red-palette-preview-line.is-body {
+  width: 92%;
+}
+
+.smart-red-palette-modal .smart-red-palette-preview-line.is-muted {
+  width: 72%;
+}
+
+.smart-red-palette-modal .smart-red-palette-preview-highlight {
+  width: 44%;
+  height: 7px;
+  margin-top: 2px;
+  border-radius: 3px;
+  flex: none;
+}
 
 .smart-red-palette-modal .smart-red-palette-name {
   min-width: 0;
@@ -478,16 +522,41 @@
 
 .smart-red-palette-modal .smart-red-palette-check {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: 9px;
+  bottom: 8px;
   color: var(--interactive-accent);
   font-size: var(--font-ui-small);
   line-height: 1.4;
 }
 
+.smart-red-palette-modal button.smart-red-palette-reset .smart-red-palette-check {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+
 @media (max-width: 479px) {
   .smart-red-palette-modal .smart-red-palette-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .smart-red-palette-modal button.smart-red-palette-card {
+    padding: 8px;
+    gap: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smart-red-palette-modal button.smart-red-palette-reset,
+  .smart-red-palette-modal button.smart-red-palette-card,
+  .smart-red-palette-modal .smart-red-palette-segments button {
+    transition: none;
+  }
+
+  .smart-red-palette-modal button.smart-red-palette-card:hover,
+  .smart-red-palette-modal button.smart-red-palette-card:active {
+    transform: none;
   }
 }
 

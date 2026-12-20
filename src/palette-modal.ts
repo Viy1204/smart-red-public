@@ -3,6 +3,7 @@ import {
   DEFAULT_PALETTE,
   DEFAULT_PALETTE_ID,
   THEME_PRESETS,
+  deriveSemanticTokens,
   getPalette,
   templateTone,
   type PaletteTone,
@@ -94,14 +95,32 @@ export class PaletteModal extends Modal {
     grid.setAttribute('aria-label', tone === 'dark' ? '深色配色' : '浅色配色');
     for (const preset of THEME_PRESETS.filter((preset) => preset.id !== DEFAULT_PALETTE_ID && preset.tone === tone)) {
       const card = this.createOption(grid, preset, 'smart-red-palette-card');
-      const swatches = card.createDiv({
-        cls: 'smart-red-palette-swatches',
+      if (preset.group) {
+        card.setAttribute('data-palette-group', preset.group);
+      }
+      const tokens = deriveSemanticTokens(preset.theme);
+      const preview = card.createDiv({
+        cls: 'smart-red-palette-preview',
         attr: { 'aria-hidden': 'true' },
       });
-      for (const color of [preset.theme.backgroundColor, preset.theme.accentColor, preset.theme.textColor]) {
-        const swatch = swatches.createDiv({ cls: 'smart-red-palette-swatch' });
-        if (color) swatch.style.backgroundColor = color;
-      }
+      preview.style.backgroundColor = tokens.paper;
+      preview.style.borderColor = tokens.hairline;
+
+      const accentBar = preview.createDiv({ cls: 'smart-red-palette-preview-accent' });
+      accentBar.style.backgroundColor = tokens.accent;
+
+      const headingBar = preview.createDiv({ cls: 'smart-red-palette-preview-heading' });
+      headingBar.style.backgroundColor = tokens.heading;
+
+      const bodyLine = preview.createDiv({ cls: 'smart-red-palette-preview-line is-body' });
+      bodyLine.style.backgroundColor = tokens.body;
+
+      const mutedLine = preview.createDiv({ cls: 'smart-red-palette-preview-line is-muted' });
+      mutedLine.style.backgroundColor = tokens.muted;
+
+      const highlightPill = preview.createDiv({ cls: 'smart-red-palette-preview-highlight' });
+      highlightPill.style.backgroundColor = tokens.highlight;
+
       card.createEl('span', {
         cls: 'smart-red-palette-name',
         text: preset.label.replace(/\s*\(深\)$/, ''),
