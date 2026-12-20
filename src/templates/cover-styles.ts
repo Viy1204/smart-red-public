@@ -33,7 +33,9 @@ export const COVER_LAYOUT_STYLES = `
   text-align: center;
 }
 .sr-card.cover-layout-classic .cover-title {
-  line-height: 1.2;
+  line-height: 1.24;
+  letter-spacing: 0;
+  font-weight: 800;
 }
 .sr-card.cover-layout-classic .cover-underline {
   width: 112px;
@@ -46,7 +48,7 @@ export const COVER_LAYOUT_STYLES = `
   margin: 28px auto 0;
 }
 .sr-card.cover-layout-classic .cover-profile {
-  justify-content: center;
+  justify-content: flex-start;
   padding-top: 24px;
   border-top: 1px solid var(--rule);
 }
@@ -65,22 +67,21 @@ export const COVER_LAYOUT_STYLES = `
   margin-bottom: 0;
   color: var(--chrome);
 }
-.sr-card.cover-layout-poster .cover-title-box {
-  justify-content: flex-start;
+.sr-card.is-cover.cover-layout-poster .cover-title-box {
+  justify-content: center;
   align-items: flex-start;
   text-align: left;
-  padding-top: 76px;
-  padding-bottom: 32px;
+  padding: 24px 0 84px;
 }
-.sr-card.cover-layout-poster .cover-title {
-  line-height: 1.06;
-  letter-spacing: -0.04em;
-  font-weight: 900;
+.sr-card.is-cover.cover-layout-poster .cover-title {
+  line-height: 1.20;
+  letter-spacing: 0;
+  font-weight: 800;
 }
-.sr-card.cover-layout-poster .cover-underline {
-  width: 100%;
-  height: 4px;
-  margin: 48px 0 28px;
+.sr-card.is-cover.cover-layout-poster .cover-underline {
+  width: 140px;
+  height: 6px;
+  margin: 44px 0 28px;
   background: var(--accent);
 }
 .sr-card.cover-layout-poster .cover-subtitle {
@@ -158,8 +159,8 @@ export const COVER_LAYOUT_STYLES = `
 }
 .sr-card.cover-layout-split .cover-split-hero .cover-title {
   color: var(--cover-paper, var(--paper));
-  line-height: 1.12;
-  letter-spacing: -0.02em;
+  line-height: 1.20;
+  letter-spacing: 0;
   font-weight: 800;
 }
 .sr-card.cover-layout-split .cover-split-body {
@@ -187,8 +188,8 @@ export const COVER_LAYOUT_STYLES = `
 }
 .sr-card.cover-layout-split .cover-split-body .cover-title {
   color: var(--heading);
-  line-height: 1.12;
-  letter-spacing: -0.02em;
+  line-height: 1.20;
+  letter-spacing: 0;
   font-weight: 800;
 }
 .sr-card.cover-layout-split .cover-split-body .cover-underline {

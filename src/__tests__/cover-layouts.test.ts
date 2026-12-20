@@ -2,11 +2,14 @@ import "./dom-setup";
 import { describe, expect, test } from "bun:test";
 import { TemplateRenderer } from "../template-renderer";
 import {
+  chromaticPosterTemplate,
   dataBriefTemplate,
   dossierTemplate,
   editorialTemplate,
   freshEditorialTemplate,
+  inkEditorialTemplate,
   letterTemplate,
+  swissGalleryTemplate,
 } from "../templates/gallery";
 import { layoutTitleCover, resolveCoverLayout } from "../templates/cover";
 import { COVER_LAYOUT_STYLES } from "../templates/cover-styles";
@@ -51,6 +54,38 @@ describe("COVER_LAYOUT_STYLES", () => {
     }
     expect(COVER_LAYOUT_STYLES).not.toContain("color-mix(");
     expect(COVER_LAYOUT_STYLES).not.toContain("transition: all");
+  });
+
+  test("avoids negative letter-spacing on .cover-title and full-width .cover-underline", () => {
+    const blocks = [...COVER_LAYOUT_STYLES.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+      selector: m[1].trim(),
+      body: m[2],
+    }));
+
+    const coverTitleBlocks = blocks.filter((b) => b.selector.includes(".cover-title") && !b.selector.includes(".cover-title-box"));
+    expect(coverTitleBlocks.length).toBeGreaterThanOrEqual(4);
+    for (const block of coverTitleBlocks) {
+      expect(block.body).not.toMatch(/letter-spacing\s*:\s*-/);
+      expect(block.body).toMatch(/letter-spacing\s*:\s*0\b/);
+      expect(block.body).toMatch(/font-weight\s*:\s*800\b/);
+    }
+
+    const posterTitle = blocks.find((b) => b.selector === ".sr-card.is-cover.cover-layout-poster .cover-title");
+    expect(posterTitle?.body).toMatch(/line-height\s*:\s*1\.20\b/);
+
+    const posterTitleBox = blocks.find((b) => b.selector === ".sr-card.is-cover.cover-layout-poster .cover-title-box");
+    expect(posterTitleBox?.body).toMatch(/justify-content\s*:\s*center\b/);
+    expect(posterTitleBox?.body).toMatch(/padding\s*:\s*24px 0 84px\b/);
+
+    const coverUnderlineBlocks = blocks.filter((b) => b.selector.includes(".cover-underline"));
+    expect(coverUnderlineBlocks.length).toBeGreaterThanOrEqual(3);
+    for (const block of coverUnderlineBlocks) {
+      expect(block.body).not.toMatch(/width\s*:\s*100%/);
+    }
+
+    const posterUnderline = blocks.find((b) => b.selector === ".sr-card.is-cover.cover-layout-poster .cover-underline");
+    expect(posterUnderline?.body).toMatch(/width\s*:\s*140px\b/);
+    expect(posterUnderline?.body).toMatch(/height\s*:\s*6px\b/);
   });
 
   test("is appended to the Shadow DOM stylesheet for cover cards", () => {
@@ -215,6 +250,50 @@ describe("rendering all cover layouts (Shadow DOM and Light DOM)", () => {
     expect(okEl.querySelector(".cover-split-media")?.getAttribute("src")).toBe(
       "data:image/png;base64,AAAA"
     );
+  });
+});
+
+describe("flagship template cover CSS isolation", () => {
+  const flagshipTemplates = [
+    swissGalleryTemplate,
+    chromaticPosterTemplate,
+    inkEditorialTemplate,
+  ];
+
+  function getTemplateOwnCss(template: (typeof flagshipTemplates)[number]): string {
+    const start = template.styles.indexOf(`.${template.cardClassName} {`);
+    expect(start).toBeGreaterThan(-1);
+    return template.styles.slice(start);
+  }
+
+  test("swissGalleryTemplate scopes its h1 border-bottom to .article-flow h1", () => {
+    const ownCss = getTemplateOwnCss(swissGalleryTemplate);
+    expect(ownCss).toContain(".sr-swiss-gallery-card .article-flow h1");
+    expect(ownCss).not.toMatch(/\.sr-swiss-gallery-card\s+h1\s*\{[^}]*border-bottom/);
+  });
+
+  test("flagship templates do not override cover geometry or use negative cover-title tracking", () => {
+    for (const template of flagshipTemplates) {
+      const ownCss = getTemplateOwnCss(template);
+      expect(ownCss).not.toContain(`.${template.cardClassName}.is-cover .cover-title-box`);
+      expect(ownCss).not.toContain(`.${template.cardClassName}.is-cover .cover-underline`);
+
+      const coverTitleMatches = [
+        ...ownCss.matchAll(
+          new RegExp(`\\.${template.cardClassName}\\.is-cover\\s+\\.cover-title\\s*\\{([^}]*)\\}`, "g")
+        ),
+      ];
+      for (const match of coverTitleMatches) {
+        expect(match[1]).not.toMatch(/letter-spacing\s*:\s*-/);
+      }
+    }
+
+    const inkCss = getTemplateOwnCss(inkEditorialTemplate);
+    expect(inkCss).toContain(".sr-ink-editorial-card.is-cover::after");
+
+    const posterCss = getTemplateOwnCss(chromaticPosterTemplate);
+    expect(posterCss).toContain("--cover-paper: #143A2E");
+    expect(posterCss).toContain("--cover-accent: #E0B45A");
   });
 });
 

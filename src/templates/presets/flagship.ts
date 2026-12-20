@@ -249,26 +249,17 @@ function buildFlagshipBodyCss(cls: string): string {
   min-height: 0;
   height: auto;
 }
-.${cls}.is-cover .cover-title-box {
-  padding-bottom: 48px;
-}
 .${cls}.is-cover .cover-title {
   margin: 0;
   font-family: var(--display);
   font-weight: 800;
   color: var(--h1-color, var(--cover-ink));
-  line-height: 1.18;
-  letter-spacing: -0.025em;
+  line-height: 1.24;
+  letter-spacing: 0;
   display: block;
   overflow: visible;
   -webkit-line-clamp: unset;
   overflow-wrap: anywhere;
-}
-.${cls}.is-cover .cover-underline {
-  width: 112px;
-  height: 5px;
-  margin-top: 40px;
-  background: var(--cover-accent);
 }
 .${cls}.is-cover .cover-profile {
   padding-top: 24px;
@@ -435,17 +426,9 @@ export const swissGalleryTemplate = makeFlagshipTemplate({
     --para-gap: 18px;
   `,
   extras: `
-.sr-swiss-gallery-card h1 {
+.sr-swiss-gallery-card .article-flow h1 {
   padding-bottom: 16px;
   border-bottom: 1px solid var(--rule);
-}
-.sr-swiss-gallery-card.is-cover .cover-title-box {
-  align-items: center;
-  text-align: center;
-}
-.sr-swiss-gallery-card.is-cover .cover-underline {
-  margin-left: auto;
-  margin-right: auto;
 }
 `,
 });
@@ -522,25 +505,6 @@ export const chromaticPosterTemplate = makeFlagshipTemplate({
   border-left: 5px solid var(--accent);
   padding-left: 18px;
 }
-.sr-chromatic-poster-card.is-cover {
-  padding: 76px 72px 88px;
-}
-.sr-chromatic-poster-card.is-cover .cover-title-box {
-  justify-content: flex-start;
-  align-items: flex-start;
-  text-align: left;
-  padding-top: 96px;
-}
-.sr-chromatic-poster-card.is-cover .cover-title {
-  font-weight: 900;
-  letter-spacing: -0.04em;
-  line-height: 1.08;
-}
-.sr-chromatic-poster-card.is-cover .cover-underline {
-  width: 100%;
-  height: 4px;
-  margin-top: 48px;
-}
 `,
 });
 
@@ -615,18 +579,9 @@ export const inkEditorialTemplate = makeFlagshipTemplate({
   border: 1px solid var(--cover-rule);
   pointer-events: none;
 }
-.sr-ink-editorial-card.is-cover .cover-title-box {
-  align-items: center;
-  text-align: center;
-}
 .sr-ink-editorial-card.is-cover .cover-title {
   font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.sr-ink-editorial-card.is-cover .cover-underline {
-  height: 4px;
-  margin-left: auto;
-  margin-right: auto;
+  letter-spacing: 0;
 }
 `,
 });
