@@ -117,6 +117,47 @@ export function renderCodeBlock(block: SemanticBlock): string {
   return `<figure class="code-block"><figcaption>${escapeHtml(language)}</figcaption><pre>${rows.join("")}</pre></figure>`;
 }
 
+type CalloutKind = "tip" | "warning" | "quote" | "note";
+
+const CALLOUT_KIND_MAP: Record<string, { kind: CalloutKind; defaultTitle: string }> = {
+  tip: { kind: "tip", defaultTitle: "提示" },
+  hint: { kind: "tip", defaultTitle: "提示" },
+  important: { kind: "tip", defaultTitle: "提示" },
+  warning: { kind: "warning", defaultTitle: "注意" },
+  caution: { kind: "warning", defaultTitle: "注意" },
+  attention: { kind: "warning", defaultTitle: "注意" },
+  danger: { kind: "warning", defaultTitle: "注意" },
+  error: { kind: "warning", defaultTitle: "注意" },
+  bug: { kind: "warning", defaultTitle: "注意" },
+  quote: { kind: "quote", defaultTitle: "引用" },
+  cite: { kind: "quote", defaultTitle: "引用" },
+};
+
+function renderCallout(block: SemanticBlock): string {
+  const rawType =
+    typeof block.metadata?.calloutType === "string" && block.metadata.calloutType.trim()
+      ? block.metadata.calloutType.trim().toLowerCase()
+      : "note";
+  const mapped = CALLOUT_KIND_MAP[rawType] ?? { kind: "note" as CalloutKind, defaultTitle: "备忘" };
+  const customTitle =
+    typeof block.metadata?.title === "string" ? block.metadata.title.trim() : "";
+  const displayTitle = customTitle || mapped.defaultTitle;
+  const trimmedBody = block.content.trim();
+  const bodyHtml = trimmedBody
+    ? trimmedBody
+        .split(/\n{2,}/)
+        .map((para) => `<p>${renderInlineMarkdown(para).replace(/\n/g, "<br />")}</p>`)
+        .join("")
+    : "";
+
+  return [
+    `<aside class="sr-callout sr-callout-${mapped.kind}" data-callout="${escapeHtml(rawType)}">`,
+    `<div class="sr-callout-title">${renderInlineMarkdown(displayTitle)}</div>`,
+    bodyHtml ? `<div class="sr-callout-body">${bodyHtml}</div>` : "",
+    `</aside>`,
+  ].join("");
+}
+
 export function renderBlock(block: SemanticBlock): string {
   switch (block.type) {
     case BlockType.Heading: {
@@ -129,6 +170,8 @@ export function renderBlock(block: SemanticBlock): string {
       return renderCodeBlock(block);
     case BlockType.Blockquote:
       return `<blockquote>${renderInlineMarkdown(block.content).replace(/\n/g, "<br />")}</blockquote>`;
+    case BlockType.Callout:
+      return renderCallout(block);
     case BlockType.List:
       return renderList(block.content);
     case BlockType.HorizontalRule:

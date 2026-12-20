@@ -5,9 +5,16 @@ export enum BlockType {
   Image = 'image',
   Table = 'table',
   Blockquote = 'blockquote',
+  Callout = 'callout',
   List = 'list',
   HorizontalRule = 'horizontal_rule',
   Spacer = 'spacer',
+}
+
+export interface FrontmatterMeta {
+  subtitle?: string;
+  series?: string;
+  cover?: string;
 }
 
 export interface SemanticBlock {
