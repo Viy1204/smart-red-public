@@ -45,9 +45,20 @@ describe("SmartRedPlugin.loadSettings", () => {
     const plugin = new SmartRedPlugin({} as any);
     plugin.loadData = async () => null as any;
     await plugin.loadSettings();
-    expect(plugin.settings.template).toBe("fresh-editorial");
+    expect(plugin.settings.template).toBe("swiss-gallery");
     expect(plugin.settings.headingLevel).toBe("h2");
     expect(plugin.settings.fontSize).toBe(31);
+  });
+
+  it("migrates legacy fresh-editorial template to swiss-gallery", async () => {
+    const plugin = new SmartRedPlugin({} as any);
+    plugin.loadData = async () => ({
+      template: "fresh-editorial",
+      freshReading: { fontSize: 40, spacing: 28 },
+    } as any);
+    await plugin.loadSettings();
+
+    expect(plugin.settings.template).toBe("swiss-gallery");
   });
 
   it("marks legacy custom colors on brand templates as a custom palette", async () => {

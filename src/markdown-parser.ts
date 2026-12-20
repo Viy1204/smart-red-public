@@ -1,4 +1,75 @@
-import { BlockType, SemanticBlock } from './types';
+import { BlockType, type FrontmatterMeta, type SemanticBlock } from './types';
+
+function unquoteYamlScalar(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length >= 2)
+  ) {
+    const inner = trimmed.slice(1, -1);
+    return trimmed.startsWith('"')
+      ? inner.replace(/\\"/g, '"').replace(/\\\\/g, '\\')
+      : inner.replace(/''/g, "'");
+  }
+  return trimmed.replace(/\s+#.*$/, '').trim();
+}
+
+function normalizeYamlValue(raw: string): string {
+  const val = unquoteYamlScalar(raw).trim();
+  if (!val || val === 'null' || val === '~') return '';
+  return val;
+}
+
+function normalizeCoverValue(raw: string): string {
+  let val = normalizeYamlValue(raw);
+  if (!val) return '';
+  const wikiMatch = val.match(/^!\[\[([^\]]+)\]\]$/) ?? val.match(/^\[\[([^\]]+)\]\]$/);
+  if (wikiMatch) {
+    val = wikiMatch[1].split('|')[0].trim();
+  }
+  return val;
+}
+
+export function extractFrontmatterMeta(markdown: string): FrontmatterMeta {
+  try {
+    const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+    if (!match) return {};
+
+    const lines = match[1].split(/\r?\n/);
+    const scalars = new Map<string, string>();
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (!line.trim() || line.trim().startsWith('#')) continue;
+      if (/^\s/.test(line)) continue;
+
+      const kvMatch = line.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
+      if (!kvMatch) continue;
+
+      const key = kvMatch[1].toLowerCase();
+      const rawValue = kvMatch[2] ?? '';
+
+      if (!scalars.has(key)) {
+        const val = key === 'cover' ? normalizeCoverValue(rawValue) : normalizeYamlValue(rawValue);
+        if (val) scalars.set(key, val);
+      }
+    }
+
+    const meta: FrontmatterMeta = {};
+    const subtitle = scalars.get('subtitle') || scalars.get('summary') || scalars.get('description');
+    const series = scalars.get('series') || scalars.get('kicker');
+    const cover = scalars.get('cover');
+
+    if (subtitle) meta.subtitle = subtitle;
+    if (series) meta.series = series;
+    if (cover) meta.cover = cover;
+
+    return meta;
+  } catch {
+    return {};
+  }
+}
 
 export interface MarkdownRendererAPI {
   render(
@@ -24,6 +95,10 @@ export class MarkdownParser {
     return this.parseBlocks(preprocessed, options?.softLineBreaks === true);
   }
 
+  parseFrontmatter(markdown: string): FrontmatterMeta {
+    return extractFrontmatterMeta(markdown);
+  }
+
   async renderToHTML(block: SemanticBlock): Promise<string | null> {
     if (!this.renderer) return null;
     const div = document.createElement('div');
@@ -34,7 +109,6 @@ export class MarkdownParser {
   private preprocess(markdown: string): string {
     let text = markdown;
     text = this.stripFrontmatter(text);
-    text = this.stripCallouts(text);
     text = this.convertImageEmbeds(text);
     text = this.stripEmbeds(text);
     text = this.stripMermaid(text);
@@ -44,10 +118,6 @@ export class MarkdownParser {
 
   private stripFrontmatter(text: string): string {
     return text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
-  }
-
-  private stripCallouts(text: string): string {
-    return text.replace(/^(> \[!\w+\][^\n]*\n(?:>.*\n?)*)+/gm, '');
   }
 
   // `![[photo.png]]` / `![[photo.png|alt]]` become standard image syntax so
@@ -141,6 +211,23 @@ export class MarkdownParser {
       }
 
       if (line.trimStart().startsWith('>')) {
+        const calloutMatch = line
+          .trimStart()
+          .replace(/\r$/, '')
+          .match(/^>\s*\[!([a-zA-Z0-9_-]+)\]([+-])?\s*(.*)$/);
+        if (calloutMatch) {
+          const { content: body, endLine } = this.collectCalloutBody(lines, i);
+          blocks.push({
+            type: BlockType.Callout,
+            content: body,
+            metadata: {
+              calloutType: calloutMatch[1].toLowerCase(),
+              title: calloutMatch[3].trim(),
+            },
+          });
+          i = endLine + 1;
+          continue;
+        }
         const { content: quoteContent, endLine } = this.collectBlockquote(lines, i);
         blocks.push({
           type: BlockType.Blockquote,
@@ -214,6 +301,16 @@ export class MarkdownParser {
       i++;
     }
     return { content: content.join('\n'), endLine: i - 1 };
+  }
+
+  private collectCalloutBody(lines: string[], start: number): { content: string; endLine: number } {
+    const content: string[] = [];
+    let i = start + 1;
+    while (i < lines.length && lines[i].trimStart().startsWith('>')) {
+      content.push(lines[i].trimStart().replace(/\r$/, '').replace(/^>\s?/, ''));
+      i++;
+    }
+    return { content: content.join('\n').trim(), endLine: i - 1 };
   }
 
   private collectList(lines: string[], start: number): { content: string; endLine: number } {

@@ -2,7 +2,7 @@ import { Plugin } from 'obsidian';
 import { RedView, VIEW_TYPE_SMART_RED } from './view';
 import { SmartRedSettingTab, DEFAULT_SETTINGS, type SmartRedSettings } from './settings';
 import { getTemplate } from './templates/gallery';
-import { normalizeFreshReading, usesOwnPalette } from './typography';
+import { usesOwnPalette } from './typography';
 import { THEME_COLOR_KEYS } from './palettes';
 
 function normalizeSettings(raw: Partial<SmartRedSettings> & { headingLevel?: unknown }): SmartRedSettings {
@@ -22,7 +22,6 @@ function normalizeSettings(raw: Partial<SmartRedSettings> & { headingLevel?: unk
       : hasCustomColors && !usesOwnPalette(template)
         ? 'custom'
         : DEFAULT_SETTINGS.paletteId,
-    freshReading: normalizeFreshReading(raw.freshReading),
     sidePadding: typeof raw.sidePadding === 'number' && Number.isFinite(raw.sidePadding)
       ? Math.min(160, Math.max(0, Math.round(raw.sidePadding)))
       : DEFAULT_SETTINGS.sidePadding,

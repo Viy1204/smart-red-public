@@ -16,6 +16,7 @@ import {
   COVER_TITLE_MIN_PX,
   COVER_TITLE_MAX_PX,
 } from "../templates/utils";
+import { COVER_TITLE_FIT_MIN_PX } from "../templates/cover";
 import { coverFileName, pageFileName } from "../export-pipeline";
 import type { CoverRenderContext } from "../templates/types";
 import { BlockType } from "../types";
@@ -69,6 +70,157 @@ describe("coverTitleFontSize", () => {
     box.appendChild(title);
     fitCoverTitle(title, box);
     expect(title.style.fontSize).toBe("120px");
+  });
+
+  test("real title splits into 3 balanced lines with no single-char orphan and renders .cover-title-line spans", () => {
+    const sample = "AI 开始抹平岗位边界，HR 的下一个方向是 AI BP";
+    const lines = coverTitleLines(sample, 920);
+    expect(lines.length).toBe(3);
+    expect(lines.join("")).toBe(sample);
+    for (const line of lines) {
+      expect(line.length).toBeGreaterThanOrEqual(4);
+    }
+
+    const el = document.createElement("div");
+    layoutTitleCover(el, { title: sample, coverLayout: "classic" });
+    const renderedLines = Array.from(el.querySelectorAll(".cover-title-line")).map(
+      (node) => node.textContent
+    );
+    expect(renderedLines).toEqual(lines);
+
+    const posterEl = document.createElement("div");
+    layoutTitleCover(posterEl, { title: sample, coverLayout: "poster" });
+    const posterTitle = posterEl.querySelector(".cover-title") as HTMLElement;
+    expect(posterTitle.style.fontSize).toBe(`${coverTitleFontSize(sample, 936)}px`);
+  });
+
+  test("fitCoverTitle shrinks when a single .cover-title-line overflows boxWidth even if total height fits", () => {
+    const box = document.createElement("div");
+    Object.defineProperty(box, "clientWidth", { value: 920 });
+    Object.defineProperty(box, "clientHeight", { value: 800 });
+
+    const title = document.createElement("h1");
+    title.style.fontSize = "103px";
+    Object.defineProperty(title, "scrollHeight", { value: 380 });
+    Object.defineProperty(title, "scrollWidth", { value: 900 });
+
+    const line1 = document.createElement("span");
+    line1.className = "cover-title-line";
+    const line2 = document.createElement("span");
+    line2.className = "cover-title-line";
+    const observedWhiteSpaces: string[] = [];
+
+    Object.defineProperty(line1, "scrollWidth", { get: () => 780 });
+    Object.defineProperty(line2, "scrollWidth", {
+      get: () => {
+        observedWhiteSpaces.push(line2.style.whiteSpace);
+        return parseFloat(title.style.fontSize) * 9.5;
+      },
+    });
+    title.appendChild(line1);
+    title.appendChild(line2);
+    box.appendChild(title);
+
+    fitCoverTitle(title, box, COVER_TITLE_MIN_PX, COVER_TITLE_MAX_PX);
+
+    const fitted = parseFloat(title.style.fontSize);
+    expect(fitted).toBeLessThan(103);
+    expect(fitted).toBeGreaterThanOrEqual(COVER_TITLE_MIN_PX);
+    expect(fitted * 9.5).toBeLessThanOrEqual(921);
+    expect(observedWhiteSpaces.length).toBeGreaterThan(0);
+    expect(observedWhiteSpaces.every((ws) => ws === "nowrap")).toBe(true);
+    expect(line1.style.whiteSpace).toBe("");
+    expect(line2.style.whiteSpace).toBe("");
+  });
+
+  test("fitCoverTitle stops at minPx and restores whiteSpace when a line still overflows", () => {
+    const box = document.createElement("div");
+    Object.defineProperty(box, "clientWidth", { value: 920 });
+    Object.defineProperty(box, "clientHeight", { value: 800 });
+
+    const title = document.createElement("h1");
+    title.style.fontSize = "103px";
+    Object.defineProperty(title, "scrollHeight", { value: 380 });
+    Object.defineProperty(title, "scrollWidth", { value: 900 });
+
+    const line = document.createElement("span");
+    line.className = "cover-title-line";
+    line.style.whiteSpace = "normal";
+    Object.defineProperty(line, "scrollWidth", { get: () => 1200 });
+    title.appendChild(line);
+    box.appendChild(title);
+
+    fitCoverTitle(title, box, COVER_TITLE_MIN_PX, COVER_TITLE_MAX_PX);
+
+    expect(title.style.fontSize).toBe(`${COVER_TITLE_MIN_PX}px`);
+    expect(line.style.whiteSpace).toBe("normal");
+  });
+
+  test("fitCoverTitle shrinks below 84px down to COVER_TITLE_FIT_MIN_PX for wide serif lines at 88px sidePadding", () => {
+    const box = document.createElement("div");
+    Object.defineProperty(box, "clientWidth", { value: 904 }); // 1080 - 2 * 88
+    Object.defineProperty(box, "clientHeight", { value: 900 });
+
+    const title = document.createElement("h1");
+    title.style.fontSize = "101px";
+    Object.defineProperty(title, "scrollHeight", { value: 380 });
+    Object.defineProperty(title, "scrollWidth", { value: 900 });
+
+    const line = document.createElement("span");
+    line.className = "cover-title-line";
+    // Simulate a wide serif line that overflows 904px at 84px (84 * 12 = 1008)
+    // and only fits below 75px (75 * 12 = 900 <= 902).
+    Object.defineProperty(line, "scrollWidth", {
+      get: () => parseFloat(title.style.fontSize) * 12,
+    });
+    title.appendChild(line);
+    box.appendChild(title);
+
+    fitCoverTitle(title, box);
+
+    const fitted = parseFloat(title.style.fontSize);
+    expect(fitted).toBeLessThan(COVER_TITLE_MIN_PX);
+    expect(fitted).toBeGreaterThanOrEqual(COVER_TITLE_FIT_MIN_PX);
+    expect(fitted * 12).toBeLessThanOrEqual(902);
+  });
+
+  test("fitCoverTitle shrinks when a .cover-title-line wraps to 2 lines by bounding rect height", () => {
+    const box = document.createElement("div");
+    Object.defineProperty(box, "clientWidth", { value: 904 });
+    Object.defineProperty(box, "clientHeight", { value: 900 });
+
+    const title = document.createElement("h1");
+    title.style.fontSize = "101px";
+    Object.defineProperty(title, "scrollHeight", { value: 380 });
+    Object.defineProperty(title, "scrollWidth", { value: 900 });
+
+    const line = document.createElement("span");
+    line.className = "cover-title-line";
+    Object.defineProperty(line, "scrollWidth", { get: () => 880 });
+    line.getBoundingClientRect = () => {
+      const size = parseFloat(title.style.fontSize);
+      // Report 2-line height above 72px even though nowrap scrollWidth fits.
+      const height = size > 72 ? size * 2.52 : size * 1.26;
+      return {
+        height,
+        width: 880,
+        top: 0,
+        left: 0,
+        right: 880,
+        bottom: height,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect;
+    };
+    title.appendChild(line);
+    box.appendChild(title);
+
+    fitCoverTitle(title, box);
+
+    const fitted = parseFloat(title.style.fontSize);
+    expect(fitted).toBeLessThanOrEqual(72);
+    expect(fitted).toBeGreaterThanOrEqual(COVER_TITLE_FIT_MIN_PX);
   });
 });
 

@@ -1,6 +1,14 @@
 import type { SemanticBlock } from "../types";
 import type { PaginationDecision } from "../pagination-engine";
-import type { CoverRenderContext, Template, TemplateRenderContext } from "./types";
+import type {
+  CoverRenderContext,
+  Template,
+  TemplateCategory,
+  TemplateCoverLayout,
+  TemplatePaletteMode,
+  TemplateRenderContext,
+  TemplateTypographyMode,
+} from "./types";
 import {
   layoutArticleCard,
   layoutTitleCover,
@@ -8,7 +16,14 @@ import {
   type TemplateId,
 } from "./utils";
 import { HEADER_RESERVE_BASE_PX, FOOTER_CONTENT_RESERVE_PX } from "../template-renderer";
-import { FRESH_DESIGN, DEFAULT_FRESH_READING, freshHeadingSizes } from "../typography";
+import { BASE_STYLES } from "./base-styles";
+import {
+  swissGalleryTemplate,
+  chromaticPosterTemplate,
+  inkEditorialTemplate,
+} from "./presets/flagship";
+
+export { BASE_STYLES, swissGalleryTemplate, chromaticPosterTemplate, inkEditorialTemplate };
 
 const SYSTEM_SANS = `-apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
 const SYSTEM_SERIF = `"Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif`;
@@ -20,381 +35,14 @@ const HANKEN = `"Hanken Grotesk", ${SYSTEM_SANS}`;
 const PLAYFAIR = `"Playfair Display", "Songti SC", "STSong", Georgia, serif`;
 const SOURCE_SERIF = `"Source Serif 4", ${SYSTEM_SERIF}`;
 
-const BASE_STYLES = `
-:host { display: block; background: transparent; }
-* { box-sizing: border-box; }
-a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-strong { font-weight: 800; color: var(--strong-color, inherit); }
-mark { background: var(--highlight-color, rgba(255, 208, 0, 0.25)); color: inherit; }
-em { font-style: italic; }
-del { opacity: 0.62; }
-code {
-  font-family: var(--mono);
-  font-size: 0.84em;
-  padding: 0.08em 0.34em;
-  border: 1px solid var(--hairline);
-  background: var(--inline-code-bg);
-  color: var(--accent);
-}
-.article-flow {
-  position: relative;
-  z-index: 2;
-  height: 100%;
-  overflow: hidden;
-}
-.article-flow > *:first-child { margin-top: 0; }
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--display);
-  color: var(--heading);
-  text-wrap: balance;
-  letter-spacing: 0;
-}
-h1 { font-size: var(--h1); line-height: 1.08; margin: 52px 0 30px; color: var(--h1-color, var(--heading)); }
-h2 { font-size: var(--h2); line-height: 1.14; margin: 46px 0 24px; color: var(--h2-color, var(--heading)); }
-h3 { font-size: var(--h3); line-height: 1.22; margin: 36px 0 20px; color: var(--h3-color, var(--heading)); }
-h4, h5, h6 { font-size: var(--h4); line-height: 1.28; margin: 30px 0 18px; }
-p {
-  margin: 0 0 var(--para-gap);
-  color: var(--body);
-}
-blockquote {
-  margin: 30px 0;
-  padding: 24px 28px;
-  font-family: var(--display);
-  font-size: var(--quote-size);
-  line-height: 1.42;
-  color: var(--quote);
-  background: var(--quote-bg);
-  border: 1px solid var(--hairline);
-}
-ul, ol {
-  margin: 0 0 var(--para-gap);
-  padding-left: 0;
-  list-style: none;
-}
-li {
-  position: relative;
-  margin: 0 0 14px;
-  padding-left: 42px;
-  color: var(--body);
-}
-ul li::before {
-  content: "";
-  position: absolute;
-  left: 8px;
-  top: 0.72em;
-  width: 14px;
-  height: 14px;
-  background: var(--accent);
-}
-ol { counter-reset: item; }
-ol li { counter-increment: item; }
-ol li::before {
-  content: counter(item, decimal-leading-zero);
-  position: absolute;
-  left: 0;
-  top: 0.08em;
-  font-family: var(--mono);
-  font-size: 0.62em;
-  color: var(--accent);
-}
-.task-item {
-  display: flex;
-  gap: 14px;
-  padding-left: 0;
-  align-items: flex-start;
-}
-.task-item::before { display: none; }
-.task-box {
-  flex: 0 0 30px;
-  width: 30px;
-  height: 30px;
-  margin-top: 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--accent);
-  color: var(--accent);
-  font-size: 21px;
-  line-height: 1;
-}
-hr {
-  border: 0;
-  border-top: 2px solid var(--rule);
-  margin: 34px 0;
-}
-.wikilink {
-  color: var(--accent);
-  border-bottom: 2px solid var(--accent-soft);
-}
-.image-block {
-  margin: 26px 0 28px;
-}
-.image-block img {
-  display: block;
-  margin: 0 auto;
-  max-width: 100%;
-  max-height: 960px;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  border: 1px solid var(--hairline);
-  background: var(--image-bg);
-}
-.image-block img::before { content: ""; }
-.image-block figcaption {
-  margin-top: 10px;
-  color: var(--muted);
-  font-size: 22px;
-  font-family: var(--caption);
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 26px 0 30px;
-  font-size: 25px;
-  line-height: 1.42;
-  color: var(--body);
-}
-th, td {
-  border: 1px solid var(--hairline);
-  padding: 14px 16px;
-  vertical-align: top;
-}
-th {
-  color: var(--heading);
-  background: var(--table-head);
-  font-family: var(--caption);
-  font-weight: 800;
-}
-.code-block {
-  margin: 28px 0 30px;
-  border: 1px solid var(--hairline);
-  background: var(--code-bg);
-  color: var(--code);
-}
-.code-block figcaption {
-  padding: 13px 18px 10px;
-  border-bottom: 1px solid var(--hairline);
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 19px;
-  letter-spacing: 0;
-}
-.code-block pre {
-  margin: 0;
-  padding: 18px;
-  overflow: hidden;
-  font-family: var(--mono);
-  font-size: 22px;
-  line-height: 1.55;
-  white-space: pre-wrap;
-}
-.code-line {
-  display: grid;
-  grid-template-columns: 48px 1fr;
-  gap: 16px;
-}
-.line-num {
-  color: var(--muted);
-  text-align: right;
-  user-select: none;
-}
-.card-chrome {
-  position: absolute;
-  z-index: 3;
-  left: var(--pad-x, var(--pad));
-  right: var(--pad-x, var(--pad));
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-family: var(--caption);
-  font-size: var(--chrome-size, 22px);
-  line-height: 1;
-  color: var(--chrome);
-  text-transform: var(--chrome-transform, uppercase);
-  gap: 24px;
-}
-.card-chrome.top {
-  top: calc(34px + var(--top-safe, 0px));
-  padding-bottom: 16px;
-  border-bottom: var(--chrome-rule, 1px) solid var(--rule);
-}
-.card-chrome.bottom {
-  bottom: 34px;
-  padding-top: 16px;
-  border-top: var(--chrome-rule, 1px) solid var(--rule);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 22px;
-}
-.card-chrome.bottom > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* The section title is the only chrome element a template may want bigger,
-   smaller or wrapped independently of --chrome-size, so every knob is a var
-   whose default reproduces the previous single-line ellipsis behaviour. */
-.article-title-chrome {
-  min-width: 0;
-  max-width: 520px;
-  text-align: right;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: var(--chrome-title-size, var(--chrome-size, 22px));
-  line-height: var(--chrome-title-lh, inherit);
-  white-space: var(--chrome-title-wrap, nowrap);
-  display: var(--chrome-title-display, block);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--chrome-title-lines, 1);
-}
-.profile-chrome {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  gap: 18px;
-  text-transform: none;
-}
-.profile-avatar {
-  width: calc(var(--chrome-size, 22px) * 2.9);
-  height: calc(var(--chrome-size, 22px) * 2.9);
-  object-fit: cover;
-  border: 1px solid var(--hairline);
-  background: var(--image-bg);
-  border-radius: 14px;
-}
-.profile-avatar.is-round {
-  border-radius: 50%;
-}
-.profile-copy {
-  display: inline-flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 5px;
-  line-height: 1.3;
-}
-.profile-nameline {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  gap: 9px;
-}
-.profile-name {
-  flex: 0 1 auto;
-  max-width: 420px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: calc(var(--chrome-size, 22px) + 4px);
-  font-weight: 800;
-  color: var(--heading);
-}
-.verified-badge {
-  flex: 0 0 auto;
-  width: calc(var(--chrome-size, 22px) + 6px);
-  height: calc(var(--chrome-size, 22px) + 6px);
-  display: block;
-}
-.profile-handle {
-  max-width: 440px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: calc(var(--chrome-size, 22px) - 1px);
-  color: var(--chrome);
-}
-.profile-subtitle {
-  max-width: 430px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: calc(var(--chrome-size, 22px) - 4px);
-  color: var(--chrome);
-}
-.continuation-hint {
-  color: var(--accent);
-  font-family: var(--caption);
-  font-size: calc(var(--chrome-size, 22px) - 2px);
-  text-transform: none;
-}
-.cover-flow {
-  position: relative;
-  z-index: 2;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-.cover-title-box {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding-bottom: 8%;
-}
-.cover-title {
-  margin: 0;
-  font-family: var(--display);
-  font-weight: 900;
-  color: var(--h1-color, var(--heading));
-  line-height: 1.26;
-  letter-spacing: 0.02em;
-  text-wrap: balance;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-.cover-underline {
-  width: 220px;
-  height: 20px;
-  margin-top: 44px;
-  background: var(--accent);
-}
-.cover-profile {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-.cover-avatar {
-  width: 104px;
-  height: 104px;
-  object-fit: cover;
-  border: 1px solid var(--hairline);
-  background: var(--image-bg);
-  border-radius: 22px;
-}
-.cover-avatar.is-round { border-radius: 50%; }
-.cover-profile-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-.cover-profile-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 34px;
-  font-weight: 800;
-  color: var(--heading);
-}
-.cover-profile-name .verified-badge {
-  width: 36px;
-  height: 36px;
-}
-.cover-profile-handle {
-  font-size: 26px;
-  color: var(--chrome);
-}
-`;
-
 function makeTemplate(config: {
   name: TemplateId;
   displayName: string;
   description?: string;
+  category: TemplateCategory;
+  paletteMode: TemplatePaletteMode;
+  typographyMode: TemplateTypographyMode;
+  defaultCoverLayout: TemplateCoverLayout;
   className: string;
   padding: number;
   baseFontSize: number;
@@ -445,6 +93,10 @@ ${config.extras || ""}
     name: config.name,
     displayName: config.displayName,
     description: config.description,
+    category: config.category,
+    paletteMode: config.paletteMode,
+    typographyMode: config.typographyMode,
+    defaultCoverLayout: config.defaultCoverLayout,
     cardClassName: config.className,
     cardPadding: config.padding,
     baseFontSize: config.baseFontSize,
@@ -470,6 +122,10 @@ export const editorialTemplate = makeTemplate({
   name: "editorial",
   displayName: "编辑纸",
   description: "温暖纸张与细网格，适合深度长文。",
+  category: "editorial",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-editorial-card",
   padding: 78,
   baseFontSize: 31,
@@ -520,8 +176,9 @@ export const editorialTemplate = makeTemplate({
   border: 2px solid rgba(154,76,63,0.22);
   border-radius: 50%;
 }
-.sr-editorial-card h1, .sr-editorial-card h2 { font-weight: 700; }
-.sr-editorial-card h1::after, .sr-editorial-card h2::after {
+.sr-editorial-card.is-cover::after { content: none; }
+.sr-editorial-card .article-flow h1, .sr-editorial-card h2 { font-weight: 700; }
+.sr-editorial-card .article-flow h1::after, .sr-editorial-card h2::after {
   content: "";
   display: block;
   width: 84px;
@@ -535,6 +192,10 @@ export const monochromeTemplate = makeTemplate({
   name: "monochrome",
   displayName: "黑白报告",
   description: "黑白研究报告，信息密度高。",
+  category: "brief",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-monochrome-card",
   padding: 74,
   baseFontSize: 30,
@@ -574,6 +235,7 @@ export const monochromeTemplate = makeTemplate({
   inset: 52px;
   border: 1px solid rgba(17,17,17,0.18);
 }
+.sr-monochrome-card.is-cover::before { content: none; }
 .sr-monochrome-card blockquote {
   border-width: 3px 0;
   padding-left: 0;
@@ -587,6 +249,10 @@ export const neoGridTemplate = makeTemplate({
   name: "neo-grid",
   displayName: "新网格",
   description: "设计网格与荧光高亮，适合结构化观点。",
+  category: "brief",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "poster",
   className: "sr-neo-grid-card",
   padding: 64,
   baseFontSize: 29,
@@ -628,11 +294,11 @@ export const neoGridTemplate = makeTemplate({
     linear-gradient(180deg, rgba(31,85,255,0.12) 0 2px, transparent 2px 100%);
   background-size: 72px 72px;
 }
-.sr-neo-grid-card h1, .sr-neo-grid-card h2, .sr-neo-grid-card h3 {
+.sr-neo-grid-card .article-flow h1, .sr-neo-grid-card h2, .sr-neo-grid-card h3 {
   text-transform: uppercase;
   font-weight: 900;
 }
-.sr-neo-grid-card h1, .sr-neo-grid-card h2 {
+.sr-neo-grid-card .article-flow h1, .sr-neo-grid-card h2 {
   display: inline;
   background: #eaff3f;
   box-shadow: 14px 0 0 #eaff3f, -10px 0 0 #eaff3f;
@@ -648,6 +314,10 @@ export const warmZineTemplate = makeTemplate({
   name: "warm-zine",
   displayName: "暖调小志",
   description: "手作小志质感，适合个人叙事。",
+  category: "editorial",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-warm-zine-card",
   padding: 72,
   baseFontSize: 31,
@@ -699,6 +369,7 @@ export const warmZineTemplate = makeTemplate({
   border-bottom: 5px solid var(--accent);
   transform: rotate(-7deg);
 }
+.sr-warm-zine-card.is-cover::after { content: none; }
 .sr-warm-zine-card .image-block img,
 .sr-warm-zine-card blockquote {
   box-shadow: 10px 10px 0 rgba(24,55,47,0.18);
@@ -710,6 +381,10 @@ export const noirMagazineTemplate = makeTemplate({
   name: "noir-magazine",
   displayName: "深夜杂志",
   description: "深色杂志版式，适合夜间与强情绪内容。",
+  category: "magazine",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "poster",
   className: "sr-noir-card",
   padding: 76,
   baseFontSize: 30,
@@ -757,7 +432,7 @@ export const noirMagazineTemplate = makeTemplate({
   height: 210px;
   background: linear-gradient(0deg, rgba(255,79,139,0.12), transparent);
 }
-.sr-noir-card h1, .sr-noir-card h2 { color: var(--heading); }
+.sr-noir-card .article-flow h1, .sr-noir-card h2 { color: var(--heading); }
 .sr-noir-card blockquote {
   border-color: var(--accent);
   box-shadow: inset 8px 0 0 var(--accent);
@@ -770,6 +445,10 @@ export const ivoryEssayTemplate = makeTemplate({
   name: "ivory-essay",
   displayName: "象牙随笔",
   description: "象牙纸面，适合长篇阅读。",
+  category: "editorial",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-ivory-essay-card",
   padding: 76,
   baseFontSize: 31,
@@ -815,7 +494,7 @@ export const ivoryEssayTemplate = makeTemplate({
   height: 8px;
   background: var(--accent-soft);
 }
-.sr-ivory-essay-card h1, .sr-ivory-essay-card h2 { font-weight: 700; }
+.sr-ivory-essay-card .article-flow h1, .sr-ivory-essay-card h2 { font-weight: 700; }
 `,
 });
 
@@ -823,6 +502,10 @@ export const redLedgerTemplate = makeTemplate({
   name: "red-ledger",
   displayName: "红册",
   description: "红色账本感，适合清单与复盘。",
+  category: "brief",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-red-ledger-card",
   padding: 70,
   baseFontSize: 30,
@@ -862,7 +545,7 @@ export const redLedgerTemplate = makeTemplate({
   background: linear-gradient(90deg, rgba(180,56,46,0.09) 0 1px, transparent 1px 100%);
   background-size: 44px 44px;
 }
-.sr-red-ledger-card h1, .sr-red-ledger-card h2 {
+.sr-red-ledger-card .article-flow h1, .sr-red-ledger-card h2 {
   border-left: 10px solid var(--accent);
   padding-left: 22px;
 }
@@ -873,6 +556,10 @@ export const slateJournalTemplate = makeTemplate({
   name: "slate-journal",
   displayName: "石板手记",
   description: "石板灰手记，冷静克制。",
+  category: "editorial",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-slate-journal-card",
   padding: 72,
   baseFontSize: 30,
@@ -921,6 +608,10 @@ export const pearlMagazineTemplate = makeTemplate({
   name: "pearl-magazine",
   displayName: "珍珠杂志",
   description: "珍珠白杂志，轻盈精致。",
+  category: "magazine",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-pearl-magazine-card",
   padding: 76,
   baseFontSize: 31,
@@ -963,7 +654,7 @@ export const pearlMagazineTemplate = makeTemplate({
   border-radius: 50%;
   background: radial-gradient(circle, rgba(106,92,136,0.14), transparent 62%);
 }
-.sr-pearl-magazine-card h1::first-letter,
+.sr-pearl-magazine-card .article-flow h1::first-letter,
 .sr-pearl-magazine-card h2::first-letter { color: var(--accent); }
 `,
 });
@@ -972,6 +663,10 @@ export const inkReportTemplate = makeTemplate({
   name: "ink-report",
   displayName: "墨色报告",
   description: "墨色报告，正式克制。",
+  category: "brief",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-ink-report-card",
   padding: 72,
   baseFontSize: 30,
@@ -1017,7 +712,7 @@ export const inkReportTemplate = makeTemplate({
   height: 240px;
   background: radial-gradient(circle at 20% 20%, rgba(0,0,0,0.1), transparent 64%);
 }
-.sr-ink-report-card h1, .sr-ink-report-card h2 { letter-spacing: 0; }
+.sr-ink-report-card .article-flow h1, .sr-ink-report-card h2 { letter-spacing: 0; }
 `,
 });
 
@@ -1027,6 +722,10 @@ export const claudeTemplate = makeTemplate({
   name: "claude",
   displayName: "Claude · 暖奶油",
   description: "奶油纸面、衬线标题与珊瑚色强调。",
+  category: "brand",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-claude-card",
   padding: 78,
   baseFontSize: 31,
@@ -1074,8 +773,8 @@ export const claudeTemplate = makeTemplate({
   border-radius: 50%;
   opacity: 0.5;
 }
-.sr-claude-card h1, .sr-claude-card h2 { font-weight: 600; }
-.sr-claude-card h1::after {
+.sr-claude-card .article-flow h1, .sr-claude-card h2 { font-weight: 600; }
+.sr-claude-card .article-flow h1::after {
   content: "";
   display: block;
   width: 72px;
@@ -1089,6 +788,10 @@ export const minimaxTemplate = makeTemplate({
   name: "minimax",
   displayName: "MiniMax · 极简",
   description: "纯白近黑，角落多彩渐变。",
+  category: "brand",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "poster",
   className: "sr-minimax-card",
   padding: 74,
   baseFontSize: 30,
@@ -1133,7 +836,7 @@ export const minimaxTemplate = makeTemplate({
   filter: blur(10px);
   opacity: 0.92;
 }
-.sr-minimax-card h1, .sr-minimax-card h2 { font-weight: 800; letter-spacing: -0.5px; }
+.sr-minimax-card .article-flow h1, .sr-minimax-card h2 { font-weight: 800; letter-spacing: -0.5px; }
 .sr-minimax-card blockquote { border: 0; border-left: 6px solid #ff5530; border-radius: 0 10px 10px 0; }
 `,
 });
@@ -1142,6 +845,10 @@ export const xaiTemplate = makeTemplate({
   name: "xai",
   displayName: "xAI · 暮色",
   description: "近黑画布、日落渐变与等宽标题。",
+  category: "brand",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "poster",
   className: "sr-xai-card",
   padding: 76,
   baseFontSize: 30,
@@ -1183,7 +890,7 @@ export const xaiTemplate = makeTemplate({
   height: 340px;
   background: linear-gradient(0deg, rgba(255,122,23,0.18), rgba(124,58,237,0.07) 52%, transparent);
 }
-.sr-xai-card h1, .sr-xai-card h2, .sr-xai-card h3 { letter-spacing: -0.5px; }
+.sr-xai-card .article-flow h1, .sr-xai-card h2, .sr-xai-card h3 { letter-spacing: -0.5px; }
 .sr-xai-card blockquote { border-color: var(--accent); }
 `,
 });
@@ -1192,6 +899,10 @@ export const lovableTemplate = makeTemplate({
   name: "lovable",
   displayName: "Lovable · 暖纸",
   description: "暖羊皮纸与圆润人文字体。",
+  category: "brand",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-lovable-card",
   padding: 80,
   baseFontSize: 31,
@@ -1234,7 +945,7 @@ export const lovableTemplate = makeTemplate({
   border-radius: 50%;
   background: radial-gradient(circle at 30% 30%, rgba(232,98,60,0.26), rgba(234,94,193,0.10) 55%, transparent 72%);
 }
-.sr-lovable-card h1, .sr-lovable-card h2, .sr-lovable-card h3 {
+.sr-lovable-card .article-flow h1, .sr-lovable-card h2, .sr-lovable-card h3 {
   font-weight: 600;
   letter-spacing: -1.4px;
 }
@@ -1255,6 +966,10 @@ export const notionTemplate = makeTemplate({
   name: "notion",
   displayName: "Notion · 三色",
   description: "三色柔和标题块与灰色提示框。",
+  category: "brand",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-notion-card",
   padding: 74,
   baseFontSize: 30,
@@ -1302,7 +1017,7 @@ export const notionTemplate = makeTemplate({
     radial-gradient(circle 7px at 7px 261px, #7b3ff2 98%, transparent);
   opacity: 0.9;
 }
-.sr-notion-card h1 { font-weight: 800; letter-spacing: -0.5px; }
+.sr-notion-card .article-flow h1 { font-weight: 800; letter-spacing: -0.5px; }
 .sr-notion-card h2 {
   display: inline-block;
   font-weight: 700;
@@ -1355,6 +1070,10 @@ export const figmaTemplate = makeTemplate({
   name: "figma",
   displayName: "Figma · 霓虹",
   description: "黑白编辑器与霓虹高亮标题。",
+  category: "brand",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "poster",
   className: "sr-figma-card",
   padding: 72,
   baseFontSize: 30,
@@ -1408,8 +1127,8 @@ export const figmaTemplate = makeTemplate({
   border-radius: 50%;
   opacity: 0.9;
 }
-.sr-figma-card h1, .sr-figma-card h2 { font-weight: 800; }
-.sr-figma-card h1 {
+.sr-figma-card .article-flow h1, .sr-figma-card h2 { font-weight: 800; }
+.sr-figma-card .article-flow h1 {
   display: inline;
   background: #dceeb1;
   box-shadow: 12px 0 0 #dceeb1, -8px 0 0 #dceeb1;
@@ -1426,6 +1145,10 @@ export const appleTemplate = makeTemplate({
   name: "apple",
   displayName: "Apple · 留白",
   description: "超大紧排标题与充足留白。",
+  category: "brand",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-apple-card",
   padding: 88,
   baseFontSize: 32,
@@ -1460,7 +1183,7 @@ export const appleTemplate = makeTemplate({
     --para-gap: 28px;
   `,
   extras: `
-.sr-apple-card h1 { font-weight: 700; letter-spacing: -3px; line-height: 1.03; }
+.sr-apple-card .article-flow h1 { font-weight: 700; letter-spacing: -3px; line-height: 1.03; }
 .sr-apple-card h2 { font-weight: 700; letter-spacing: -1.6px; }
 .sr-apple-card h3 { font-weight: 600; letter-spacing: -1px; }
 .sr-apple-card .image-block img {
@@ -1484,6 +1207,10 @@ export const theVergeTemplate = makeTemplate({
   name: "the-verge",
   displayName: "The Verge · 酸绿",
   description: "近黑底色、酸薄荷与紫外强调。",
+  category: "brand",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "poster",
   className: "sr-the-verge-card",
   padding: 74,
   baseFontSize: 30,
@@ -1518,7 +1245,7 @@ export const theVergeTemplate = makeTemplate({
     --para-gap: 22px;
   `,
   extras: `
-.sr-the-verge-card h1, .sr-the-verge-card h2 {
+.sr-the-verge-card .article-flow h1, .sr-the-verge-card h2 {
   text-transform: uppercase;
   font-weight: 900;
   letter-spacing: -0.5px;
@@ -1538,6 +1265,10 @@ export const wiredTemplate = makeTemplate({
   name: "wired",
   displayName: "Wired · 黑白",
   description: "黑白杂志、高瘦衬线刊头与首字下沉。",
+  category: "brand",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "split",
   className: "sr-wired-card",
   padding: 76,
   baseFontSize: 31,
@@ -1572,7 +1303,7 @@ export const wiredTemplate = makeTemplate({
     --para-gap: 24px;
   `,
   extras: `
-.sr-wired-card h1 {
+.sr-wired-card .article-flow h1 {
   font-weight: 800;
   letter-spacing: -1.5px;
   line-height: 0.98;
@@ -1606,6 +1337,10 @@ export const warmSunTemplate = makeTemplate({
   name: "warm-sun",
   displayName: "暖阳文艺",
   description: "暖阳纸色，适合温和的随笔。",
+  category: "editorial",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-warm-sun-card",
   padding: 78,
   baseFontSize: 31,
@@ -1654,7 +1389,7 @@ export const warmSunTemplate = makeTemplate({
   `,
   extras: `
 .sr-warm-sun-card em { color: #b87333; font-style: italic; }
-.sr-warm-sun-card h1, .sr-warm-sun-card h2, .sr-warm-sun-card h3 { font-weight: 600; }
+.sr-warm-sun-card .article-flow h1, .sr-warm-sun-card h2, .sr-warm-sun-card h3 { font-weight: 600; }
 .sr-warm-sun-card h2::after {
   content: "";
   display: block;
@@ -1695,6 +1430,10 @@ export const memoTemplate = makeTemplate({
   name: "memo",
   displayName: "备忘录",
   description: "仿系统备忘录，轻松日常。",
+  category: "brief",
+  paletteMode: "legacy-custom",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-memo-card",
   padding: 72,
   baseFontSize: 31,
@@ -1754,7 +1493,7 @@ export const memoTemplate = makeTemplate({
   gap: 34px;
 }
 .sr-memo-card .memo-nav-actions svg { width: 46px; height: 46px; }
-.sr-memo-card h1, .sr-memo-card h2 { font-weight: 800; letter-spacing: -0.5px; }
+.sr-memo-card .article-flow h1, .sr-memo-card h2 { font-weight: 800; letter-spacing: -0.5px; }
 .sr-memo-card h3 { font-weight: 700; }
 .sr-memo-card em { color: #b87333; }
 .sr-memo-card blockquote {
@@ -1771,6 +1510,10 @@ export const dataBriefTemplate = makeTemplate({
   name: "data-brief",
   displayName: "数据简报",
   description: "结构清楚的简报版式，适合分析、复盘和含表格的文章。",
+  category: "featured",
+  paletteMode: "semantic",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-data-brief-card",
   padding: 72,
   baseFontSize: 33,
@@ -1817,7 +1560,7 @@ export const dataBriefTemplate = makeTemplate({
   font-family: var(--mono);
   font-size: calc(var(--chrome-size) * 0.82);
 }
-.sr-data-brief-card h1 { letter-spacing: -0.5px; }
+.sr-data-brief-card .article-flow h1 { letter-spacing: -0.5px; }
 .sr-data-brief-card h2 {
   border-top: 2px solid var(--rule);
   padding-top: 18px;
@@ -1833,9 +1576,9 @@ export const dataBriefTemplate = makeTemplate({
 }
 .sr-data-brief-card blockquote {
   border: 0;
-  border-left: 8px solid var(--accent);
+  border-left: 4px solid var(--accent);
   background: var(--quote-bg);
-  padding: 22px 26px;
+  padding: 20px 24px;
   font-family: var(--sans);
   font-size: var(--quote-size);
 }
@@ -1854,26 +1597,27 @@ export const dataBriefTemplate = makeTemplate({
   border-radius: 1px;
 }
 .sr-data-brief-card ol li::before { font-weight: 700; }
-.sr-data-brief-card table { border-top: 3px solid var(--accent); font-size: 0.78em; }
+.sr-data-brief-card table {
+  border-top: 2px solid var(--accent);
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.78em;
+}
+.sr-data-brief-card th,
+.sr-data-brief-card td {
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--hairline);
+}
 .sr-data-brief-card th {
   font-family: var(--mono);
   font-size: 0.72em;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  border-bottom: 1px solid var(--rule);
 }
-.sr-data-brief-card td { border-left: 0; border-right: 0; }
 .sr-data-brief-card .code-block { border-left: 6px solid var(--accent); }
 .sr-data-brief-card .cover-title { letter-spacing: 0; }
-.sr-data-brief-card .cover-flow::before {
-  content: "工作简报 · 数据复盘";
-  display: block;
-  padding-bottom: 20px;
-  border-bottom: 3px solid var(--accent);
-  font-family: var(--mono);
-  font-size: var(--chrome-size);
-  letter-spacing: 0.12em;
-  color: var(--accent);
-}
 `,
 });
 
@@ -1881,6 +1625,10 @@ export const letterTemplate = makeTemplate({
   name: "letter",
   displayName: "手写信笺",
   description: "纸面与手写体气质，适合叙事、个人故事和长信。",
+  category: "featured",
+  paletteMode: "semantic",
+  typographyMode: "fixed",
+  defaultCoverLayout: "classic",
   className: "sr-letter-card",
   padding: 84,
   baseFontSize: 33,
@@ -1921,6 +1669,7 @@ export const letterTemplate = makeTemplate({
   inset: 0;
   background: linear-gradient(90deg, transparent 0 78px, rgba(166, 83, 47, 0.09) 78px 79px, transparent 79px);
 }
+.sr-letter-card.is-cover::before { content: none; }
 .sr-letter-card::after { content: none; }
 .sr-letter-card .card-chrome {
   text-transform: none;
@@ -1929,7 +1678,7 @@ export const letterTemplate = makeTemplate({
 }
 .sr-letter-card .card-chrome.top { border-bottom: 1px solid var(--rule); }
 .sr-letter-card .card-chrome.bottom { border-top: 1px solid var(--rule); }
-.sr-letter-card h1,
+.sr-letter-card .article-flow h1,
 .sr-letter-card h2 { font-weight: 600; }
 .sr-letter-card h2 {
   border-bottom: 1px solid var(--accent-soft);
@@ -1971,16 +1720,6 @@ export const letterTemplate = makeTemplate({
   box-shadow: 0 6px 18px rgba(60, 45, 30, 0.16);
 }
 .sr-letter-card .cover-title { letter-spacing: 0; }
-.sr-letter-card .cover-flow::before {
-  content: "见字如面";
-  display: block;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--accent-soft);
-  font-family: var(--caption);
-  font-size: var(--chrome-size);
-  letter-spacing: 0.24em;
-  color: var(--accent);
-}
 .sr-letter-card .cover-title { font-weight: 600; }
 .sr-letter-card .cover-underline { width: 150px; height: 10px; }
 `,
@@ -1990,6 +1729,10 @@ export const dossierTemplate = makeTemplate({
   name: "dossier",
   displayName: "档案夹",
   description: "案卷式版式，适合案例复盘、调查和带备注的长文。",
+  category: "featured",
+  paletteMode: "semantic",
+  typographyMode: "fixed",
+  defaultCoverLayout: "split",
   className: "sr-dossier-card",
   padding: 70,
   baseFontSize: 31,
@@ -2038,7 +1781,7 @@ export const dossierTemplate = makeTemplate({
   padding-bottom: 18px;
 }
 .sr-dossier-card .card-chrome.bottom { border-top: 3px double var(--rule); }
-.sr-dossier-card h1 { letter-spacing: -0.5px; }
+.sr-dossier-card .article-flow h1 { letter-spacing: -0.5px; }
 .sr-dossier-card h2 {
   border-left: 6px solid var(--accent);
   padding-left: 18px;
@@ -2077,199 +1820,13 @@ export const dossierTemplate = makeTemplate({
 .sr-dossier-card td { border-left: 0; border-right: 0; }
 .sr-dossier-card .code-block { border-left: 6px solid var(--accent); }
 .sr-dossier-card .cover-title { letter-spacing: 0; }
-.sr-dossier-card .cover-flow::before {
-  content: "案卷 · 内部复盘";
-  display: block;
-  padding-bottom: 20px;
-  border-bottom: 3px double var(--rule);
-  font-family: var(--mono);
-  font-size: var(--chrome-size);
-  letter-spacing: 0.16em;
-  color: var(--accent);
-}
-`,
-});
-
-const freshSizes = freshHeadingSizes(DEFAULT_FRESH_READING.fontSize);
-
-export const freshEditorialTemplate = makeTemplate({
-  name: "fresh-editorial",
-  displayName: "清爽编辑版",
-  description: "冷浅灰正文与青灰封面，阅读档位可切换。",
-  className: "sr-fresh-editorial-card",
-  padding: FRESH_DESIGN.padding,
-  baseFontSize: DEFAULT_FRESH_READING.fontSize,
-  lineHeightRatio: FRESH_DESIGN.lineHeight,
-  backgroundColor: FRESH_DESIGN.paper,
-  headerReserveMinPx: 72,
-  chrome: { eyebrow: "阅读手记", volume: "Smart RED" },
-  vars: `
-    --paper: ${FRESH_DESIGN.paper};
-    --cover-paper: ${FRESH_DESIGN.coverPaper};
-    --heading: ${FRESH_DESIGN.body};
-    --body: ${FRESH_DESIGN.body};
-    --muted: ${FRESH_DESIGN.muted};
-    --accent: ${FRESH_DESIGN.accent};
-    --accent-soft: ${FRESH_DESIGN.highlight};
-    --strong-color: ${FRESH_DESIGN.strong};
-    --highlight-color: ${FRESH_DESIGN.highlight};
-    --rule: ${FRESH_DESIGN.rule};
-    --hairline: ${FRESH_DESIGN.rule};
-    --chrome: ${FRESH_DESIGN.muted};
-    --quote: ${FRESH_DESIGN.strong};
-    --quote-bg: transparent;
-    --inline-code-bg: ${FRESH_DESIGN.highlight};
-    --code-bg: ${FRESH_DESIGN.body};
-    --code: ${FRESH_DESIGN.paper};
-    --table-head: ${FRESH_DESIGN.highlight};
-    --image-bg: ${FRESH_DESIGN.coverPaper};
-    --display: ${FRESH_DESIGN.displayFont};
-    --body-font: ${FRESH_DESIGN.bodyFont};
-    --caption: ${FRESH_DESIGN.bodyFont};
-    --h1: ${freshSizes[0]}px;
-    --h2: ${freshSizes[1]}px;
-    --h3: ${freshSizes[2]}px;
-    --h4: ${freshSizes[3]}px;
-    --quote-size: 1em;
-    --para-gap: ${DEFAULT_FRESH_READING.spacing}px;
-    --chrome-size: ${DEFAULT_FRESH_READING.chromeFontSize}px;
-    --chrome-transform: none;
-    --space-1: 8px;
-    --space-2: 16px;
-    --space-3: 24px;
-    --space-4: 32px;
-    --space-5: 48px;
-    --space-6: 64px;
-  `,
-  extras: `
-.sr-fresh-editorial-card {
-  display: flex;
-  flex-direction: column;
-  padding: var(--pad) var(--pad-x, var(--pad));
-  padding-top: calc(var(--pad) + var(--top-safe, 0px));
-  overflow-wrap: anywhere;
-}
-.sr-fresh-editorial-card::before,
-.sr-fresh-editorial-card::after { content: none; }
-.sr-fresh-editorial-card .article-flow {
-  order: 1;
-  flex: 1 1 0;
-  min-height: 0;
-  height: auto;
-}
-.sr-fresh-editorial-card .card-chrome {
-  position: static;
-  flex: none;
-  min-width: 0;
-  text-transform: none;
-}
-.sr-fresh-editorial-card .card-chrome.top {
-  order: 0;
-  min-height: var(--header-reserve);
-  align-items: flex-start;
-  padding-bottom: var(--space-2);
-  border-bottom: none;
-  line-height: 1.25;
-}
-.sr-fresh-editorial-card .card-chrome.bottom {
-  order: 2;
-  min-height: var(--footer-reserve);
-  padding-top: var(--space-1);
-  gap: var(--space-3);
-}
-.sr-fresh-editorial-card .article-title-chrome { max-width: 52%; }
-.sr-fresh-editorial-card h1,
-.sr-fresh-editorial-card h2 {
-  font-weight: 700;
-  line-height: ${FRESH_DESIGN.headingLineHeight};
-  margin: 1.05em 0 0.55em;
-  text-wrap: balance;
-}
-.sr-fresh-editorial-card h3,
-.sr-fresh-editorial-card h4,
-.sr-fresh-editorial-card h5,
-.sr-fresh-editorial-card h6 {
-  line-height: ${FRESH_DESIGN.headingLineHeight};
-  font-weight: 700;
-  margin: 0.85em 0 0.45em;
-}
-.sr-fresh-editorial-card .article-flow > :first-child { margin-top: 0; }
-.sr-fresh-editorial-card p { text-align: left; }
-.sr-fresh-editorial-card strong { font-weight: 700; }
-.sr-fresh-editorial-card mark { box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.sr-fresh-editorial-card li { margin-bottom: 0.4em; padding-left: 1.15em; }
-.sr-fresh-editorial-card ul li::before {
-  width: 0.2em;
-  height: 0.2em;
-  top: 0.78em;
-  left: 0.36em;
-  border-radius: 50%;
-}
-.sr-fresh-editorial-card ol li::before { font-size: 0.56em; top: 0.35em; }
-.sr-fresh-editorial-card .task-item { padding-left: 0; gap: 0.5em; }
-.sr-fresh-editorial-card .task-item > span { display: block; }
-.sr-fresh-editorial-card .task-box { margin-top: 0.4em; }
-.sr-fresh-editorial-card blockquote {
-  font-family: var(--body-font);
-  font-size: var(--quote-size);
-  line-height: ${FRESH_DESIGN.lineHeight};
-  margin: 0.8em 0;
-  padding: 0.65em 0.9em;
-  border: 0;
-  border-left: 4px solid var(--accent);
-  background: rgba(49, 92, 103, 0.055);
-}
-.sr-fresh-editorial-card table { font-size: 0.78em; line-height: 1.5; }
-.sr-fresh-editorial-card th,
-.sr-fresh-editorial-card td { padding: 0.5em 0.55em; overflow-wrap: anywhere; }
-.sr-fresh-editorial-card th { background: var(--accent-soft); }
-.sr-fresh-editorial-card .code-block pre { font-size: 0.76em; }
-.sr-fresh-editorial-card .image-block figcaption,
-.sr-fresh-editorial-card .code-block figcaption { font-size: var(--chrome-size); }
-.sr-fresh-editorial-card.is-cover {
-  padding-top: calc(var(--pad) + var(--header-reserve));
-  padding-bottom: calc(var(--pad) + var(--footer-reserve));
-}
-.sr-fresh-editorial-card .cover-flow {
-  flex: 1 1 0;
-  min-height: 0;
-  height: auto;
-}
-.sr-fresh-editorial-card .cover-flow::before {
-  content: "阅读手记";
-  display: block;
-  padding-bottom: var(--space-3);
-  border-bottom: 2px solid var(--accent);
-  font-family: var(--caption);
-  font-size: var(--chrome-size);
-  color: var(--accent);
-  letter-spacing: 0.16em;
-}
-.sr-fresh-editorial-card .cover-title-box { padding-bottom: var(--space-4); }
-.sr-fresh-editorial-card .cover-title {
-  display: block;
-  overflow: visible;
-  -webkit-line-clamp: unset;
-  margin: 0;
-  font-weight: 700;
-  line-height: ${FRESH_DESIGN.headingLineHeight};
-  letter-spacing: 0;
-  overflow-wrap: anywhere;
-}
-.sr-fresh-editorial-card .cover-underline {
-  width: 120px;
-  height: var(--space-1);
-  margin-top: var(--space-4);
-}
-.sr-fresh-editorial-card .cover-profile { gap: var(--space-3); }
-.sr-fresh-editorial-card .cover-profile-name { font-size: 36px; }
-.sr-fresh-editorial-card .cover-profile-handle { font-size: var(--chrome-size); }
-.sr-fresh-editorial-card .cover-profile-copy { overflow-wrap: anywhere; }
 `,
 });
 
 export const templates = [
-  freshEditorialTemplate,
+  swissGalleryTemplate,
+  chromaticPosterTemplate,
+  inkEditorialTemplate,
   dataBriefTemplate,
   letterTemplate,
   dossierTemplate,
@@ -2297,7 +1854,9 @@ export const templates = [
 ] as const;
 
 export const templateMap: Record<TemplateId, Template> = {
-  "fresh-editorial": freshEditorialTemplate,
+  "swiss-gallery": swissGalleryTemplate,
+  "chromatic-poster": chromaticPosterTemplate,
+  "ink-editorial": inkEditorialTemplate,
   "data-brief": dataBriefTemplate,
   letter: letterTemplate,
   dossier: dossierTemplate,
@@ -2325,5 +1884,5 @@ export const templateMap: Record<TemplateId, Template> = {
 };
 
 export function getTemplate(id: string | undefined): Template {
-  return templateMap[(id as TemplateId) || "fresh-editorial"] || freshEditorialTemplate;
+  return templateMap[(id as TemplateId) || "swiss-gallery"] || swissGalleryTemplate;
 }

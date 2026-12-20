@@ -1,8 +1,12 @@
-import { App, PluginSettingTab, Setting, type DropdownComponent } from 'obsidian';
+import { App, PluginSettingTab, Setting } from 'obsidian';
 import type SmartRedPlugin from './main';
 import { getTemplate, templates } from './templates/gallery';
 import type { TemplateId } from './templates/utils';
-import type { TemplateThemeOverrides, TemplateUserInfo } from './templates/types';
+import type {
+  CoverLayoutSetting,
+  TemplateThemeOverrides,
+  TemplateUserInfo,
+} from './templates/types';
 import {
   DEFAULT_PALETTE,
   DEFAULT_PALETTE_ID,
@@ -14,14 +18,8 @@ import {
 
 export { THEME_PRESETS, type ThemePreset } from './palettes';
 import {
-  DEFAULT_FRESH_READING,
-  FRESH_DESIGN,
-  FRESH_TEMPLATE_ID,
-  READING_PRESETS,
   getActiveTypography,
-  readingPresetId,
   usesOwnPalette,
-  type FreshReadingSettings,
 } from './typography';
 
 export type HeadingSplitLevel = 'h1' | 'h2';
@@ -32,6 +30,7 @@ export interface CoverSettings {
   // The cover already renders the title as a full-bleed headline, so the source
   // H1 would show it a second time on the first content card.
   hideFirstHeading: boolean;
+  layout?: CoverLayoutSetting;
 }
 
 export interface SmartRedSettings {
@@ -47,7 +46,6 @@ export interface SmartRedSettings {
   // 'template' keeps each design's own palette; 'custom' means the color
   // fields were edited by hand; any other id is one of THEME_PRESETS.
   paletteId: string;
-  freshReading: FreshReadingSettings;
   cover: CoverSettings;
   topSafeArea: number;
   // 0 keeps the template's designed side padding; a positive value overrides
@@ -59,7 +57,7 @@ export interface SmartRedSettings {
 
 
 export const DEFAULT_SETTINGS: SmartRedSettings = {
-  template: FRESH_TEMPLATE_ID,
+  template: 'swiss-gallery',
   fontSize: 31,
   chromeFontSize: 22,
   headingLevel: 'h2',
@@ -76,11 +74,11 @@ export const DEFAULT_SETTINGS: SmartRedSettings = {
     verifiedBadge: false,
   },
   paletteId: DEFAULT_PALETTE_ID,
-  freshReading: { ...DEFAULT_FRESH_READING },
   cover: {
     enabled: true,
     showAuthor: true,
     hideFirstHeading: true,
+    layout: 'auto',
   },
   topSafeArea: 0,
   sidePadding: 0,
@@ -143,11 +141,8 @@ export class SmartRedSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    const fresh = this.plugin.settings.template === FRESH_TEMPLATE_ID;
     const ownPalette = usesOwnPalette(this.plugin.settings.template);
-    const reading = this.plugin.settings.freshReading;
     const typography = getActiveTypography(this.plugin.settings);
-    let readingDropdown: DropdownComponent | undefined;
     new Setting(containerEl).setName('模板与排版').setHeading();
 
     new Setting(containerEl)
@@ -180,62 +175,16 @@ export class SmartRedSettingTab extends PluginSettingTab {
       });
     }
 
-    if (fresh) {
-      new Setting(containerEl)
-        .setName('阅读档位')
-        .setDesc('清爽编辑版独立保存字号与段距；更改正文后，标题会同步调整。')
-        .addDropdown((dropdown) => {
-          readingDropdown = dropdown;
-          dropdown.addOption('custom', '自定义');
-          dropdown.selectEl.options[0].disabled = true;
-          for (const [id, preset] of Object.entries(READING_PRESETS)) {
-            dropdown.addOption(id, preset.label);
-          }
-          dropdown.setValue(readingPresetId(reading)).onChange(async (value) => {
-            if (value !== 'comfortable' && value !== 'compact') return;
-            const preset = READING_PRESETS[value];
-            this.plugin.settings.freshReading = {
-              ...this.plugin.settings.freshReading,
-              fontSize: preset.fontSize,
-              spacing: preset.spacing,
-            };
-            await this.plugin.saveSettings();
-            this.plugin.refreshView();
-            this.display();
-          });
-        });
-
-      for (const field of [
-        { key: 'headingFontFamily' as const, name: '标题字体', fallback: FRESH_DESIGN.displayFont },
-        { key: 'bodyFontFamily' as const, name: '正文字体', fallback: FRESH_DESIGN.bodyFont },
-      ]) {
-        new Setting(containerEl)
-          .setName(field.name)
-          .setDesc('填写已安装字体的 CSS 字体栈；留空恢复默认。字体缺失时使用系统回退。')
-          .addText((text) => {
-            text.setPlaceholder(field.fallback).setValue(reading[field.key]);
-            text.inputEl.addEventListener('change', async () => {
-              this.plugin.settings.freshReading[field.key] = text.getValue().trim();
-              await this.plugin.saveSettings();
-              this.plugin.refreshView();
-            });
-          });
-      }
-    }
-
     new Setting(containerEl)
       .setName('正文字号')
-      .setDesc(fresh ? '1080px 画布中的字号；标题按比例联动，原有模板设置单独保留。' : '卡片正文的基础字号（px）')
+      .setDesc('卡片正文的基础字号（px）')
       .addSlider((slider) => {
         slider
-          .setLimits(fresh ? FRESH_DESIGN.minFontSize : 24, fresh ? FRESH_DESIGN.maxFontSize : 42, 1)
+          .setLimits(24, 42, 1)
           .setValue(typography.fontSize)
           .setDynamicTooltip()
           .onChange(async (value) => {
-            if (fresh) {
-              this.plugin.settings.freshReading.fontSize = value;
-              readingDropdown?.setValue(readingPresetId(this.plugin.settings.freshReading));
-            } else this.plugin.settings.fontSize = value;
+            this.plugin.settings.fontSize = value;
             await this.plugin.saveSettings();
             this.plugin.refreshView();
           });
@@ -246,12 +195,11 @@ export class SmartRedSettingTab extends PluginSettingTab {
       .setDesc('作者、文章标题、页脚和页码的字号')
       .addSlider((slider) => {
         slider
-          .setLimits(14, fresh ? 32 : 36, 1)
+          .setLimits(14, 36, 1)
           .setValue(typography.chromeFontSize)
           .setDynamicTooltip()
           .onChange(async (value) => {
-            if (fresh) this.plugin.settings.freshReading.chromeFontSize = value;
-            else this.plugin.settings.chromeFontSize = value;
+            this.plugin.settings.chromeFontSize = value;
             await this.plugin.saveSettings();
             this.plugin.refreshView();
           });
@@ -426,6 +374,23 @@ export class SmartRedSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
+      .setName('封面构图')
+      .setDesc('选择封面排布方式；默认跟随当前模板推荐构图')
+      .addDropdown((dropdown) => {
+        dropdown.addOption('auto', '跟随模板默认');
+        dropdown.addOption('classic', '经典居中');
+        dropdown.addOption('poster', '满幅海报大字');
+        dropdown.addOption('split', '上下色块分割');
+        dropdown
+          .setValue(this.plugin.settings.cover.layout ?? 'auto')
+          .onChange(async (value) => {
+            this.plugin.settings.cover.layout = value as CoverLayoutSetting;
+            await this.plugin.saveSettings();
+            this.plugin.refreshView();
+          });
+      });
+
+    new Setting(containerEl)
       .setName('封面显示作者')
       .setDesc('在封面底部显示头像、昵称和账号')
       .addToggle((toggle) => {
@@ -454,9 +419,7 @@ export class SmartRedSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName('配色方案').setHeading();
     if (ownPalette) {
       containerEl.createEl('p', {
-        text: fresh
-          ? '默认保留清爽编辑版自己的冷浅灰与深青。也可以在上方选择其他配色；深色模板建议搭配深色方案。'
-          : '默认保留该模板自带的配色与字体搭配。也可以在上方选择其他配色；深色模板建议搭配深色方案。',
+        text: '默认保留该模板自带的配色与字体搭配。也可以在上方选择其他配色；深色模板建议搭配深色方案。',
       });
     }
 
@@ -586,13 +549,10 @@ export class SmartRedSettingTab extends PluginSettingTab {
       .addSlider((slider) => {
         slider
           .setLimits(12, 40, 1)
-          .setValue(fresh ? reading.spacing : this.plugin.settings.theme.spacing)
+          .setValue(this.plugin.settings.theme.spacing)
           .setDynamicTooltip()
           .onChange(async (value) => {
-            if (fresh) {
-              this.plugin.settings.freshReading.spacing = value;
-              readingDropdown?.setValue(readingPresetId(this.plugin.settings.freshReading));
-            } else this.plugin.settings.theme.spacing = value;
+            this.plugin.settings.theme.spacing = value;
             await this.plugin.saveSettings();
             this.plugin.refreshView();
           });

@@ -1,7 +1,7 @@
 import "./dom-setup";
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { PaletteModal } from "../palette-modal";
-import { DEFAULT_PALETTE, THEME_PRESETS, getPalette, type ThemePreset } from "../palettes";
+import { DEFAULT_PALETTE, THEME_PRESETS, deriveSemanticTokens, getPalette, type ThemePreset } from "../palettes";
 
 const modals: PaletteModal[] = [];
 
@@ -123,6 +123,40 @@ describe("PaletteModal", () => {
     expect(onChoose.mock.calls[0][0]).toBe(DEFAULT_PALETTE);
     expect(close).toHaveBeenCalledTimes(1);
     expect(modal.contentEl.children.length).toBe(0);
+  });
+
+  test("renders decorative mini-card preview elements using derived semantic tokens", () => {
+    const modal = openModal("#fafbfd");
+    const preset = getPalette("swiss-vermilion")!;
+    const tokens = deriveSemanticTokens(preset.theme);
+    const card = button(modal, "瑞士朱红");
+
+    const preview = card.querySelector<HTMLElement>('.smart-red-palette-preview[aria-hidden="true"]');
+    expect(preview).not.toBeNull();
+    expect(preview!.textContent).toBe("");
+    expect(preview!.style.backgroundColor).toBeTruthy();
+    expect(preview!.style.borderColor).toBeTruthy();
+
+    const accent = preview!.querySelector<HTMLElement>(".smart-red-palette-preview-accent");
+    const heading = preview!.querySelector<HTMLElement>(".smart-red-palette-preview-heading");
+    const bodyLine = preview!.querySelector<HTMLElement>(".smart-red-palette-preview-line.is-body");
+    const mutedLine = preview!.querySelector<HTMLElement>(".smart-red-palette-preview-line.is-muted");
+    const highlight = preview!.querySelector<HTMLElement>(".smart-red-palette-preview-highlight");
+
+    expect(accent).not.toBeNull();
+    expect(heading).not.toBeNull();
+    expect(bodyLine).not.toBeNull();
+    expect(mutedLine).not.toBeNull();
+    expect(highlight).not.toBeNull();
+
+    // Verify inline colors were assigned from derived tokens (no color-mix)
+    for (const el of [preview!, accent!, heading!, bodyLine!, mutedLine!, highlight!]) {
+      expect(el.style.backgroundColor).not.toBe("");
+      expect(el.style.backgroundColor).not.toContain("color-mix");
+    }
+    expect(tokens.paper).toBe("#fafbfd");
+    expect(card.textContent).toBe("瑞士朱红");
+    expect(card.getAttribute("data-palette-group")).toBe("curated");
   });
 
   test("closing clears the modal content", () => {

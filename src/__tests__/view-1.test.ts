@@ -1,8 +1,9 @@
 import './dom-setup';
-import { describe, test, expect, beforeEach } from 'bun:test';
+import { describe, test, expect, beforeEach, spyOn } from 'bun:test';
 import { RedView, VIEW_TYPE_SMART_RED } from '../view';
 import { DEFAULT_SETTINGS } from '../settings';
 import { getTemplate } from '../templates/gallery';
+import { TemplateModal } from '../template-modal';
 import { WorkspaceLeaf, App, TFile } from './obsidian-mock';
 import { BlockType } from '../types';
 
@@ -40,7 +41,7 @@ describe('RedView', () => {
     expect((view as any).pluginSettings.template).toBe('noir-magazine');
   });
 
-  test('toolbar template select updates settings', async () => {
+  test('toolbar template picker button opens modal and updates settings', async () => {
     let savedTemplate = '';
     const leaf = new WorkspaceLeaf(app);
     view = new RedView(leaf as any, DEFAULT_SETTINGS, async (settings) => {
@@ -49,12 +50,54 @@ describe('RedView', () => {
     (view as any).app = app;
 
     await view.onOpen();
-    const select = (view as any).templateSelect as HTMLSelectElement;
-    select.value = 'warm-zine';
-    select.dispatchEvent(new (select.ownerDocument.defaultView as any).Event('change'));
+    expect(view.containerEl.querySelectorAll('.smart-red-template-select')).toHaveLength(0);
+    expect(view.containerEl.querySelectorAll('.smart-red-template-gallery-btn')).toHaveLength(0);
 
-    expect((view as any).pluginSettings.template).toBe('warm-zine');
-    expect(savedTemplate).toBe('warm-zine');
+    const buttons = view.containerEl.querySelectorAll('.smart-red-template-btn');
+    expect(buttons).toHaveLength(1);
+    const button = buttons[0] as HTMLButtonElement;
+    const initialTemplate = getTemplate(DEFAULT_SETTINGS.template);
+    expect(button.getAttribute('aria-label')).toBe('选择模板');
+    expect(button.querySelector('.smart-red-template-label')?.textContent).toBe(initialTemplate.displayName);
+    expect(button.querySelector('.smart-red-template-dot')).not.toBeNull();
+    expect(button.querySelector('.smart-red-template-caret')?.getAttribute('aria-hidden')).toBe('true');
+
+    let openedModal: TemplateModal | null = null;
+    const originalOpen = TemplateModal.prototype.open;
+    const openSpy = spyOn(TemplateModal.prototype, 'open').mockImplementation(function (this: TemplateModal) {
+      openedModal = this;
+      return originalOpen.call(this);
+    });
+
+    try {
+      button.click();
+      expect(openedModal).not.toBeNull();
+
+      let targetCard = openedModal!.contentEl.querySelector(
+        '[data-template-id="warm-zine"]'
+      ) as HTMLButtonElement | null;
+      if (!targetCard) {
+        const allTab = openedModal!.contentEl.querySelector(
+          '.smart-red-template-segments button[data-category="all"]'
+        ) as HTMLButtonElement | null;
+        allTab?.click();
+        targetCard = openedModal!.contentEl.querySelector(
+          '[data-template-id="warm-zine"]'
+        ) as HTMLButtonElement | null;
+      }
+      expect(targetCard).not.toBeNull();
+      targetCard!.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      const nextTemplate = getTemplate('warm-zine');
+      expect((view as any).pluginSettings.template).toBe('warm-zine');
+      expect(savedTemplate).toBe('warm-zine');
+      expect(button.querySelector('.smart-red-template-label')?.textContent).toBe(nextTemplate.displayName);
+      expect(button.style.getPropertyValue('--smart-red-template-dot')).toBe(nextTemplate.backgroundColor);
+      expect(button.getAttribute('title')).toBe(`选择模板：${nextTemplate.displayName}`);
+    } finally {
+      openSpy.mockRestore();
+    }
   });
 
   test('toolbar includes copy button before PNG export', async () => {
@@ -117,9 +160,9 @@ describe('RedView', () => {
     increase.click();
     await new Promise((r) => setTimeout(r, 0));
 
-    expect((view as any).pluginSettings.freshReading.fontSize).toBe(DEFAULT_SETTINGS.freshReading.fontSize + 1);
-    expect(savedSettings.freshReading.fontSize).toBe(DEFAULT_SETTINGS.freshReading.fontSize + 1);
-    expect(view.containerEl.querySelector('.smart-red-font-size-label')?.textContent).toBe('41px');
+    expect((view as any).pluginSettings.fontSize).toBe(DEFAULT_SETTINGS.fontSize + 1);
+    expect(savedSettings.fontSize).toBe(DEFAULT_SETTINGS.fontSize + 1);
+    expect(view.containerEl.querySelector('.smart-red-font-size-label')?.textContent).toBe('32px');
 
     const chromeButtons = Array.from(
       view.containerEl.querySelectorAll('.smart-red-chrome-step-btn')
@@ -128,20 +171,21 @@ describe('RedView', () => {
     chromeIncrease.click();
     await new Promise((r) => setTimeout(r, 0));
 
-    expect((view as any).pluginSettings.freshReading.chromeFontSize).toBe(DEFAULT_SETTINGS.freshReading.chromeFontSize + 1);
-    expect(savedSettings.freshReading.chromeFontSize).toBe(DEFAULT_SETTINGS.freshReading.chromeFontSize + 1);
-    expect(view.containerEl.querySelector('.smart-red-chrome-size-label')?.textContent).toBe('29px');
+    expect((view as any).pluginSettings.chromeFontSize).toBe(DEFAULT_SETTINGS.chromeFontSize + 1);
+    expect(savedSettings.chromeFontSize).toBe(DEFAULT_SETTINGS.chromeFontSize + 1);
+    expect(view.containerEl.querySelector('.smart-red-chrome-size-label')?.textContent).toBe('23px');
 
     const select = view.containerEl.querySelector('.smart-red-font-select') as HTMLSelectElement;
     expect(select.options.length).toBeGreaterThanOrEqual(9);
     expect(Array.from(select.options).map((option) => option.textContent)).toContain('霞鹜文楷');
+    expect(view.containerEl.querySelector('.smart-red-reading-select')).toBeNull();
 
     select.value = select.options[1].value;
     select.dispatchEvent(new (select.ownerDocument.defaultView as any).Event('change'));
     await new Promise((r) => setTimeout(r, 0));
 
-    expect((view as any).pluginSettings.freshReading.bodyFontFamily).toBe(select.options[1].value);
-    expect(savedSettings.freshReading.bodyFontFamily).toBe(select.options[1].value);
+    expect((view as any).pluginSettings.theme.fontFamily).toBe(select.options[1].value);
+    expect(savedSettings.theme.fontFamily).toBe(select.options[1].value);
   });
 
   test('extracts H1 as document title and falls back to file name', () => {
