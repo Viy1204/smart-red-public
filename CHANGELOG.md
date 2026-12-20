@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.5.0 — 2026-12-21
+
+### 新增 / Added
+
+- 新增微信公众号双输出模式：内联富文本 HTML 编译器（`0 <style>`、`0 class=`、`0 var(--`、`0` 失效本地路径），支持代码块 `&nbsp;` 缩进保护、加粗末位中文标点外移、外链去重转文末「参考链接」（`mp.weixin.qq.com` 保留可点击链接）、`---` 分页符忽略或转细分割线。 / Added WeChat Official Account dual-output mode with an inline HTML compiler (`0 <style>`, `0 class=`, `0 var(--`, `0` unsafe local srcs), `&nbsp;` code indentation protection, trailing CJK punctuation shifted outside `<strong>`, deduplicated external links appended as endnote references (keeping `mp.weixin.qq.com` links clickable), and ignore/hairline divider modes.
+- 新增公众号 414px 移动端预览壳、浅色模板暗色模拟开关（深色模板自动隐藏）、本地图片诚实占位与补传清单提示，以及「公众号发布自检」弹窗（`WeChatInspectorModal`）。 / Added a 414px mobile WeChat preview shell, dark-mode simulation toggle (auto-hidden on dark-paper templates), honest local-image placeholders with re-upload notices, and `WeChatInspectorModal` for pre-publish inspection.
+- 新增单行工作室悬浮面板（Studio Popovers）与 3 套内置起手品牌预设（「AI 深度专栏」「森绿周刊」「深墨随笔」）；模式感知样式面板确保小红书与公众号各自零无效按钮；新增画布悬浮翻页箭头与底部 3:4 浮层缩略图托盘（含溢出跳转标签与 `> 18` 图上限提醒）。 / Added a single-row Studio Popovers UI with 3 built-in starter brand presets (`AI 深度专栏`, `森绿周刊`, `深墨随笔`), a unified mode-aware Style Studio popover with zero dead controls, floating canvas pagination arrows, and a floating 3:4 thumbnail tray with overflow jump chips and a `> 18`-page limit warning.
+- 新增 3 套旗舰语义模板（「瑞士画廊」「海报色块」「深墨刊物」），模板总数升至 27 套；新增按分类筛选的可视化 `TemplateModal` 画廊。 / Added 3 flagship semantic templates (`Swiss Gallery`, `Chromatic Poster`, `Ink Editorial`), bringing the total to 27 templates, alongside a categorized visual `TemplateModal` gallery.
+- 新增 9 套经 WCAG 对比度校验的精选语义配色与确定性令牌派生引擎 `deriveSemanticTokens()`（不使用 CSS `color-mix()`），保留 22 套经典配色兼容。 / Added 9 curated WCAG-verified semantic palettes powered by deterministic `deriveSemanticTokens()` (without CSS `color-mix()`), while keeping all 22 classic palettes intact.
+- 新增 3 种封面构图（经典居中 / 满幅海报 / 上下分割）、封面标题 `==关键词==` 高亮、单页独立金句卡（`.is-quote-card`）、Obsidian Callout 渲染（`tip` / `warning` / `quote` / `note`），以及显式 Frontmatter 元数据支持（`series`/`kicker`、`subtitle`/`summary`/`description`、`cover`、`preset` 单篇临时隔离，不劫持 `tags`/`category`）。 / Added 3 cover layouts (`classic`, `poster`, `split`) with `==keyword==` title highlights, standalone pull-quote cards (`.is-quote-card`), Obsidian Callout rendering, and explicit frontmatter metadata (`series`/`kicker`, `subtitle`/`summary`/`description`, `cover`, and note-scoped `preset` isolation without hijacking `tags` or `category`).
+- 新增 3 档中文阅读节奏（「长文精读」「观点海报」「极简留白」）及 `--line-height`、`--letter-spacing` 排版令牌，并在样式面板新增正向命名的「显示页眉」「显示页脚」开关。 / Added 3 calibrated CJK editorial reading rhythms (`长文精读`, `观点海报`, `极简留白`), `--line-height` and `--letter-spacing` CSS tokens, and positive `显示页眉` / `显示页脚` toggles.
+- 新增 `scripts/preview-sidebar.ts` 真宿主侧栏视觉对比与自动截图脚本（`bun run preview:sidebar` / `bun run preview:sidebar:shot`），用于检验控件泄漏、溢出与重叠。 / Added `scripts/preview-sidebar.ts` real Obsidian-host sidebar visual comparison and screenshot harness (`bun run preview:sidebar` / `bun run preview:sidebar:shot`) to catch hidden-control leaks, overflows, and overlaps.
+
+### 调整 / Changed
+
+- 移除旧版 `fresh-editorial`（清爽编辑版）模板与旧版两档阅读预设；已保存该模板 ID 的配置在加载时自动平滑回退至默认模板 `swiss-gallery`（瑞士画廊）。 / Removed the legacy `fresh-editorial` template and old reading presets; saved settings referencing it automatically fall back to `swiss-gallery`.
+- 重构并去重基础卡片 CSS（`.sr-card` 规则合并与模块拆分至 `base-styles.ts`、`blocks.ts`、`cover.ts`、`chrome.ts`），显著精简生成后的 `styles.css`。 / Deduplicated base `.sr-card` CSS and split template utilities into modular files (`base-styles.ts`, `blocks.ts`, `cover.ts`, `chrome.ts`), significantly slimming the generated `styles.css`.
+- 优化正文细节：多行 `==高亮==` 改为柔和底部色带，旗舰模板图片改为无边框圆角，认证徽章随当前模板强调色统一。 / Polished card details with a refined bottom-wash multi-line highlight, borderless rounded images on flagship templates, and an accent-harmonized verified badge.
+- 更新中文与英文说明文档，补充 0.5.0 深/浅色宿主界面与阅读节奏对比截图。 / Updated documentation and added 0.5.0 dark/light host and editorial-rhythm comparison screenshots.
+
+### 修复 / Fixed
+
+- 修复旗舰模板关闭「显示页脚」时仍预留底栏间距的问题，确保隐藏页脚后准确回收 `60px`（`42px` 页脚 + `18px` 间距）纵向高度给正文。 / Fixed the flagship vertical height budget so hiding the footer reclaims the full `60px` (`42px` reserve + `18px` gap) for body content.
+- 修复封面标题在宽衬线与中英混排下的单字孤行及换行偏差（改用精确块级 `scrollWidth` 与未缩放 `offsetHeight` 校验），并收紧封面 `coverImage` URL 协议白名单。 / Fixed cover-title orphan wraps and wide-serif mid-line breaks using exact block `scrollWidth` and unscaled `offsetHeight` checks in `fitCoverTitle`, and hardened the `coverImage` URL scheme allowlist.
+- 修复 Frontmatter 预设在切换笔记时可能串味的问题，确保 `preset:` 仅作渲染期覆盖而不修改全局设置。 / Fixed frontmatter `preset:` overrides so they stay render-only per note without mutating or leaking across notes.
+- 修正公众号纯黑 `#000000` 在暗色模式下的对比问题，并对浅色模板保持透明底色以兼容微信夜间模式。 / Softened `#000000` text to `#2c2c2c` in WeChat output and kept light-template roots transparent for WeChat dark-mode compatibility.
+
 ## 0.3.1 — 2026-10-21
 
 ### 修复 / Fixed
