@@ -1,8 +1,10 @@
 import './dom-setup';
-import { describe, test, expect, beforeEach, spyOn } from 'bun:test';
+import { describe, test, expect, beforeEach, afterEach, spyOn } from 'bun:test';
 import { RedView, VIEW_TYPE_SMART_RED } from '../view';
-import { DEFAULT_SETTINGS } from '../settings';
+import { DEFAULT_SETTINGS, type SmartRedSettings } from '../settings';
 import { getTemplate } from '../templates/gallery';
+import { THEME_PRESETS, resolveTemplateSemanticTokens } from '../palettes';
+import { DEFAULT_BRAND_PRESETS, formatPresetRecipe } from '../presets';
 import { TemplateModal } from '../template-modal';
 import { WorkspaceLeaf, App, TFile } from './obsidian-mock';
 import { BlockType } from '../types';
@@ -13,6 +15,37 @@ function makeAppWithFile(content: string) {
   app.workspace.getActiveFile = () => file;
   app.vault.read = async () => content;
   return app;
+}
+
+function makeFreshSettings(overrides: Partial<SmartRedSettings> = {}): SmartRedSettings {
+  return {
+    ...DEFAULT_SETTINGS,
+    brandPresets: DEFAULT_BRAND_PRESETS.map((preset) => ({
+      id: preset.id,
+      name: preset.name,
+      snapshot: { ...preset.snapshot },
+    })),
+    theme: { ...DEFAULT_SETTINGS.theme },
+    cover: { ...DEFAULT_SETTINGS.cover },
+    user: { ...DEFAULT_SETTINGS.user },
+    wechat: { ...DEFAULT_SETTINGS.wechat },
+    ...overrides,
+  };
+}
+
+function dispatchInputEvent(el: HTMLElement, type: 'input' | 'change'): void {
+  const EventCtor = (el.ownerDocument.defaultView as any).Event;
+  el.dispatchEvent(new EventCtor(type, { bubbles: true }));
+}
+
+function dispatchKeyEvent(target: EventTarget, key: string): void {
+  const KeyboardEventCtor = (document.defaultView as any).KeyboardEvent;
+  target.dispatchEvent(new KeyboardEventCtor('keydown', { key, bubbles: true }));
+}
+
+function dispatchMouseDown(target: EventTarget): void {
+  const MouseEventCtor = (document.defaultView as any).MouseEvent;
+  target.dispatchEvent(new MouseEventCtor('mousedown', { bubbles: true }));
 }
 
 describe('RedView', () => {
@@ -26,8 +59,12 @@ describe('RedView', () => {
     (document as any).fonts = originalFonts;
     app = makeAppWithFile('# Hello\n\nThis is a test note with some content.');
     const leaf = new WorkspaceLeaf(app);
-    view = new RedView(leaf as any, DEFAULT_SETTINGS);
+    view = new RedView(leaf as any, makeFreshSettings());
     (view as any).app = app;
+  });
+
+  afterEach(async () => {
+    await view.onClose();
   });
 
   test('has correct view type', () => {
@@ -37,30 +74,191 @@ describe('RedView', () => {
   });
 
   test('setSettings updates template preference', () => {
-    view.setSettings({ ...DEFAULT_SETTINGS, template: 'noir-magazine' });
+    view.setSettings(makeFreshSettings({ template: 'noir-magazine' }));
     expect((view as any).pluginSettings.template).toBe('noir-magazine');
   });
 
-  test('toolbar template picker button opens modal and updates settings', async () => {
-    let savedTemplate = '';
+  test('single-row studio top bar renders exact contract structure and export split menu', async () => {
+    await view.onOpen();
+
+    expect(view.containerEl.querySelectorAll('.smart-red-toolbar-row-primary')).toHaveLength(1);
+    expect(view.containerEl.querySelectorAll('.smart-red-toolbar-row-secondary')).toHaveLength(0);
+    expect(view.containerEl.querySelector('.smart-red-mode-switch [data-mode="xhs"]')?.classList.contains('is-active')).toBe(true);
+    expect(view.containerEl.querySelector('.smart-red-preset-label')?.textContent).toBe('自定义组合');
+    expect(view.containerEl.querySelector('.smart-red-lock-btn')?.textContent).toBe('锁定');
+
+    const exportSplit = view.containerEl.querySelector('.smart-red-export-split') as HTMLElement;
+    expect(exportSplit.hidden).toBe(false);
+    expect(view.containerEl.querySelector('.smart-red-wechat-copy-btn')?.hasAttribute('hidden')).toBe(true);
+
+    const exportMenu = view.containerEl.querySelector('.smart-red-export-menu') as HTMLElement;
+    expect(exportMenu.hidden).toBe(true);
+
+    const exportTitles = Array.from(
+      view.containerEl.querySelectorAll('.smart-red-export-btn')
+    ).map((btn) => btn.querySelector('.smart-red-menu-item-title')?.textContent ?? btn.textContent);
+    expect(exportTitles).toEqual(['复制', 'PNG', 'ZIP']);
+
+    const caret = view.containerEl.querySelector('.smart-red-split-caret') as HTMLButtonElement;
+    caret.click();
+    expect(exportMenu.hidden).toBe(false);
+    expect(caret.classList.contains('is-open')).toBe(true);
+    expect(exportMenu.textContent).toContain('导出当前页');
+    expect(exportMenu.textContent).toContain('导出全部页');
+
+    dispatchKeyEvent(document, 'Escape');
+    expect(exportMenu.hidden).toBe(true);
+    expect(caret.classList.contains('is-open')).toBe(false);
+  });
+
+  test('brand preset popover shows 3 built-in starter presets, applies in 1 click, deletes, and saves', async () => {
+    let savedSettings = makeFreshSettings();
     const leaf = new WorkspaceLeaf(app);
-    view = new RedView(leaf as any, DEFAULT_SETTINGS, async (settings) => {
-      savedTemplate = settings.template;
+    view = new RedView(leaf as any, makeFreshSettings(), async (settings) => {
+      savedSettings = settings;
     });
     (view as any).app = app;
-
     await view.onOpen();
-    expect(view.containerEl.querySelectorAll('.smart-red-template-select')).toHaveLength(0);
-    expect(view.containerEl.querySelectorAll('.smart-red-template-gallery-btn')).toHaveLength(0);
 
-    const buttons = view.containerEl.querySelectorAll('.smart-red-template-btn');
-    expect(buttons).toHaveLength(1);
-    const button = buttons[0] as HTMLButtonElement;
+    const presetBtn = view.containerEl.querySelector('.smart-red-preset-btn') as HTMLButtonElement;
+    const popover = view.containerEl.querySelector('.smart-red-preset-popover') as HTMLElement;
+    expect(popover.hidden).toBe(true);
+
+    presetBtn.click();
+    expect(popover.hidden).toBe(false);
+    expect(presetBtn.classList.contains('is-open')).toBe(true);
+
+    const cards = Array.from(popover.querySelectorAll('.smart-red-preset-card')) as HTMLElement[];
+    expect(cards).toHaveLength(3);
+    expect(cards.map((c) => c.querySelector('.smart-red-preset-card-name')?.textContent)).toEqual([
+      'AI 深度专栏',
+      '森绿周刊',
+      '深墨随笔',
+    ]);
+    expect(cards[0].querySelector('.smart-red-preset-card-recipe')?.textContent).toBe(
+      formatPresetRecipe(DEFAULT_BRAND_PRESETS[0])
+    );
+
+    // Apply "森绿周刊" in 1 click
+    cards[1].click();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(popover.hidden).toBe(true);
+    expect((view as any).pluginSettings.activePresetId).toBe('forest-weekly');
+    expect((view as any).pluginSettings.template).toBe('chromatic-poster');
+    expect(savedSettings.activePresetId).toBe('forest-weekly');
+    expect(presetBtn.querySelector('.smart-red-preset-label')?.textContent).toBe('森绿周刊');
+    expect((presetBtn.querySelector('.smart-red-preset-dot') as HTMLElement).hidden).toBe(false);
+
+    // Reopen and verify active highlight & save custom combo via Enter
+    presetBtn.click();
+    expect(popover.querySelector('[data-preset-id="forest-weekly"]')?.classList.contains('is-active')).toBe(true);
+
+    const input = popover.querySelector('.smart-red-preset-input') as HTMLInputElement;
+    input.value = 'HR 周刊';
+    dispatchKeyEvent(input, 'Enter');
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(savedSettings.brandPresets).toHaveLength(4);
+    expect(presetBtn.querySelector('.smart-red-preset-label')?.textContent).toBe('HR 周刊');
+    const createdId = savedSettings.activePresetId!;
+
+    // Delete newly saved preset without applying another
+    const delBtn = popover.querySelector(
+      `[data-preset-id="${createdId}"] .smart-red-preset-card-del`
+    ) as HTMLButtonElement;
+    delBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(savedSettings.brandPresets).toHaveLength(3);
+    expect(savedSettings.activePresetId).toBeUndefined();
+    expect(presetBtn.querySelector('.smart-red-preset-label')?.textContent).toBe('自定义组合');
+  });
+
+  test('style popover renders flagship templates, sorted curated palettes, opens TemplateModal, and clears activePresetId on manual edit', async () => {
+    let savedSettings = makeFreshSettings();
+    const leaf = new WorkspaceLeaf(app);
+    view = new RedView(leaf as any, makeFreshSettings(), async (settings) => {
+      savedSettings = settings;
+    });
+    (view as any).app = app;
+    await view.onOpen();
+
+    const styleBtn = view.containerEl.querySelector('.smart-red-template-btn') as HTMLButtonElement;
+    const stylePopover = view.containerEl.querySelector('.smart-red-style-popover') as HTMLElement;
     const initialTemplate = getTemplate(DEFAULT_SETTINGS.template);
-    expect(button.getAttribute('aria-label')).toBe('选择模板');
-    expect(button.querySelector('.smart-red-template-label')?.textContent).toBe(initialTemplate.displayName);
-    expect(button.querySelector('.smart-red-template-dot')).not.toBeNull();
-    expect(button.querySelector('.smart-red-template-caret')?.getAttribute('aria-hidden')).toBe('true');
+    const initialTokens = resolveTemplateSemanticTokens(initialTemplate, DEFAULT_SETTINGS.theme);
+
+    expect(styleBtn.getAttribute('aria-label')).toBe('选择模板');
+    expect(styleBtn.querySelector('.smart-red-template-label')?.textContent).toBe(
+      `${initialTemplate.displayName} · 默认配色`
+    );
+    expect(styleBtn.style.getPropertyValue('--smart-red-template-dot')).toBe(initialTokens.accent);
+    expect(styleBtn.querySelector('.smart-red-template-caret')?.getAttribute('aria-hidden')).toBe('true');
+    expect(stylePopover.hidden).toBe(true);
+
+    // Open style popover in XHS mode
+    styleBtn.click();
+    expect(stylePopover.hidden).toBe(false);
+    expect(styleBtn.classList.contains('is-open')).toBe(true);
+
+    // Flagship templates
+    const flagshipCards = Array.from(
+      stylePopover.querySelectorAll('.smart-red-flagship-card')
+    ) as HTMLButtonElement[];
+    expect(flagshipCards.map((c) => c.dataset.templateId)).toEqual([
+      'swiss-gallery',
+      'chromatic-poster',
+      'ink-editorial',
+    ]);
+    expect(stylePopover.textContent).toContain('全部 27 套 ▸');
+
+    // Curated palettes sorted with light first for swiss-gallery
+    const palettePills = Array.from(
+      stylePopover.querySelectorAll('.smart-red-palette-pill')
+    ) as HTMLButtonElement[];
+    const curatedCount = THEME_PRESETS.filter((p) => p.group === 'curated').length;
+    expect(palettePills).toHaveLength(1 + curatedCount);
+    expect(palettePills[0].dataset.paletteId).toBe('template');
+    expect(stylePopover.textContent).toContain('推荐浅色系');
+
+    // XHS sections visible, WeChat sections hidden
+    stylePopover.querySelectorAll('.smart-red-xhs-only').forEach((el) => {
+      expect((el as HTMLElement).hidden).toBe(false);
+    });
+    stylePopover.querySelectorAll('.smart-red-wechat-only').forEach((el) => {
+      expect((el as HTMLElement).hidden).toBe(true);
+    });
+
+    // Apply a preset first, then switch flagship template to verify activePresetId clears
+    const presetCard = view.containerEl.querySelector(
+      '[data-preset-id="ai-deep-column"]'
+    ) as HTMLElement;
+    presetCard.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((view as any).pluginSettings.activePresetId).toBe('ai-deep-column');
+
+    styleBtn.click();
+    const inkCard = stylePopover.querySelector(
+      '.smart-red-flagship-card[data-template-id="ink-editorial"]'
+    ) as HTMLButtonElement;
+    inkCard.click();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect((view as any).pluginSettings.template).toBe('ink-editorial');
+    expect((view as any).pluginSettings.activePresetId).toBeUndefined();
+    expect(view.containerEl.querySelector('.smart-red-preset-label')?.textContent).toBe('自定义组合');
+    expect(stylePopover.textContent).toContain('推荐深色系');
+    // First curated palette after 默认配色 should now be dark-toned
+    const firstCuratedId = (stylePopover.querySelectorAll('.smart-red-palette-pill')[1] as HTMLButtonElement)
+      .dataset.paletteId;
+    const firstCurated = THEME_PRESETS.find((p) => p.id === firstCuratedId);
+    expect(firstCurated?.tone).toBe('dark');
+
+    // Open TemplateModal via 全部 27 套 ▸ link
+    const allTemplatesLink = Array.from(
+      stylePopover.querySelectorAll('.smart-red-popover-link')
+    ).find((el) => el.textContent?.includes('全部 27 套')) as HTMLButtonElement;
 
     let openedModal: TemplateModal | null = null;
     const originalOpen = TemplateModal.prototype.open;
@@ -70,7 +268,8 @@ describe('RedView', () => {
     });
 
     try {
-      button.click();
+      allTemplatesLink.click();
+      expect(stylePopover.hidden).toBe(true);
       expect(openedModal).not.toBeNull();
 
       let targetCard = openedModal!.contentEl.querySelector(
@@ -87,109 +286,213 @@ describe('RedView', () => {
       }
       expect(targetCard).not.toBeNull();
       targetCard!.click();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((r) => setTimeout(r, 0));
 
       const nextTemplate = getTemplate('warm-zine');
-      expect((view as any).pluginSettings.template).toBe('warm-zine');
-      expect(savedTemplate).toBe('warm-zine');
-      expect(button.querySelector('.smart-red-template-label')?.textContent).toBe(nextTemplate.displayName);
-      expect(button.style.getPropertyValue('--smart-red-template-dot')).toBe(nextTemplate.backgroundColor);
-      expect(button.getAttribute('title')).toBe(`选择模板：${nextTemplate.displayName}`);
+      const nextTokens = resolveTemplateSemanticTokens(nextTemplate, savedSettings.theme);
+      expect(savedSettings.template).toBe('warm-zine');
+      expect(styleBtn.querySelector('.smart-red-template-label')?.textContent).toBe(
+        `${nextTemplate.displayName} · 默认配色`
+      );
+      expect(styleBtn.style.getPropertyValue('--smart-red-template-dot')).toBe(nextTokens.accent);
     } finally {
       openSpy.mockRestore();
     }
   });
 
-  test('toolbar includes copy button before PNG export', async () => {
-    await view.onOpen();
-    const buttons = Array.from(
-      view.containerEl.querySelectorAll('.smart-red-export-btn')
-    ).map((button) => button.textContent);
-
-    expect(buttons).toEqual(['复制', 'PNG', 'ZIP']);
-  });
-
-  test('toolbar exposes palette and side padding controls', async () => {
-    let savedSettings = DEFAULT_SETTINGS;
+  test('XHS style controls update cover, sliders, clean header, chrome size, and font family', async () => {
+    let savedSettings = makeFreshSettings({ activePresetId: 'ai-deep-column' });
     const leaf = new WorkspaceLeaf(app);
-    view = new RedView(leaf as any, DEFAULT_SETTINGS, async (settings) => {
+    view = new RedView(leaf as any, savedSettings, async (settings) => {
       savedSettings = settings;
     });
     (view as any).app = app;
     await view.onOpen();
 
-    expect(view.containerEl.querySelector('.smart-red-palette-btn')?.textContent).toContain('配色');
-    const sideButtons = Array.from(
-      view.containerEl.querySelectorAll('.smart-red-side-step-btn')
-    ) as HTMLButtonElement[];
-    expect(sideButtons).toHaveLength(2);
+    const styleBtn = view.containerEl.querySelector('.smart-red-template-btn') as HTMLButtonElement;
+    styleBtn.click();
+    const stylePopover = view.containerEl.querySelector('.smart-red-style-popover') as HTMLElement;
 
-    sideButtons[1].click();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect((view as any).pluginSettings.sidePadding).toBe(78);
-    expect(savedSettings.sidePadding).toBe(78);
-    expect(view.containerEl.querySelector('.smart-red-side-size-label')?.textContent).toBe('78px');
-  });
-
-  test('toolbar separates mode/style row from context actions and collapsible typography', async () => {
-    await view.onOpen();
-    const primaryRow = view.containerEl.querySelector('.smart-red-toolbar-row-primary');
-    const secondaryRow = view.containerEl.querySelector('.smart-red-toolbar-row-secondary');
-
-    expect(primaryRow).not.toBeNull();
-    expect(secondaryRow).not.toBeNull();
-    expect(primaryRow?.querySelector('.smart-red-mode-switch')).not.toBeNull();
-    expect(primaryRow?.querySelector('.smart-red-template-btn')).not.toBeNull();
-    expect(secondaryRow?.querySelector('.smart-red-page-indicator')).not.toBeNull();
-    expect(secondaryRow?.querySelector('.smart-red-font-select')).not.toBeNull();
-    expect(secondaryRow?.querySelector('.smart-red-export-btn')).not.toBeNull();
-    expect(secondaryRow?.querySelector('.smart-red-typography-drawer')?.hasAttribute('hidden')).toBe(true);
-    expect(secondaryRow?.querySelector('.smart-red-wechat-actions')?.hasAttribute('hidden')).toBe(true);
-  });
-
-  test('toolbar font controls update typography settings', async () => {
-    let savedSettings = DEFAULT_SETTINGS;
-    const leaf = new WorkspaceLeaf(app);
-    view = new RedView(leaf as any, DEFAULT_SETTINGS, async (settings) => {
-      savedSettings = settings;
-    });
-    (view as any).app = app;
-
-    await view.onOpen();
-    const fontButtons = Array.from(
-      view.containerEl.querySelectorAll('.smart-red-font-step-btn')
-    ) as HTMLButtonElement[];
-    const increase = fontButtons[1];
-    increase.click();
+    // Cover layout 3-way switch
+    const segRow = stylePopover.querySelector('[data-cover-layout="poster"]')?.parentElement as HTMLElement;
+    expect(segRow.hidden).toBe(false);
+    (stylePopover.querySelector('[data-cover-layout="poster"]') as HTMLButtonElement).click();
     await new Promise((r) => setTimeout(r, 0));
+    expect(savedSettings.cover.layout).toBe('poster');
+    expect(savedSettings.activePresetId).toBeUndefined();
 
-    expect((view as any).pluginSettings.fontSize).toBe(DEFAULT_SETTINGS.fontSize + 1);
-    expect(savedSettings.fontSize).toBe(DEFAULT_SETTINGS.fontSize + 1);
-    expect(view.containerEl.querySelector('.smart-red-font-size-label')?.textContent).toBe('32px');
+    // Disabling cover hides the 3-way segmented row (zero dead controls)
+    const coverSwitch = stylePopover.querySelector(
+      '.smart-red-inline-switch-wrap .smart-red-switch'
+    ) as HTMLButtonElement;
+    coverSwitch.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(savedSettings.cover.enabled).toBe(false);
+    expect(coverSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(segRow.hidden).toBe(true);
 
+    // Font size slider (24-42)
+    const fontSlider = stylePopover.querySelector('.smart-red-font-slider') as HTMLInputElement;
+    expect(fontSlider.min).toBe('24');
+    expect(fontSlider.max).toBe('42');
+    fontSlider.value = '35';
+    dispatchInputEvent(fontSlider, 'input');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(savedSettings.fontSize).toBe(35);
+    expect(stylePopover.querySelector('.smart-red-font-size-label')?.textContent).toBe('35px');
+
+    // Side padding slider (40-140)
+    const sideSlider = stylePopover.querySelector('.smart-red-side-slider') as HTMLInputElement;
+    expect(sideSlider.min).toBe('40');
+    expect(sideSlider.max).toBe('140');
+    sideSlider.value = '92';
+    dispatchInputEvent(sideSlider, 'change');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(savedSettings.sidePadding).toBe(92);
+    expect(stylePopover.querySelector('.smart-red-side-size-label')?.textContent).toBe('92px');
+
+    // Clean header switch toggles !user.showHeader
+    const cleanSwitch = stylePopover.querySelector('.smart-red-clean-header-switch') as HTMLButtonElement;
+    expect(cleanSwitch.getAttribute('aria-checked')).toBe('false');
+    cleanSwitch.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(savedSettings.user.showHeader).toBe(false);
+    expect(cleanSwitch.getAttribute('aria-checked')).toBe('true');
+
+    // Chrome font size H+ button
     const chromeButtons = Array.from(
-      view.containerEl.querySelectorAll('.smart-red-chrome-step-btn')
+      stylePopover.querySelectorAll('.smart-red-chrome-step-btn')
     ) as HTMLButtonElement[];
-    const chromeIncrease = chromeButtons[1];
-    chromeIncrease.click();
+    chromeButtons[1].click();
     await new Promise((r) => setTimeout(r, 0));
-
-    expect((view as any).pluginSettings.chromeFontSize).toBe(DEFAULT_SETTINGS.chromeFontSize + 1);
     expect(savedSettings.chromeFontSize).toBe(DEFAULT_SETTINGS.chromeFontSize + 1);
-    expect(view.containerEl.querySelector('.smart-red-chrome-size-label')?.textContent).toBe('23px');
+    expect(stylePopover.querySelector('.smart-red-chrome-size-label')?.textContent).toBe('23px');
 
-    const select = view.containerEl.querySelector('.smart-red-font-select') as HTMLSelectElement;
+    // Font family select
+    const select = stylePopover.querySelector('.smart-red-font-select') as HTMLSelectElement;
     expect(select.options.length).toBeGreaterThanOrEqual(9);
     expect(Array.from(select.options).map((option) => option.textContent)).toContain('霞鹜文楷');
-    expect(view.containerEl.querySelector('.smart-red-reading-select')).toBeNull();
-
     select.value = select.options[1].value;
-    select.dispatchEvent(new (select.ownerDocument.defaultView as any).Event('change'));
+    dispatchInputEvent(select, 'change');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(savedSettings.theme.fontFamily).toBe(select.options[1].value);
+
+    // Clicking outside closes the popover (mount containerEl so event bubbles to document)
+    document.body.appendChild(view.containerEl);
+    try {
+      const stage = view.containerEl.querySelector('.smart-red-preview-container') as HTMLElement;
+      dispatchMouseDown(stage);
+      expect(stylePopover.hidden).toBe(true);
+    } finally {
+      view.containerEl.remove();
+    }
+  });
+
+  test('WeChat mode hides all XHS-only controls and hides 暗色模拟 on dark templates', async () => {
+    await view.onOpen();
+
+    const wechatModeBtn = view.containerEl.querySelector(
+      '.smart-red-mode-switch [data-mode="wechat"]'
+    ) as HTMLButtonElement;
+    wechatModeBtn.click();
     await new Promise((r) => setTimeout(r, 0));
 
-    expect((view as any).pluginSettings.theme.fontFamily).toBe(select.options[1].value);
-    expect(savedSettings.theme.fontFamily).toBe(select.options[1].value);
+    expect(view.containerEl.querySelector('.smart-red-view')?.classList.contains('is-wechat-mode')).toBe(true);
+    expect((view.containerEl.querySelector('.smart-red-export-split') as HTMLElement).hidden).toBe(true);
+    expect((view.containerEl.querySelector('.smart-red-wechat-copy-btn') as HTMLElement).hidden).toBe(false);
+    expect((view.containerEl.querySelector('.smart-red-wechat-bar') as HTMLElement).hidden).toBe(false);
+    expect((view.containerEl.querySelector('.smart-red-canvas-arrow.is-prev') as HTMLElement).hidden).toBe(true);
+    expect((view.containerEl.querySelector('.smart-red-canvas-arrow.is-next') as HTMLElement).hidden).toBe(true);
+    expect((view.containerEl.querySelector('.smart-red-filmstrip-dock') as HTMLElement).hidden).toBe(true);
+
+    // Light template (swiss-gallery) -> 暗色模拟 visible
+    const darkBtn = view.containerEl.querySelector('.smart-red-wechat-dark-btn') as HTMLButtonElement;
+    expect(darkBtn.hidden).toBe(false);
+
+    // Open style popover: XHS-only hidden, WeChat-only visible
+    (view.containerEl.querySelector('.smart-red-template-btn') as HTMLButtonElement).click();
+    const stylePopover = view.containerEl.querySelector('.smart-red-style-popover') as HTMLElement;
+    stylePopover.querySelectorAll('.smart-red-xhs-only').forEach((el) => {
+      expect((el as HTMLElement).hidden).toBe(true);
+    });
+    stylePopover.querySelectorAll('.smart-red-wechat-only').forEach((el) => {
+      expect((el as HTMLElement).hidden).toBe(false);
+    });
+
+    const wechatFsSlider = stylePopover.querySelector('.smart-red-wechat-fs-slider') as HTMLInputElement;
+    expect(wechatFsSlider.min).toBe('14');
+    expect(wechatFsSlider.max).toBe('18');
+    wechatFsSlider.value = '17';
+    dispatchInputEvent(wechatFsSlider, 'input');
+    await new Promise((r) => setTimeout(r, 0));
+    expect((view as any).pluginSettings.wechat.baseFontSize).toBe(17);
+    expect(stylePopover.querySelector('.smart-red-wechat-fs-label')?.textContent).toBe('17px');
+
+    (stylePopover.querySelector('[data-divider-mode="hairline"]') as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((view as any).pluginSettings.wechat.dividerMode).toBe('hairline');
+    expect(view.containerEl.querySelector('.smart-red-wechat-divider-btn')?.textContent).toBe('分页符 · 细线');
+
+    const refsSwitch = stylePopover.querySelector('.smart-red-wechat-refs-switch') as HTMLButtonElement;
+    refsSwitch.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((view as any).pluginSettings.wechat.appendReferences).toBe(false);
+    expect(refsSwitch.getAttribute('aria-checked')).toBe('false');
+
+    // Switch to dark template (ink-editorial) -> 暗色模拟 MUST be hidden (zero dead controls)
+    (stylePopover.querySelector('.smart-red-flagship-card[data-template-id="ink-editorial"]') as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(darkBtn.hidden).toBe(true);
+  });
+
+  test('floating canvas arrows and 3:4 filmstrip dock render and navigate pages', async () => {
+    await view.onOpen();
+    (view as any).documentTitle = '测试标题';
+    (view as any).coverRawTitle = '测试标题';
+    (view as any).decisions = [
+      {
+        pageIndex: 0,
+        blocks: [{ type: BlockType.Heading, content: '除了花名册', metadata: { level: 2 } }],
+        hasContinuation: true,
+      },
+      {
+        pageIndex: 1,
+        blocks: [{ type: BlockType.Paragraph, content: '第二页内容溢出测试' }],
+        hasContinuation: false,
+        isOverflow: true,
+      },
+    ];
+    (view as any).renderCurrentPage();
+
+    const prevArrow = view.containerEl.querySelector('.smart-red-canvas-arrow.is-prev') as HTMLButtonElement;
+    const nextArrow = view.containerEl.querySelector('.smart-red-canvas-arrow.is-next') as HTMLButtonElement;
+    expect(prevArrow.hidden).toBe(false);
+    expect(nextArrow.hidden).toBe(false);
+    expect(prevArrow.disabled).toBe(true);
+    expect(nextArrow.disabled).toBe(false);
+
+    const dock = view.containerEl.querySelector('.smart-red-filmstrip-dock') as HTMLElement;
+    expect(dock.hidden).toBe(false);
+    expect(dock.querySelector('.smart-red-page-indicator')?.textContent).toBe('第 1 / 3 页');
+    expect((dock.querySelector('.smart-red-pill-dot') as HTMLElement).hidden).toBe(false);
+    expect(dock.querySelector('.smart-red-filmstrip-overflow')?.textContent).toBe('第 3 页溢出');
+    expect(dock.querySelector('.smart-red-filmstrip-tray')).toBeNull();
+
+    // Expand thumbnail tray
+    (dock.querySelector('.smart-red-filmstrip-pill') as HTMLButtonElement).click();
+    const tray = dock.querySelector('.smart-red-filmstrip-tray') as HTMLElement;
+    expect(tray).not.toBeNull();
+    const items = Array.from(tray.querySelectorAll('.smart-red-thumb-item')) as HTMLButtonElement[];
+    expect(items).toHaveLength(3);
+    expect(items[0].querySelector('.smart-red-thumb-caption')?.textContent).toBe('1 · 封面');
+    expect(items[1].querySelector('.smart-red-thumb-caption')?.textContent).toBe('2 · 除了花名册');
+    expect(items[2].classList.contains('is-overflow')).toBe(true);
+
+    // Clicking second thumbnail jumps to page index 1
+    items[1].click();
+    expect((view as any).currentPageIndex).toBe(1);
+    expect(prevArrow.disabled).toBe(false);
+    expect(nextArrow.disabled).toBe(false);
   });
 
   test('extracts H1 as document title and falls back to file name', () => {
@@ -267,7 +570,7 @@ describe('RedView', () => {
       }
     }
     (window as any).Image = LoadedImage;
-    app.vault.getAbstractFileByPath = (path: string) => path === 'folder/image.png' ? { path } : null;
+    app.vault.getAbstractFileByPath = (path: string) => (path === 'folder/image.png' ? { path } : null);
     app.vault.getResourcePath = (file: any) => `app://resource/${file.path}`;
 
     const blocks = await (view as any).prepareBlocksForRender(
@@ -402,10 +705,12 @@ describe('RedView', () => {
     expect((view as any).registeredEvents.length).toBeGreaterThanOrEqual(3);
   });
 
-  test('onClose cancels pending work and observers', async () => {
+  test('onClose cancels pending work, listeners, and observers', async () => {
     await view.onOpen();
     await view.onClose();
     expect((view as any).pendingRaf).toBeNull();
     expect((view as any).resizeObserver).toBeNull();
+    expect((view as any).documentMouseDownHandler).toBeNull();
+    expect((view as any).documentKeyDownHandler).toBeNull();
   });
 });
