@@ -6,7 +6,8 @@ import type {
   TemplateRenderContext,
   TemplateUserInfo,
 } from "./templates/types";
-import { fitCoverTitle } from "./templates/utils";
+import { fitCoverTitle, resolveCoverLayout } from "./templates/cover";
+import { COVER_LAYOUT_STYLES } from "./templates/cover-styles";
 import { FRESH_DESIGN, FRESH_TEMPLATE_ID, freshHeadingSizes } from "./typography";
 import { deriveSemanticTokens } from "./palettes";
 
@@ -64,7 +65,7 @@ function getStylesheet(template: Template): CSSStyleSheet {
   let sheet = stylesheetCache.get(template.name);
   if (!sheet) {
     sheet = new CSSStyleSheet();
-    sheet.replaceSync(template.styles);
+    sheet.replaceSync(`${template.styles}\n${COVER_LAYOUT_STYLES}`);
     stylesheetCache.set(template.name, sheet);
   }
   return sheet;
@@ -259,18 +260,24 @@ export class TemplateRenderer {
       "--footer-reserve": "110px",
     });
 
+    const layout = resolveCoverLayout(context.coverLayout, template.defaultCoverLayout);
+    cardEl.classList.add("is-cover", `cover-layout-${layout}`);
+
+    const hasPaletteOverride = !!(context?.theme?.textColor && context?.theme?.backgroundColor);
     if (template.name === FRESH_TEMPLATE_ID) {
-      cardEl.classList.add("is-cover");
-      const coverPaper =
-        context?.theme?.textColor && context?.theme?.backgroundColor
-          ? deriveSemanticTokens(context.theme, template.backgroundColor).coverPaper
-          : context?.theme?.highlightColor ||
-            context?.theme?.backgroundColor ||
-            FRESH_DESIGN.coverPaper;
+      const coverPaper = hasPaletteOverride
+        ? deriveSemanticTokens(context.theme!, template.backgroundColor).coverPaper
+        : context?.theme?.highlightColor ||
+          context?.theme?.backgroundColor ||
+          FRESH_DESIGN.coverPaper;
       cardEl.setCssStyles({ backgroundColor: coverPaper });
       cardEl.setCssProps({ "--paper": coverPaper, "--cover-paper": coverPaper });
+    } else if (template.paletteMode === "semantic" && hasPaletteOverride) {
+      const coverPaper = deriveSemanticTokens(context.theme!, template.backgroundColor).coverPaper;
+      cardEl.setCssStyles({ backgroundColor: coverPaper });
+      cardEl.setCssProps({ "--cover-paper": coverPaper });
     }
-    template.layoutCover(cardEl, context);
+    template.layoutCover(cardEl, { ...context, coverLayout: layout });
     return cardEl;
   }
 

@@ -13,19 +13,24 @@ describe("md-parser: unsupported syntax stripping", () => {
     expect(blocks[0].content).toBe("Content here");
   });
 
-  test("strip callouts entirely", () => {
+  test("parse callouts into Callout blocks", () => {
     const md = "> [!note] Title\n> Some content\n> More content";
     const blocks = p.parse(md);
-    expect(blocks.every(b => b.type !== BlockType.Blockquote)).toBe(true);
-    expect(blocks.every(b => !b.content.includes("[!note]"))).toBe(true);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].type).toBe(BlockType.Callout);
+    expect(blocks[0].metadata).toEqual({ calloutType: "note", title: "Title" });
+    expect(blocks[0].content).toBe("Some content\nMore content");
   });
 
-  test("strip callout with no body", () => {
+  test("parse callout with no body", () => {
     const md = "> [!warning]\n\nParagraph after";
     const blocks = p.parse(md);
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0].type).toBe(BlockType.Paragraph);
-    expect(blocks[0].content).toBe("Paragraph after");
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0].type).toBe(BlockType.Callout);
+    expect(blocks[0].metadata).toEqual({ calloutType: "warning", title: "" });
+    expect(blocks[0].content).toBe("");
+    expect(blocks[1].type).toBe(BlockType.Paragraph);
+    expect(blocks[1].content).toBe("Paragraph after");
   });
 
   test("strip embeds", () => {

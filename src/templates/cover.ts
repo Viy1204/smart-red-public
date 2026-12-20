@@ -1,5 +1,10 @@
 import { sanitizeHTMLToDom } from "obsidian";
-import type { CoverRenderContext, TemplateRenderContext } from "./types";
+import type {
+  CoverLayout,
+  CoverLayoutSetting,
+  CoverRenderContext,
+  TemplateRenderContext,
+} from "./types";
 import { escapeHtml } from "./blocks";
 import { VERIFIED_BADGE_SVG } from "./chrome";
 
@@ -7,6 +12,14 @@ import { VERIFIED_BADGE_SVG } from "./chrome";
 
 export const COVER_TITLE_MIN_PX = 84;
 export const COVER_TITLE_MAX_PX = 150;
+
+export function resolveCoverLayout(
+  setting: CoverLayoutSetting | undefined,
+  templateDefault?: CoverLayout
+): CoverLayout {
+  if (setting && setting !== "auto") return setting;
+  return templateDefault ?? "classic";
+}
 
 // CJK glyphs are one em wide; latin letters, digits and spaces roughly half.
 function effectiveTitleLength(title: string): number {
@@ -153,26 +166,84 @@ function renderCoverProfile(context?: TemplateRenderContext): string {
   `;
 }
 
+function sanitizeCoverImageUrl(raw: string | undefined): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return "";
+  if (/^(javascript|vbscript):/i.test(trimmed)) return "";
+  return trimmed;
+}
+
 export function layoutTitleCover(el: HTMLElement, ctx: CoverRenderContext): void {
+  const layout = resolveCoverLayout(ctx.coverLayout);
   const title = (ctx.title || "").trim() || "Smart RED";
+  const defaultAvailWidth = layout === "poster" ? 936 : 920;
   const availWidth =
     typeof ctx.sidePadding === "number" && ctx.sidePadding > 0
       ? Math.max(320, 1080 - 2 * ctx.sidePadding)
-      : 920;
-  const fontSize = coverTitleFontSize(title, availWidth);
+      : defaultAvailWidth;
+  const baseFontSize = coverTitleFontSize(title, availWidth);
+  const fontSize =
+    layout === "poster"
+      ? Math.min(COVER_TITLE_MAX_PX, Math.round(baseFontSize * 1.12))
+      : baseFontSize;
   const titleHtml = coverTitleLines(title, availWidth)
     .map((line) => escapeHtml(line))
     .join("<br />");
+  const series = (ctx.series || "").trim();
+  const subtitle = (ctx.subtitle || "").trim();
+  const seriesHtml = series ? `<div class="cover-series">${escapeHtml(series)}</div>` : "";
+  const subtitleHtml = subtitle ? `<p class="cover-subtitle">${escapeHtml(subtitle)}</p>` : "";
   const profile = ctx.showAuthor !== false ? renderCoverProfile(ctx) : "";
-  const html = `
-    <div class="cover-flow">
-      <div class="cover-title-box">
-        <h1 class="cover-title" style="font-size: ${fontSize}px">${titleHtml}</h1>
-        <div class="cover-underline"></div>
+
+  let html: string;
+  if (layout === "split") {
+    const coverImage = sanitizeCoverImageUrl(ctx.coverImage);
+    if (coverImage) {
+      html = `
+        <div class="cover-flow cover-flow-split" data-cover-layout="split">
+          <div class="cover-split-hero has-media">
+            <img class="cover-split-media" src="${escapeHtml(coverImage)}" alt="${escapeHtml(title)}" />
+            ${seriesHtml}
+          </div>
+          <div class="cover-split-body has-title">
+            <div class="cover-title-box">
+              <h1 class="cover-title" style="font-size: ${fontSize}px">${titleHtml}</h1>
+              <div class="cover-underline"></div>
+              ${subtitleHtml}
+            </div>
+            ${profile}
+          </div>
+        </div>
+      `;
+    } else {
+      html = `
+        <div class="cover-flow cover-flow-split" data-cover-layout="split">
+          <div class="cover-split-hero">
+            ${seriesHtml}
+            <div class="cover-title-box">
+              <h1 class="cover-title" style="font-size: ${fontSize}px">${titleHtml}</h1>
+            </div>
+          </div>
+          <div class="cover-split-body">
+            ${subtitleHtml}
+            ${profile}
+          </div>
+        </div>
+      `;
+    }
+  } else {
+    html = `
+      <div class="cover-flow cover-flow-${layout}" data-cover-layout="${layout}">
+        ${seriesHtml}
+        <div class="cover-title-box">
+          <h1 class="cover-title" style="font-size: ${fontSize}px">${titleHtml}</h1>
+          <div class="cover-underline"></div>
+          ${subtitleHtml}
+        </div>
+        ${profile}
       </div>
-      ${profile}
-    </div>
-  `;
+    `;
+  }
   el.empty();
   el.appendChild(sanitizeHTMLToDom(html));
 }

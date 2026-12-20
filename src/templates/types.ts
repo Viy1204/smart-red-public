@@ -41,15 +41,22 @@ export interface TemplateRenderContext {
   sidePadding?: number;
 }
 
+export type CoverLayout = "classic" | "poster" | "split";
+export type CoverLayoutSetting = "auto" | CoverLayout;
+
 export interface CoverRenderContext extends TemplateRenderContext {
   title: string;
   showAuthor?: boolean;
+  coverLayout?: CoverLayoutSetting;
+  subtitle?: string;
+  series?: string;
+  coverImage?: string;
 }
 
 export type TemplateCategory = "featured" | "editorial" | "brief" | "magazine" | "brand";
 export type TemplatePaletteMode = "semantic" | "legacy-custom";
 export type TemplateTypographyMode = "scaled" | "fixed";
-export type TemplateCoverLayout = "classic" | "poster" | "split";
+export type TemplateCoverLayout = CoverLayout;
 
 export interface Template {
   name: string;
