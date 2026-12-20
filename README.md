@@ -10,11 +10,11 @@ Smart RED is **desktop-only**. All parsing, pagination, rendering, WeChat HTML c
 
 ![Smart RED 0.5.0 Studio sidebar in Obsidian dark theme](docs/images/studio-sidebar-dark.png)
 
-*Six live Studio states captured inside Obsidian dark mode: XHS Brand Presets popover, unified Style Studio popover, expanded 3:4 thumbnail tray, WeChat dark-paper preview, WeChat-scoped Style Studio popover, and WeChat hairline-divider preview.*
+*Six live Studio states captured inside Obsidian dark mode using Zhu Ziqing's classic public-domain essay* Moonlight over the Lotus Pond *(朱自清《荷塘月色》, 1927): XHS Brand Presets popover, unified Style Studio popover, expanded 3:4 thumbnail tray, WeChat dark-paper preview, WeChat-scoped Style Studio popover, and WeChat hairline-divider preview.*
 
 ![Smart RED before and after editorial reading rhythm comparison](docs/images/editorial-rhythm-compare.png)
 
-*Calibrated editorial reading rhythm comparison (`观点海报`: 38 px / 1.62 line height / 0.015 em letter spacing / 34 px paragraph gap / 92 px side padding) with `显示页脚` toggled off to reclaim bottom breathing room.*
+*Before-and-after editorial reading rhythm comparison showcasing Zhu Ziqing's* Moonlight over the Lotus Pond *(朱自清《荷塘月色》, 1927, public domain): calibrated `观点海报` rhythm (38 px / 1.62 line height / 0.015 em letter spacing / 34 px paragraph gap / 92 px side padding) with `显示页脚` toggled off to reclaim bottom breathing room.*
 
 ## What's New in 0.5.0
 
@@ -69,7 +69,7 @@ Open any Markdown note, then click the Smart RED ribbon icon or run **Smart RED:
 
 ![Smart RED 0.5.0 Studio sidebar in Obsidian light theme](docs/images/studio-sidebar-light.png)
 
-*The same six Studio states in Obsidian light mode.*
+*The same six Studio states in Obsidian light mode, previewing Zhu Ziqing's* Moonlight over the Lotus Pond *(朱自清《荷塘月色》, 1927).*
 
 ### Xiaohongshu (3:4 Cards)
 
