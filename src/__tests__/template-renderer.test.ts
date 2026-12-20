@@ -153,4 +153,53 @@ describe("TemplateRenderer", () => {
     expect(card.style.getPropertyValue("--display")).toBe('"LXGW WenKai", serif');
     expect(card.style.getPropertyValue("--caption")).toBe('"LXGW WenKai", serif');
   });
+
+  test("renderCard and renderExportCard apply identical derived semantic tokens", () => {
+    const block = makeBlock(BlockType.Paragraph, "Semantic token parity");
+    const page: PaginationDecision = {
+      pageIndex: 0,
+      blocks: [block],
+      hasContinuation: false,
+    };
+    const context = {
+      theme: {
+        backgroundColor: "#fafbfd",
+        textColor: "#171a1f",
+        accentColor: "#c83e2b",
+        boldColor: "#a42e1e",
+        highlightColor: "#f6ddd7",
+      },
+    };
+
+    const previewHost = document.createElement("div");
+    const shadow = renderer.renderCard(previewHost, [block], page, editorialTemplate, context);
+    const previewCard = shadow.querySelector(".sr-editorial-card") as HTMLElement;
+
+    const exportHost = document.createElement("div");
+    const exportCard = renderer.renderExportCard(exportHost, [block], page, editorialTemplate, context);
+
+    const tokenNames = [
+      "--paper",
+      "--cover-paper",
+      "--accent",
+      "--accent-soft",
+      "--quote-bg",
+      "--table-head",
+      "--rule",
+      "--hairline",
+      "--muted",
+      "--chrome",
+      "--code-bg",
+      "--code",
+    ];
+    for (const token of tokenNames) {
+      const previewVal = previewCard.style.getPropertyValue(token);
+      const exportVal = exportCard.style.getPropertyValue(token);
+      expect(previewVal).toBe(exportVal);
+      expect(previewVal).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    expect(exportCard.style.getPropertyValue("--accent-soft")).not.toBe("#c83e2b");
+    expect(exportCard.style.getPropertyValue("--chrome")).not.toBe("#c83e2b");
+    expect(exportCard.style.getPropertyValue("--quote-bg")).not.toBe("#f6ddd7");
+  });
 });

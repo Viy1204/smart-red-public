@@ -8,6 +8,7 @@ import type {
 } from "./templates/types";
 import { fitCoverTitle } from "./templates/utils";
 import { FRESH_DESIGN, FRESH_TEMPLATE_ID, freshHeadingSizes } from "./typography";
+import { deriveSemanticTokens } from "./palettes";
 
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1440;
@@ -99,7 +100,7 @@ export class TemplateRenderer {
     const theme = context?.theme;
     const fontSize = context?.fontSize;
     const chromeFontSize = context?.chromeFontSize;
-    if (template.name === FRESH_TEMPLATE_ID) {
+    if (template.typographyMode === "scaled" || template.name === FRESH_TEMPLATE_ID) {
       const sizes = freshHeadingSizes(fontSize || template.baseFontSize);
       cardEl.setCssProps({
         "--h1": `${sizes[0]}px`,
@@ -160,32 +161,33 @@ export class TemplateRenderer {
     if (theme?.h1Color) cardEl.setCssProps({ "--h1-color": theme.h1Color });
     if (theme?.h2Color) cardEl.setCssProps({ "--h2-color": theme.h2Color });
     if (theme?.h3Color) cardEl.setCssProps({ "--h3-color": theme.h3Color });
-    // A palette changes more than text and background: the template's quote,
-    // table, code and rule surfaces must follow it or a dark palette leaves
-    // light patches behind. Derive those surfaces from the palette trio.
     const paletteApplied = !!(theme?.textColor && theme?.backgroundColor);
     if (paletteApplied) {
-      const background = theme?.backgroundColor || template.backgroundColor;
-      const foreground = theme?.textColor || "#23262b";
-      const accent = theme?.accentColor || foreground;
-      const soft = theme?.highlightColor || accent;
+      const tokens = deriveSemanticTokens(theme, template.backgroundColor);
+      cardEl.setCssStyles({ backgroundColor: tokens.paper });
       cardEl.setCssProps({
-        "--paper": background,
-        "--body": foreground,
-        "--heading": foreground,
-        "--quote": foreground,
-        "--accent": accent,
-        "--accent-soft": soft,
-        "--chrome": accent,
-        "--muted": accent,
-        "--quote-bg": soft,
-        "--inline-code-bg": soft,
-        "--table-head": soft,
-        "--image-bg": soft,
-        "--rule": soft,
-        "--hairline": soft,
-        "--code-bg": foreground,
-        "--code": background,
+        "--paper": tokens.paper,
+        "--cover-paper": tokens.coverPaper,
+        "--body": tokens.body,
+        "--heading": tokens.heading,
+        "--quote": tokens.body,
+        "--accent": tokens.accent,
+        "--accent-soft": tokens.accentSoft,
+        "--strong-color": tokens.bold,
+        "--highlight-color": tokens.highlight,
+        "--h1-color": tokens.h1,
+        "--h2-color": tokens.h2,
+        "--h3-color": tokens.h3,
+        "--chrome": tokens.chrome,
+        "--muted": tokens.muted,
+        "--quote-bg": tokens.surface,
+        "--inline-code-bg": tokens.surface,
+        "--table-head": tokens.surface,
+        "--image-bg": tokens.imageBg,
+        "--rule": tokens.rule,
+        "--hairline": tokens.hairline,
+        "--code-bg": tokens.codeBg,
+        "--code": tokens.codeText,
       });
     }
     if (typeof theme?.spacing === "number" && theme.spacing > 0) {
@@ -259,12 +261,12 @@ export class TemplateRenderer {
 
     if (template.name === FRESH_TEMPLATE_ID) {
       cardEl.classList.add("is-cover");
-      // A chosen palette must reach the cover too; the design's cool paper is
-      // only the fallback when no palette overrides the base colors.
       const coverPaper =
-        context?.theme?.highlightColor ||
-        context?.theme?.backgroundColor ||
-        FRESH_DESIGN.coverPaper;
+        context?.theme?.textColor && context?.theme?.backgroundColor
+          ? deriveSemanticTokens(context.theme, template.backgroundColor).coverPaper
+          : context?.theme?.highlightColor ||
+            context?.theme?.backgroundColor ||
+            FRESH_DESIGN.coverPaper;
       cardEl.setCssStyles({ backgroundColor: coverPaper });
       cardEl.setCssProps({ "--paper": coverPaper, "--cover-paper": coverPaper });
     }
