@@ -162,6 +162,18 @@ preset: AI 深度专栏
 - 顶部安全区：`0px – 240px`，步长 `10px`（避免小红书 AI 内容提示条遮挡正文）
 - 公众号正文字号：`14px – 18px`（默认 `15px`）
 
+## 配套 AI 排版 Skill（`smart-red-typeset`）
+
+纯文字草稿往往很难充分发挥 Smart RED 0.5.0 的视觉能力（封面 `==关键词==` 高亮、Obsidian Callout、紧凑对比表格、代码块流程、独立金句卡与公众号文末参考链接）。仓库内置了官方配套 Skill，可让 Claude Code、Codex、Antigravity、Cursor、OpenClaw 等 AI Agent 在**不改写观点与个人语气**的前提下，自动把 Markdown 草稿整理成双端都耐看的排版成品。
+
+通过 `npx skills` 一键安装：
+
+```bash
+npx skills add Viy1204/smart-red-public
+```
+
+也可以直接将 [`skills/smart-red-typeset/`](./skills/smart-red-typeset/SKILL.md)（含 [`references/syntax-playbook.md`](./skills/smart-red-typeset/references/syntax-playbook.md) 与 [`references/example-article.md`](./skills/smart-red-typeset/references/example-article.md)）复制到对应 Agent 的 skills 目录中使用。
+
 ## 本地开发与真宿主视觉回归
 
 ```bash
