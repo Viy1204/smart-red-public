@@ -1,6 +1,6 @@
 import type { SemanticBlock } from "../../types";
 import type { PaginationDecision } from "../../pagination-engine";
-import { BASE_STYLES } from "../gallery";
+import { BASE_STYLES } from "../base-styles";
 import type {
   CoverRenderContext,
   Template,
