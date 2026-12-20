@@ -343,7 +343,7 @@
 .smart-red-thumb-label { display: block; font-weight: 600; font-size: var(--font-ui-small); }
 .smart-red-thumb-snippet { display: -webkit-box; overflow: hidden; margin-top: 4px; color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.35; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .smart-red-wechat-shell { width: min(414px, 100%); max-height: calc(100vh - 170px); overflow: auto; margin: 18px auto; padding: 22px 18px; border: 1px solid var(--background-modifier-border); border-radius: 14px; background: #fff; color: #2c2c2c; box-shadow: 0 8px 30px rgba(0,0,0,.12); }
-.smart-red-wechat-shell.is-dark-sim { background: #191919; color: #f0f0f0; }
+.smart-red-wechat-shell.is-dark-sim { background: #191919; border-color: #2f2f2f; color: #f0f0f0; transition: none; }
 .smart-red-wechat-notice { max-width: 680px; margin: 8px auto; padding: 9px 12px; border: 1px solid var(--text-error); border-radius: 8px; color: var(--text-error); background: var(--background-secondary); font-size: var(--font-ui-small); }
 .smart-red-wechat-inspector { min-width: min(680px, 90vw); }
 .smart-red-wechat-inspector pre { max-height: 360px; overflow: auto; padding: 12px; border-radius: 8px; background: var(--background-secondary); }
@@ -1521,7 +1521,7 @@ th {
 .sr-callout-body > p:last-child {
   margin-bottom: 0;
 }
-
+}
 .sr-card.is-quote-card .article-flow {
   flex: 1;
   display: flex;
@@ -1538,7 +1538,6 @@ th {
   padding: 14px 0 14px 36px;
   margin: 0;
   color: var(--heading);
-}
 }
 
 .sr-swiss-gallery-card {
