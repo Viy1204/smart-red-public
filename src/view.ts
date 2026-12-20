@@ -215,7 +215,7 @@ export class RedView extends ItemView {
     const templateGroup = navRow.createEl('div', { cls: 'smart-red-toolbar-group smart-red-template-group' });
     this.templateBtn = templateGroup.createEl('button', {
       cls: 'smart-red-tool-btn smart-red-template-btn',
-      attr: { title: '选择模板', 'aria-label': '选择模板' },
+      attr: { type: 'button', title: '选择模板', 'aria-label': '选择模板' },
     });
     this.templateBtn.createEl('span', { cls: 'smart-red-template-dot' });
     this.templateLabel = this.templateBtn.createEl('span', { cls: 'smart-red-template-label' });
