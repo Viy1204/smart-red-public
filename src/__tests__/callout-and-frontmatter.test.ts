@@ -203,29 +203,46 @@ describe("extractFrontmatterMeta", () => {
     });
   });
 
-  test("supports fallback keys for subtitle and series", () => {
+  test("supports fallback keys for subtitle and explicit kicker for series", () => {
     expect(
-      extractFrontmatterMeta("---\nsummary: 摘要文案\ncategory: 复盘专栏\n---\n")
+      extractFrontmatterMeta("---\nsummary: 摘要文案\nkicker: 深度观察\n---\n")
     ).toEqual({
       subtitle: "摘要文案",
-      series: "复盘专栏",
+      series: "深度观察",
     });
     expect(
-      extractFrontmatterMeta("---\ndescription: 描述文案\ntags: [职场观察, 招聘]\n---\n")
+      extractFrontmatterMeta("---\ndescription: 描述文案\n---\n")
     ).toEqual({
       subtitle: "描述文案",
-      series: "职场观察",
     });
     expect(
-      extractFrontmatterMeta("---\ntags:\n  - \"组织管理\"\n  - AI\n---\n")
-    ).toEqual({
-      series: "组织管理",
-    });
-    expect(
-      extractFrontmatterMeta("---\nsubtitle: 主副标\nsummary: 忽略\nseries: 主系列\ncategory: 忽略\ntags: [忽略]\n---\n")
+      extractFrontmatterMeta("---\nsubtitle: 主副标\nsummary: 忽略\nseries: 主系列\nkicker: 忽略\n---\n")
     ).toEqual({
       subtitle: "主副标",
       series: "主系列",
+    });
+  });
+
+  test("does not leak tag, tags, or category into series", () => {
+    expect(
+      extractFrontmatterMeta('---\ntags: "#AI职场 #HR转型 #岗位边界"\n---\n')
+    ).toEqual({});
+    expect(
+      extractFrontmatterMeta("---\ntags: [AI, 职场]\n---\n")
+    ).toEqual({});
+    expect(
+      extractFrontmatterMeta("---\ntags:\n  - 组织管理\n---\n")
+    ).toEqual({});
+    expect(
+      extractFrontmatterMeta("---\ntag: 随笔\n---\n")
+    ).toEqual({});
+    expect(
+      extractFrontmatterMeta("---\ncategory: 专栏\n---\n")
+    ).toEqual({});
+    expect(
+      extractFrontmatterMeta("---\nsubtitle: 副标题\ntags: [AI, 职场]\ncategory: 专栏\n---\n")
+    ).toEqual({
+      subtitle: "副标题",
     });
   });
 
@@ -235,19 +252,6 @@ describe("extractFrontmatterMeta", () => {
     ).toEqual({
       subtitle: "第 #1 期观察",
       series: "专栏",
-    });
-  });
-
-  test("preserves commas inside quoted flow-array tags", () => {
-    expect(
-      extractFrontmatterMeta('---\ntags: ["AI, 组织", "工具"]\n---\n')
-    ).toEqual({
-      series: "AI, 组织",
-    });
-    expect(
-      extractFrontmatterMeta("---\ntags: ['效率, 复盘', '杂记']\n---\n")
-    ).toEqual({
-      series: "效率, 复盘",
     });
   });
 

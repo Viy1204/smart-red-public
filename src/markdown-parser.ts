@@ -31,55 +31,6 @@ function normalizeCoverValue(raw: string): string {
   return val;
 }
 
-function firstCommaItem(raw: string): string {
-  let quote: '"' | "'" | null = null;
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (quote) {
-      if (ch === '\\' && quote === '"') {
-        i++;
-        continue;
-      }
-      if (ch === quote) {
-        if (quote === "'" && raw[i + 1] === "'") {
-          i++;
-          continue;
-        }
-        quote = null;
-      }
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-    } else if (ch === ',') {
-      return raw.slice(0, i);
-    }
-  }
-  return raw;
-}
-
-function parseYamlFirstTag(rawValue: string, followingLines: string[]): string {
-  const trimmed = rawValue.trim();
-  if (trimmed.startsWith('[')) {
-    if (!trimmed.endsWith(']')) return '';
-    const inner = trimmed.slice(1, -1).trim();
-    if (!inner) return '';
-    return normalizeYamlValue(firstCommaItem(inner));
-  }
-  if (trimmed) {
-    return normalizeYamlValue(firstCommaItem(trimmed));
-  }
-  for (const line of followingLines) {
-    if (!line.trim() || line.trim().startsWith('#')) continue;
-    const itemMatch = line.match(/^\s*-\s+(.+)$/);
-    if (itemMatch) {
-      return normalizeYamlValue(itemMatch[1]);
-    }
-    break;
-  }
-  return '';
-}
-
 export function extractFrontmatterMeta(markdown: string): FrontmatterMeta {
   try {
     const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
@@ -87,7 +38,6 @@ export function extractFrontmatterMeta(markdown: string): FrontmatterMeta {
 
     const lines = match[1].split(/\r?\n/);
     const scalars = new Map<string, string>();
-    let firstTag = '';
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -100,13 +50,6 @@ export function extractFrontmatterMeta(markdown: string): FrontmatterMeta {
       const key = kvMatch[1].toLowerCase();
       const rawValue = kvMatch[2] ?? '';
 
-      if (key === 'tag' || key === 'tags') {
-        if (!firstTag) {
-          firstTag = parseYamlFirstTag(rawValue, lines.slice(i + 1));
-        }
-        continue;
-      }
-
       if (!scalars.has(key)) {
         const val = key === 'cover' ? normalizeCoverValue(rawValue) : normalizeYamlValue(rawValue);
         if (val) scalars.set(key, val);
@@ -115,7 +58,7 @@ export function extractFrontmatterMeta(markdown: string): FrontmatterMeta {
 
     const meta: FrontmatterMeta = {};
     const subtitle = scalars.get('subtitle') || scalars.get('summary') || scalars.get('description');
-    const series = scalars.get('series') || scalars.get('category') || firstTag;
+    const series = scalars.get('series') || scalars.get('kicker');
     const cover = scalars.get('cover');
 
     if (subtitle) meta.subtitle = subtitle;
