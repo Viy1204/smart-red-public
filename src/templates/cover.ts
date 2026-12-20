@@ -161,8 +161,9 @@ export function fitCoverTitle(
       for (const lineEl of lineEls) {
         lineEl.style.whiteSpace = "nowrap";
       }
-      // Leave a 2px safety margin for subpixel serif kerning.
-      nowrapFits = lineEls.every((lineEl) => lineEl.scrollWidth <= boxWidth - 2);
+      // A block-level .cover-title-line has scrollWidth === boxWidth when it
+      // fits and > boxWidth only when nowrap text overflows the container.
+      nowrapFits = lineEls.every((lineEl) => lineEl.scrollWidth <= boxWidth);
     } finally {
       lineEls.forEach((lineEl, index) => {
         lineEl.style.whiteSpace = prevWhiteSpaces[index];
@@ -170,7 +171,7 @@ export function fitCoverTitle(
     }
     if (!nowrapFits) return false;
     return lineEls.every((lineEl) => {
-      const lineHeight = lineEl.getBoundingClientRect().height;
+      const lineHeight = lineEl.offsetHeight || lineEl.getBoundingClientRect().height;
       return lineHeight <= 0 || lineHeight <= fontSize * 1.65;
     });
   };
