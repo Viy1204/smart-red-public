@@ -9,6 +9,7 @@ import type {
 import { fitCoverTitle, resolveCoverLayout } from "./templates/cover";
 import { scaledHeadingSizes } from "./typography";
 import { deriveSemanticTokens } from "./palettes";
+import { isQuoteCardPage } from "./templates/blocks";
 
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1440;
@@ -78,7 +79,7 @@ export class TemplateRenderer {
     context?: TemplateRenderContext
   ): HTMLElement {
     const cardEl = document.createElement("div");
-    cardEl.className = `sr-card ${template.cardClassName}`;
+    cardEl.className = `sr-card ${template.cardClassName}${isQuoteCardPage(blocks) ? " is-quote-card" : ""}`;
     cardEl.setCssStyles({
       width: `${CARD_WIDTH}px`,
       height: `${CARD_HEIGHT}px`,
