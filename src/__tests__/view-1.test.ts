@@ -483,7 +483,7 @@ describe('RedView', () => {
     (view as any).decisions = [
       {
         pageIndex: 0,
-        blocks: [{ type: BlockType.Heading, content: '除了花名册', metadata: { level: 2 } }],
+        blocks: [{ type: BlockType.Heading, content: '荷塘月色节选', metadata: { level: 2 } }],
         hasContinuation: true,
       },
       {
@@ -516,7 +516,7 @@ describe('RedView', () => {
     const items = Array.from(tray.querySelectorAll('.smart-red-thumb-item')) as HTMLButtonElement[];
     expect(items).toHaveLength(3);
     expect(items[0].querySelector('.smart-red-thumb-caption')?.textContent).toBe('1 · 封面');
-    expect(items[1].querySelector('.smart-red-thumb-caption')?.textContent).toBe('2 · 除了花名册');
+    expect(items[1].querySelector('.smart-red-thumb-caption')?.textContent).toBe('2 · 荷塘月色节选');
     expect(items[2].classList.contains('is-overflow')).toBe(true);
 
     // Clicking second thumbnail jumps to page index 1

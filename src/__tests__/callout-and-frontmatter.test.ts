@@ -225,7 +225,7 @@ describe("extractFrontmatterMeta", () => {
 
   test("does not leak tag, tags, or category into series", () => {
     expect(
-      extractFrontmatterMeta('---\ntags: "#AI职场 #HR转型 #岗位边界"\n---\n')
+      extractFrontmatterMeta('---\ntags: "#经典阅读 #散文赏析 #笔记"\n---\n')
     ).toEqual({});
     expect(
       extractFrontmatterMeta("---\ntags: [AI, 职场]\n---\n")
