@@ -7,6 +7,8 @@ main.js
 
 # dev visual harness output
 scripts/preview-cards.html
+scripts/preview-sidebar.html
+scripts/preview-sidebar*.png
 
 # caches
 .DS_Store

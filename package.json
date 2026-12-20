@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "bun scripts/build-template-css.mjs && node esbuild.config.mjs production",
-    "test": "bun test"
+    "test": "bun test",
+    "preview:sidebar": "bun scripts/preview-sidebar.ts",
+    "preview:sidebar:shot": "bun scripts/preview-sidebar.ts --screenshot"
   },
   "keywords": ["obsidian", "plugin", "xiaohongshu"],
   "author": "",
