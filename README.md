@@ -158,6 +158,18 @@ Sizes apply to the 1080 × 1440 px canvas. Fine-tune `正文字号` (24–42 px)
 | 森绿周刊 | `forest-weekly` | `chromatic-poster` | `template` | `poster` | 30 px | 76 px |
 | 深墨随笔 | `ink-essays` | `ink-editorial` | `charcoal-amber` | `split` | 29 px | 80 px |
 
+## AI Companion Skill (`smart-red-typeset`)
+
+Plain prose notes leave many of Smart RED 0.5.0's visual features unused—such as cover `==keyword==` highlights, Obsidian Callouts, compact comparison tables, fenced workflow blocks, standalone pull-quote cards, and clean WeChat reference links. The official companion skill lets AI coding/writing agents (Claude Code, Codex, Antigravity, Cursor, OpenClaw) structure any Markdown draft for both Xiaohongshu cards and WeChat rich HTML **without rewriting your arguments or voice**.
+
+Install via `npx skills`:
+
+```bash
+npx skills add Viy1204/smart-red-public
+```
+
+Or copy [`skills/smart-red-typeset/`](./skills/smart-red-typeset/SKILL.md) (including its [`references/syntax-playbook.md`](./skills/smart-red-typeset/references/syntax-playbook.md) and [`references/example-article.md`](./skills/smart-red-typeset/references/example-article.md)) directly into your agent's skills directory.
+
 ## Development & Visual Verification
 
 ```bash
