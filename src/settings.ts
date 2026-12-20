@@ -2,7 +2,11 @@ import { App, PluginSettingTab, Setting, type DropdownComponent } from 'obsidian
 import type SmartRedPlugin from './main';
 import { getTemplate, templates } from './templates/gallery';
 import type { TemplateId } from './templates/utils';
-import type { TemplateThemeOverrides, TemplateUserInfo } from './templates/types';
+import type {
+  CoverLayoutSetting,
+  TemplateThemeOverrides,
+  TemplateUserInfo,
+} from './templates/types';
 import {
   DEFAULT_PALETTE,
   DEFAULT_PALETTE_ID,
@@ -32,6 +36,7 @@ export interface CoverSettings {
   // The cover already renders the title as a full-bleed headline, so the source
   // H1 would show it a second time on the first content card.
   hideFirstHeading: boolean;
+  layout?: CoverLayoutSetting;
 }
 
 export interface SmartRedSettings {
@@ -81,6 +86,7 @@ export const DEFAULT_SETTINGS: SmartRedSettings = {
     enabled: true,
     showAuthor: true,
     hideFirstHeading: true,
+    layout: 'auto',
   },
   topSafeArea: 0,
   sidePadding: 0,
@@ -420,6 +426,23 @@ export class SmartRedSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.cover.enabled)
           .onChange(async (value) => {
             this.plugin.settings.cover.enabled = value;
+            await this.plugin.saveSettings();
+            this.plugin.refreshView();
+          });
+      });
+
+    new Setting(containerEl)
+      .setName('封面构图')
+      .setDesc('选择封面排布方式；默认跟随当前模板推荐构图')
+      .addDropdown((dropdown) => {
+        dropdown.addOption('auto', '跟随模板默认');
+        dropdown.addOption('classic', '经典居中');
+        dropdown.addOption('poster', '满幅海报大字');
+        dropdown.addOption('split', '上下色块分割');
+        dropdown
+          .setValue(this.plugin.settings.cover.layout ?? 'auto')
+          .onChange(async (value) => {
+            this.plugin.settings.cover.layout = value as CoverLayoutSetting;
             await this.plugin.saveSettings();
             this.plugin.refreshView();
           });

@@ -17,6 +17,8 @@ import {
 } from "./utils";
 import { HEADER_RESERVE_BASE_PX, FOOTER_CONTENT_RESERVE_PX } from "../template-renderer";
 import { FRESH_DESIGN, DEFAULT_FRESH_READING, freshHeadingSizes } from "../typography";
+import { COVER_LAYOUT_STYLES } from "./cover-styles";
+import { CALLOUT_STYLES } from "./callout-styles";
 import {
   swissGalleryTemplate,
   chromaticPosterTemplate,
@@ -404,6 +406,8 @@ th {
   font-size: 26px;
   color: var(--chrome);
 }
+${COVER_LAYOUT_STYLES}
+${CALLOUT_STYLES}
 `;
 
 function makeTemplate(config: {

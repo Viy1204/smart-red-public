@@ -7,7 +7,6 @@ import type {
   TemplateUserInfo,
 } from "./templates/types";
 import { fitCoverTitle, resolveCoverLayout } from "./templates/cover";
-import { COVER_LAYOUT_STYLES } from "./templates/cover-styles";
 import { FRESH_DESIGN, FRESH_TEMPLATE_ID, freshHeadingSizes } from "./typography";
 import { deriveSemanticTokens } from "./palettes";
 
@@ -65,7 +64,7 @@ function getStylesheet(template: Template): CSSStyleSheet {
   let sheet = stylesheetCache.get(template.name);
   if (!sheet) {
     sheet = new CSSStyleSheet();
-    sheet.replaceSync(`${template.styles}\n${COVER_LAYOUT_STYLES}`);
+    sheet.replaceSync(template.styles);
     stylesheetCache.set(template.name, sheet);
   }
   return sheet;

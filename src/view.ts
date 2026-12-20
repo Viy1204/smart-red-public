@@ -1,5 +1,5 @@
 import { ItemView, WorkspaceLeaf, TFile, debounce, Notice } from 'obsidian';
-import { MarkdownParser } from './markdown-parser';
+import { MarkdownParser, extractFrontmatterMeta } from './markdown-parser';
 import {
   paginateMeasured,
   normalizeParagraphFragments,
@@ -20,8 +20,9 @@ import { buildRenderSegments } from './section-splitter';
 import type { SmartRedSettings } from './settings';
 import { DEFAULT_PALETTE, applyThemePreset, getPalette, templateTone } from './palettes';
 import { PaletteModal } from './palette-modal';
+import { TemplateModal } from './template-modal';
 import type { CoverRenderContext, Template, TemplateRenderContext } from './templates/types';
-import { BlockType, type SemanticBlock } from './types';
+import { BlockType, type FrontmatterMeta, type SemanticBlock } from './types';
 
 import {
   FRESH_DESIGN,
@@ -128,6 +129,8 @@ export class RedView extends ItemView {
   private currentPageEl: HTMLElement | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private documentTitle = 'Smart RED';
+  private documentMeta: FrontmatterMeta = {};
+  private resolvedCoverImage = '';
   private renderSeq = 0;
   private lastRenderKey: string | null = null;
   // Avatar source resolved against the active note and pre-validated to load;
@@ -222,6 +225,13 @@ export class RedView extends ItemView {
     }
     this.templateSelect.value = this.pluginSettings.template;
     this.templateSelect.addEventListener('change', () => this.changeTemplate(this.templateSelect!.value));
+
+    const templateGalleryBtn = templateGroup.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-template-gallery-btn',
+      text: '画廊',
+      attr: { title: '打开可视化模板画廊' },
+    });
+    templateGalleryBtn.addEventListener('click', () => this.openTemplateModal());
 
     this.paletteBtn = templateGroup.createEl('button', {
       cls: 'smart-red-tool-btn smart-red-palette-btn',
@@ -443,6 +453,10 @@ export class RedView extends ItemView {
       ...this.getRenderContext(),
       title: this.documentTitle,
       showAuthor: this.pluginSettings.cover.showAuthor,
+      coverLayout: this.pluginSettings.cover.layout ?? 'auto',
+      subtitle: this.documentMeta.subtitle,
+      series: this.documentMeta.series,
+      coverImage: this.resolvedCoverImage || undefined,
     };
   }
 
@@ -596,6 +610,16 @@ export class RedView extends ItemView {
       'title',
       preset && preset.id !== 'template' ? `配色：${preset.label}` : '选择配色方案'
     );
+  }
+
+  private openTemplateModal(): void {
+    new TemplateModal(
+      this.app,
+      this.pluginSettings.template,
+      async (template) => {
+        await this.changeTemplate(template.name);
+      }
+    ).open();
   }
 
   private openPaletteModal(): void {
@@ -759,6 +783,8 @@ export class RedView extends ItemView {
 
       await this.waitForFonts();
       this.resolvedAvatar = await this.resolveAvatar(activeFile);
+      this.documentMeta = extractFrontmatterMeta(content);
+      this.resolvedCoverImage = await this.resolveCoverImage(this.documentMeta.cover, activeFile);
       if (seq !== this.renderSeq) return;
       const blocks = await this.prepareBlocksForRender(
         this.parser.parse(content, {
@@ -824,6 +850,14 @@ export class RedView extends ItemView {
 
   private async resolveAvatar(activeFile: TFile): Promise<string> {
     const raw = (this.pluginSettings.user.avatar || '').trim();
+    if (!raw) return '';
+    const resolved = this.resolveImageSource(raw, activeFile);
+    const dims = await this.loadImageDimensions(resolved);
+    return dims ? resolved : '';
+  }
+
+  private async resolveCoverImage(rawPath: string | undefined, activeFile: TFile): Promise<string> {
+    const raw = (rawPath || '').trim();
     if (!raw) return '';
     const resolved = this.resolveImageSource(raw, activeFile);
     const dims = await this.loadImageDimensions(resolved);
@@ -1006,10 +1040,7 @@ export class RedView extends ItemView {
       for (const chrome of Array.from(card.querySelectorAll('.card-chrome')) as HTMLElement[]) {
         chrome.setCssStyles({ display: 'none' });
       }
-      flow.setCssStyles({ height: 'auto', overflow: 'visible' });
-      if (template.name === FRESH_TEMPLATE_ID) {
-        flow.setCssStyles({ flex: 'none' });
-      }
+      flow.setCssStyles({ height: 'auto', overflow: 'visible', flex: 'none' });
 
       const measured = this.measureElementHeight(flow, false);
       return measured > 0 ? measured : estimate(normalized);
@@ -1123,6 +1154,9 @@ export class RedView extends ItemView {
         }
         case BlockType.Blockquote:
           height = Math.ceil(lines * fontSize * (fresh ? 1.6 : 1.42) + (fresh ? 116 : 78));
+          break;
+        case BlockType.Callout:
+          height = Math.ceil((lines + 1) * lineHeightPx + 96);
           break;
         case BlockType.HorizontalRule:
           measuredLines = 1;
