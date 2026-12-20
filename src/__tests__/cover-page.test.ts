@@ -73,7 +73,7 @@ describe("coverTitleFontSize", () => {
   });
 
   test("real title splits into 3 balanced lines with no single-char orphan and renders .cover-title-line spans", () => {
-    const sample = "AI 开始抹平岗位边界，HR 的下一个方向是 AI BP";
+    const sample = "重读 1927 夏夜散文，THU 荷塘月色里的片刻自由";
     const lines = coverTitleLines(sample, 920);
     expect(lines.length).toBe(3);
     expect(lines.join("")).toBe(sample);

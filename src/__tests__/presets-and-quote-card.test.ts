@@ -41,7 +41,7 @@ describe('presets and quote cards', () => {
     expect(css).not.toContain('.sr-card .sr-card.is-quote-card');
   });
   test('cover highlighting stays aligned across wrapped repeated words', () => {
-    for (const title of ['==AI BP==', '重复词 ==AI== 和普通 AI 以及 ==AI==']) {
+    for (const title of ['==片刻自由==', '重复词 ==月色== 和普通 月色 以及 ==月色==']) {
       const el = document.createElement('div');
       layoutTitleCover(el, { title, coverLayout: 'classic' });
       expect(el.innerHTML).not.toContain('==');
