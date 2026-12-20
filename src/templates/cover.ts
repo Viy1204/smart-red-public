@@ -243,27 +243,27 @@ export function layoutTitleCover(el: HTMLElement, ctx: CoverRenderContext): void
   const trimmed = title.trim();
   const fontSize = coverTitleFontSize(trimmed, availWidth);
   const plainTitle = stripHighlightMarkers(trimmed);
+  const plainChars = Array.from(plainTitle);
   const ranges: Array<[number, number]> = [];
   const re = /==(.+?)==/g;
   let match: RegExpExecArray | null;
   while ((match = re.exec(trimmed))) {
-    const start = trimmed.slice(0, match.index).replace(/==/g, "").length;
-    if (match[1]) ranges.push([start, start + match[1].length]);
+    const start = Array.from(trimmed.slice(0, match.index).replace(/==/g, "")).length;
+    if (match[1]) ranges.push([start, start + Array.from(match[1]).length]);
   }
-  let searchFrom = 0;
+  let cursor = 0;
   const titleHtml = coverTitleLines(plainTitle, availWidth).map((line) => {
-    const found = plainTitle.indexOf(line, searchFrom);
-    const start = found < 0 ? searchFrom : found;
     let out = "";
     let open = false;
-    for (let i = 0; i < line.length; i += 1) {
-      const highlighted = ranges.some(([from, to]) => start + i >= from && start + i < to);
+    for (const ch of Array.from(line)) {
+      while (cursor < plainChars.length && plainChars[cursor] !== ch && /\s/.test(plainChars[cursor])) cursor += 1;
+      const highlighted = ranges.some(([from, to]) => cursor >= from && cursor < to);
       if (highlighted && !open) { out += '<mark class="cover-highlight">'; open = true; }
       if (!highlighted && open) { out += '</mark>'; open = false; }
-      out += escapeHtml(line[i]);
+      out += escapeHtml(ch);
+      if (plainChars[cursor] === ch) cursor += 1;
     }
     if (open) out += '</mark>';
-    searchFrom = start + line.length;
     return `<span class="cover-title-line">${out}</span>`;
   }).join("");
   const series = (ctx.series || "").trim();
