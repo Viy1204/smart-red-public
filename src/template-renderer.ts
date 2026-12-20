@@ -238,6 +238,7 @@ export class TemplateRenderer {
     });
 
     const cardEl = this.createCardElement(blocks, page, template, context);
+    cardEl.className = `sr-card ${template.cardClassName}${isQuoteCardPage(blocks) ? " is-quote-card" : ""}`;
     container.appendChild(cardEl);
     return cardEl;
   }
