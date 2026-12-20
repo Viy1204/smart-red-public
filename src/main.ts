@@ -4,11 +4,13 @@ import { SmartRedSettingTab, DEFAULT_SETTINGS, type SmartRedSettings } from './s
 import { getTemplate } from './templates/gallery';
 import { usesOwnPalette } from './typography';
 import { THEME_COLOR_KEYS } from './palettes';
+import { normalizeBrandPresets } from './presets';
 
 function normalizeSettings(raw: Partial<SmartRedSettings> & { headingLevel?: unknown }): SmartRedSettings {
   const headingLevel = raw.headingLevel === 'h1' || raw.headingLevel === 1 ? 'h1' : 'h2';
   const exportPixelRatio = typeof raw.exportPixelRatio === 'number' ? raw.exportPixelRatio : DEFAULT_SETTINGS.exportPixelRatio;
   const template = getTemplate(raw.template ?? DEFAULT_SETTINGS.template).name as SmartRedSettings['template'];
+  const brandPresets = normalizeBrandPresets(raw.brandPresets);
   const hasCustomColors = THEME_COLOR_KEYS.some(
     (key) => typeof raw.theme?.[key] === 'string' &&
       !!raw.theme[key].trim()
@@ -16,6 +18,21 @@ function normalizeSettings(raw: Partial<SmartRedSettings> & { headingLevel?: unk
   return {
     ...DEFAULT_SETTINGS,
     ...raw,
+    outputMode: raw.outputMode === 'wechat' ? 'wechat' : 'xhs',
+    brandPresets,
+    activePresetId: typeof raw.activePresetId === 'string' && brandPresets.some((p) => p.id === raw.activePresetId)
+      ? raw.activePresetId
+      : undefined,
+    wechat: {
+      ...DEFAULT_SETTINGS.wechat,
+      ...(raw.wechat || {}),
+      dividerMode: raw.wechat?.dividerMode === 'hairline' ? 'hairline' : 'ignore',
+      darkPreview: raw.wechat?.darkPreview === true,
+      appendReferences: raw.wechat?.appendReferences !== false,
+      baseFontSize: typeof raw.wechat?.baseFontSize === 'number' && Number.isFinite(raw.wechat.baseFontSize)
+        ? Math.min(18, Math.max(14, Math.round(raw.wechat.baseFontSize)))
+        : DEFAULT_SETTINGS.wechat.baseFontSize,
+    },
     template,
     paletteId: typeof raw.paletteId === 'string' && raw.paletteId.trim()
       ? raw.paletteId.trim()
