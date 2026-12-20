@@ -236,3 +236,91 @@ describe("Template capability metadata", () => {
     }
   });
 });
+
+describe("Cover CSS cleanup guardrails", () => {
+  test("no template injects hardcoded eyebrow text via .cover-flow::before", () => {
+    const bannedLabels = ["见字如面", "阅读手记", "工作简报", "案卷"];
+
+    for (const template of templates) {
+      const ownCss = extractTemplateStyles(template);
+      const coverBeforeBlocks = [
+        ...ownCss.matchAll(/([^{}]*\.cover-flow::before[^{}]*)\{([^{}]*)\}/g),
+      ];
+      for (const match of coverBeforeBlocks) {
+        const body = match[2];
+        expect(body).not.toMatch(/content\s*:/);
+        for (const label of bannedLabels) {
+          expect(body).not.toContain(label);
+        }
+      }
+      expect(ownCss).not.toMatch(/\.cover-flow::before\s*\{[^}]*content\s*:/);
+    }
+  });
+
+  test("no template leaks unscoped h1 decorators onto covers outside .article-flow", () => {
+    const flagshipIds = new Set(["swiss-gallery", "chromatic-poster", "ink-editorial"]);
+
+    for (const template of templates) {
+      const ownCss = extractTemplateStyles(template);
+      const ruleMatches = [...ownCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+
+      for (const match of ruleMatches) {
+        const selectors = match[1]
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const body = match[2];
+
+        for (const selector of selectors) {
+          const isCardH1 =
+            selector.startsWith(`.${template.cardClassName}`) && /\bh1\b/.test(selector);
+          const isScopedToArticleFlow = selector.includes(".article-flow");
+          if (!isCardH1 || isScopedToArticleFlow) continue;
+
+          const hasNegativeLetterSpacing = /letter-spacing\s*:\s*-/.test(body);
+          expect({
+            template: template.name,
+            selector,
+            hasAfterOrFirstLetter: /::(?:after|first-letter)\b/.test(selector),
+            hasBorder: /border-/.test(body),
+            hasBackground: /background\s*:/.test(body),
+            hasNegativeLetterSpacing: flagshipIds.has(template.name)
+              ? false
+              : hasNegativeLetterSpacing,
+          }).toEqual({
+            template: template.name,
+            selector,
+            hasAfterOrFirstLetter: false,
+            hasBorder: false,
+            hasBackground: false,
+            hasNegativeLetterSpacing: false,
+          });
+        }
+      }
+
+      if (flagshipIds.has(template.name)) {
+        // Flagship base styles in presets/flagship.ts apply negative letter-spacing
+        // to bare h1, so verify .is-cover .cover-title explicitly resets it to 0.
+        const escaped = template.cardClassName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        expect(ownCss).toMatch(
+          new RegExp(`\\.${escaped}\\.is-cover\\s+\\.cover-title\\s*\\{[^}]*letter-spacing\\s*:\\s*0\\b`)
+        );
+      }
+    }
+  });
+
+  test("suppresses stray decorative pseudo-elements on cover cards only", () => {
+    const coverSuppressions: Array<[string, string]> = [
+      ["letter", ".sr-letter-card.is-cover::before"],
+      ["editorial", ".sr-editorial-card.is-cover::after"],
+      ["monochrome", ".sr-monochrome-card.is-cover::before"],
+      ["warm-zine", ".sr-warm-zine-card.is-cover::after"],
+    ];
+
+    for (const [id, selector] of coverSuppressions) {
+      const ownCss = extractTemplateStyles(templateMap[id as keyof typeof templateMap]);
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      expect(ownCss).toMatch(new RegExp(`${escaped}\\s*\\{\\s*content\\s*:\\s*none\\s*;?\\s*\\}`));
+    }
+  });
+});
