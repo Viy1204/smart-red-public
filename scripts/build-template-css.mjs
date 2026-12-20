@@ -26,11 +26,14 @@ export function buildSharedCardCss(baseStyles = BASE_STYLES) {
     .replace(/[ \t]+$/gm, '')
     .trim();
 
-  return [
-    '.sr-card {',
-    sharedRules,
-    '}',
-  ].join('\n');
+  const marker = '/* CARD_MODIFIER_STYLES */';
+  const markerIndex = sharedRules.indexOf(marker);
+  if (markerIndex === -1) {
+    return ['.sr-card {', sharedRules, '}'].join('\n');
+  }
+  const cardRules = sharedRules.slice(0, markerIndex).trim();
+  const modifierRules = sharedRules.slice(markerIndex + marker.length).trim();
+  return ['.sr-card {', cardRules, '}', modifierRules].filter(Boolean).join('\n');
 }
 
 export function extractTemplateStyles(template) {

@@ -370,6 +370,7 @@ th {
 }
 ${COVER_LAYOUT_STYLES}
 ${CALLOUT_STYLES}
+/* CARD_MODIFIER_STYLES */
 .sr-card.is-quote-card .article-flow {
   flex: 1;
   display: flex;
