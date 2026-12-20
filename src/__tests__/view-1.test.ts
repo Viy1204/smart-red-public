@@ -132,16 +132,20 @@ describe('RedView', () => {
     expect(view.containerEl.querySelector('.smart-red-side-size-label')?.textContent).toBe('78px');
   });
 
-  test('toolbar separates navigation from scrollable tools', async () => {
+  test('toolbar separates mode/style row from context actions and collapsible typography', async () => {
     await view.onOpen();
-    const navRow = view.containerEl.querySelector('.smart-red-toolbar-row-primary');
-    const toolRow = view.containerEl.querySelector('.smart-red-toolbar-row-secondary');
+    const primaryRow = view.containerEl.querySelector('.smart-red-toolbar-row-primary');
+    const secondaryRow = view.containerEl.querySelector('.smart-red-toolbar-row-secondary');
 
-    expect(navRow).not.toBeNull();
-    expect(toolRow).not.toBeNull();
-    expect(navRow?.querySelector('.smart-red-page-indicator')).not.toBeNull();
-    expect(toolRow?.querySelector('.smart-red-font-select')).not.toBeNull();
-    expect(toolRow?.querySelector('.smart-red-export-btn')).not.toBeNull();
+    expect(primaryRow).not.toBeNull();
+    expect(secondaryRow).not.toBeNull();
+    expect(primaryRow?.querySelector('.smart-red-mode-switch')).not.toBeNull();
+    expect(primaryRow?.querySelector('.smart-red-template-btn')).not.toBeNull();
+    expect(secondaryRow?.querySelector('.smart-red-page-indicator')).not.toBeNull();
+    expect(secondaryRow?.querySelector('.smart-red-font-select')).not.toBeNull();
+    expect(secondaryRow?.querySelector('.smart-red-export-btn')).not.toBeNull();
+    expect(secondaryRow?.querySelector('.smart-red-typography-drawer')?.hasAttribute('hidden')).toBe(true);
+    expect(secondaryRow?.querySelector('.smart-red-wechat-actions')?.hasAttribute('hidden')).toBe(true);
   });
 
   test('toolbar font controls update typography settings', async () => {
