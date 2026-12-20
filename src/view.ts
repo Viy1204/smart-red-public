@@ -14,7 +14,7 @@ import {
 } from './template-renderer';
 import { ExportPipeline, coverFileName, pageFileName, sanitizeFileName } from './export-pipeline';
 import { copyPngBlobToClipboard } from './clipboard';
-import { getTemplate, templates } from './templates/gallery';
+import { getTemplate } from './templates/gallery';
 import { stripInlineMarkdown } from './templates/utils';
 import { buildRenderSegments } from './section-splitter';
 import type { SmartRedSettings } from './settings';
@@ -117,7 +117,8 @@ export class RedView extends ItemView {
   private copyBtn: HTMLButtonElement | null = null;
   private pngBtn: HTMLButtonElement | null = null;
   private zipBtn: HTMLButtonElement | null = null;
-  private templateSelect: HTMLSelectElement | null = null;
+  private templateBtn: HTMLButtonElement | null = null;
+  private templateLabel: HTMLElement | null = null;
   private fontSizeLabel: HTMLElement | null = null;
   private chromeSizeLabel: HTMLElement | null = null;
   private sidePaddingLabel: HTMLElement | null = null;
@@ -212,26 +213,19 @@ export class RedView extends ItemView {
     nextBtn.addEventListener('click', () => this.nextPage());
 
     const templateGroup = navRow.createEl('div', { cls: 'smart-red-toolbar-group smart-red-template-group' });
-    this.templateSelect = templateGroup.createEl('select', {
-      cls: 'smart-red-template-select',
-      attr: { title: '选择模板' },
-    }) as HTMLSelectElement;
-    for (const template of templates) {
-      const option = document.createElement('option');
-      option.value = template.name;
-      option.textContent = template.displayName;
-      if (template.description) option.title = template.description;
-      this.templateSelect.appendChild(option);
-    }
-    this.templateSelect.value = this.pluginSettings.template;
-    this.templateSelect.addEventListener('change', () => this.changeTemplate(this.templateSelect!.value));
-
-    const templateGalleryBtn = templateGroup.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-template-gallery-btn',
-      text: '画廊',
-      attr: { title: '打开可视化模板画廊' },
+    this.templateBtn = templateGroup.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-template-btn',
+      attr: { title: '选择模板', 'aria-label': '选择模板' },
     });
-    templateGalleryBtn.addEventListener('click', () => this.openTemplateModal());
+    this.templateBtn.createEl('span', { cls: 'smart-red-template-dot' });
+    this.templateLabel = this.templateBtn.createEl('span', { cls: 'smart-red-template-label' });
+    this.templateBtn.createEl('span', {
+      cls: 'smart-red-template-caret',
+      text: '▾',
+      attr: { 'aria-hidden': 'true' },
+    });
+    this.templateBtn.addEventListener('click', () => this.openTemplateModal());
+    this.updateTemplateButton();
 
     this.paletteBtn = templateGroup.createEl('button', {
       cls: 'smart-red-tool-btn smart-red-palette-btn',
@@ -403,9 +397,7 @@ export class RedView extends ItemView {
   setSettings(settings: SmartRedSettings): void {
     this.pluginSettings = this.normalizeSettings(settings);
     this.exporter = new ExportPipeline({ pixelRatio: this.pluginSettings.exportPixelRatio });
-    if (this.templateSelect) {
-      this.templateSelect.value = this.pluginSettings.template;
-    }
+    this.updateTemplateButton();
     this.updateTypographyControls();
     this.updateCoverButton();
     this.lastRenderKey = null;
@@ -600,6 +592,16 @@ export class RedView extends ItemView {
     this.refreshPreview();
   }
 
+  private updateTemplateButton(): void {
+    if (!this.templateBtn) return;
+    const template = getTemplate(this.pluginSettings.template);
+    if (this.templateLabel) {
+      this.templateLabel.textContent = template.displayName;
+    }
+    this.templateBtn.style.setProperty('--smart-red-template-dot', template.backgroundColor);
+    this.templateBtn.setAttribute('title', `选择模板：${template.displayName}`);
+  }
+
   private updatePaletteButton(): void {
     if (!this.paletteBtn) return;
     const preset = getPalette(this.pluginSettings.paletteId);
@@ -696,9 +698,7 @@ export class RedView extends ItemView {
       applyThemePreset(this.pluginSettings, DEFAULT_PALETTE);
     }
     this.lastRenderKey = null;
-    if (this.templateSelect) {
-      this.templateSelect.value = this.pluginSettings.template;
-    }
+    this.updateTemplateButton();
     this.updateTypographyControls();
     await this.persistSettings();
     if (!this.isLocked) {

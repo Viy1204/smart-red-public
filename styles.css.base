@@ -67,7 +67,6 @@
 
 .smart-red-lock-btn:hover,
 .smart-red-tool-btn:hover,
-.smart-red-template-select:hover,
 .smart-red-font-select:hover {
   background: var(--background-modifier-hover);
 }
@@ -108,7 +107,6 @@
   min-width: 122px;
 }
 
-.smart-red-template-select,
 .smart-red-font-select {
   max-width: 150px;
   min-width: 122px;
@@ -120,6 +118,12 @@
   padding: 0 8px;
   font-size: 13px;
   font-weight: 600;
+}
+
+.smart-red-font-select option,
+.smart-red-reading-select option {
+  background-color: var(--background-primary);
+  color: var(--text-normal);
 }
 
 .smart-red-typography-group {
@@ -295,9 +299,8 @@
     gap: 8px;
   }
 
-  .smart-red-template-select {
-    min-width: 112px;
-    max-width: 132px;
+  .smart-red-template-btn {
+    max-width: 148px;
   }
 
   .smart-red-font-select {
@@ -308,11 +311,52 @@
 
 
 
+.smart-red-template-btn,
 .smart-red-palette-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   flex: none;
+}
+
+.smart-red-template-btn {
+  height: 32px;
+  max-width: 180px;
+  min-width: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.smart-red-template-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--smart-red-template-dot, #8a949a);
+  border: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+.smart-red-template-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.smart-red-template-caret {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smart-red-template-btn {
+    transition: none;
+  }
+
+  .smart-red-template-btn:active {
+    transform: none;
+  }
 }
 
 .smart-red-palette-dot {
