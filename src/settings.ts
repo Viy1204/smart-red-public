@@ -2,7 +2,7 @@ import { App, PluginSettingTab, Setting } from 'obsidian';
 import type SmartRedPlugin from './main';
 import { getTemplate, templates } from './templates/gallery';
 import type { TemplateId } from './templates/utils';
-import type { BrandPreset } from './presets';
+import { cloneDefaultBrandPresets, type BrandPreset } from './presets';
 import type { WeChatSettings } from './wechat-compiler';
 import type {
   CoverLayoutSetting,
@@ -66,7 +66,7 @@ export interface SmartRedSettings {
 
 export const DEFAULT_SETTINGS: SmartRedSettings = {
   outputMode: 'xhs',
-  brandPresets: [],
+  brandPresets: cloneDefaultBrandPresets(),
   activePresetId: undefined,
   wechat: { dividerMode: 'ignore', darkPreview: false, baseFontSize: 15, appendReferences: true },
   template: 'swiss-gallery',
