@@ -12,20 +12,27 @@
 //   bun scripts/preview-sidebar.ts --screenshot            # + render dark & light PNGs
 //   bun scripts/preview-sidebar.ts --theme dark --width 520 --screenshot
 //   bun scripts/preview-sidebar.ts --compare path/to/before.png
+//   bun scripts/preview-sidebar.ts --rhythm-compare docs/images/editorial-rhythm-compare.png
 
 import '../src/__tests__/dom-setup';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
-import { basename, resolve } from 'path';
+import { basename, dirname, resolve } from 'path';
 import { spawnSync } from 'child_process';
 import { App, TFile, WorkspaceLeaf } from '../src/__tests__/obsidian-mock';
 import { RedView } from '../src/view';
 import { DEFAULT_SETTINGS, type SmartRedSettings } from '../src/settings';
+import { TemplateRenderer } from '../src/template-renderer';
+import { getTemplate } from '../src/templates/gallery';
+import { applyReadingRhythm } from '../src/typography';
+import { BlockType, type SemanticBlock } from '../src/types';
+import type { PaginationDecision } from '../src/pagination-engine';
 
 interface CliOptions {
   screenshot: boolean;
   theme: 'dark' | 'light' | 'both';
   width: number;
   compareBefore: string | null;
+  rhythmCompareOut: string | null;
   outDir: string;
 }
 
@@ -34,6 +41,7 @@ function parseArgs(argv: string[]): CliOptions {
   let theme: 'dark' | 'light' | 'both' = 'both';
   let width = 520;
   let compareBefore: string | null = null;
+  let rhythmCompareOut: string | null = null;
   let outDir = resolve('scripts');
 
   for (let i = 0; i < argv.length; i++) {
@@ -49,47 +57,46 @@ function parseArgs(argv: string[]): CliOptions {
     } else if (arg === '--compare' && argv[i + 1]) {
       compareBefore = resolve(argv[++i]);
       screenshot = true;
+    } else if (arg === '--rhythm-compare' && argv[i + 1]) {
+      rhythmCompareOut = resolve(argv[++i]);
     } else if (arg === '--out-dir' && argv[i + 1]) {
       outDir = resolve(argv[++i]);
     }
   }
 
-  return { screenshot, theme, width, compareBefore, outDir };
+  return { screenshot, theme, width, compareBefore, rhythmCompareOut, outDir };
 }
 
 const SAMPLE_MARKDOWN = `---
-series: AI 组织观察
-subtitle: 如何在不重写内容的前提下完成一鱼两吃
+series: 经典重读 · 01
+subtitle: 1927 年夏夜清华园里，朱自清写给成年人的独处与喘息
 ---
-# AI 开始抹平岗位边界，HR 的下一个方向是 ==AI BP==
+# 《荷塘月色》：成年人深夜里的 ==片刻自由==
 
-除了花名册，很快就没人在乎岗位边界了。
+这几天心里颇不宁静。今晚在院子里坐着乘凉，忽然想起日日走过的荷塘，在这满月的光里，总该另有一番样子吧。
 
-这是我上周末在一场小沙龙上丢出去的判断。这几天回头再看，变化比预想更快，也更严肃。**前沿模型加上能调用工具的 AI Agent，把单个人的产出上限成倍拉高了。**
+沿着荷塘，是一条曲折的小煤屑路。白天里一定要做的事，一定要说的话，现在都可不理。**他要的不是逃离世界，而是把情绪暂时从白昼的责任里抽离出来。** 夜色替我们留了一道门缝，正好==替自己偷来半小时安静==。
 
-![分工逻辑对比](2026-12-20-岗位边界-分工逻辑对比.png)
+![月色下的荷塘意象](lotus-pond.png)
 
-> [!tip] 核心结论
-> 先把高频重复工作流拆成可复用模板，再让 AI 接管初稿与自检。
-
----
-
-> 真正拉开差距的，从来不是谁先用上工具，而是谁先重构了判断标准。
+> [!tip] 精读切口
+> 留意全文反复出现的「淡淡的」「薄薄的」「渺茫的」，正是微暗与节制，才接得住一颗焦灼的心。
 
 ---
 
-## 为什么现在必须重新定义角色
+> 我爱热闹，也爱冷静；爱群居，也爱独处。像今晚上，一个人在这苍茫的月下，什么都可以想，什么都可以不想，便觉是个自由的人。
 
-社媒上早就能看到这种反差。参考[方法论文档](https://example.com/ai-bp?tab=1&lang=zh)与[公众号原文](https://mp.weixin.qq.com/s/demo)，你会发现关键动作是 ==重构判断标准==。
+---
 
-![内部HR对比外部顾问](2026-12-20-岗位边界-内部HR对比外部顾问.png)
+## 月下荷塘：朱自清写景的四个层次
 
-| 维度 | 传统做法 | AI 协同 |
+参考[维基文库《荷塘月色》原文](https://zh.wikisource.org/wiki/荷塘月色)与[微信公众号示例](https://mp.weixin.qq.com/s/demo)，他写月色从不铺陈强光，而是保持着 ==既在场又不打扰的温柔距离==。
+
+| 段落意象 | 核心原句 | 情绪留白 |
 | :--- | :--- | :--- |
-| 初稿 | 手动整理 | 一次生成 |
-| 验收 | 人工肉眼 | 宿主实渲 |
-
-往 2027 年看，很多岗位会要求更多。
+| 荷叶与白花 | 曲曲折折的荷塘上面，弥望的是田田的叶子 | 舒展与沉静 |
+| 月光如流水 | 静静地泻在这一片叶子和花上 | 柔暗与缓冲 |
+| 蝉声与蛙声 | 热闹是它们的，我什么也没有 | 抽离与清醒 |
 `;
 
 // Serialize an HTMLElement tree including Shadow DOM roots using standard
@@ -145,13 +152,84 @@ async function flushUi(ms = 40): Promise<void> {
 }
 
 function makeMockLocalSvg(label: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="220" viewBox="0 0 640 220"><rect width="640" height="220" rx="10" fill="#2a2420" stroke="#dda15e" stroke-dasharray="6 4" stroke-width="2"/><text x="320" y="104" text-anchor="middle" fill="#f2ebe3" font-family="sans-serif" font-size="18" font-weight="600">${label}</text><text x="320" y="134" text-anchor="middle" fill="#b8a898" font-family="sans-serif" font-size="13">Vault 本地图片预览（剪贴板自动替换为虚线补传占位符）</text></svg>`;
+  const safeLabel = escapeHtml(label);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="220" viewBox="0 0 640 220">
+    <defs>
+      <linearGradient id="pond-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#172026"/>
+        <stop offset="100%" stop-color="#1f2d2c"/>
+      </linearGradient>
+      <radialGradient id="moon-glow" cx="76%" cy="28%" r="42%">
+        <stop offset="0%" stop-color="#efe3c8" stop-opacity="0.34"/>
+        <stop offset="55%" stop-color="#d7c9a8" stop-opacity="0.09"/>
+        <stop offset="100%" stop-color="#172026" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="640" height="220" rx="10" fill="url(#pond-bg)"/>
+    <rect width="640" height="220" rx="10" fill="url(#moon-glow)"/>
+    <circle cx="486" cy="58" r="26" fill="#f3e8cf" opacity="0.9"/>
+    <circle cx="486" cy="58" r="38" fill="#f3e8cf" opacity="0.12"/>
+    <ellipse cx="486" cy="148" rx="44" ry="5" fill="#f3e8cf" opacity="0.14"/>
+    <ellipse cx="486" cy="162" rx="28" ry="3.5" fill="#f3e8cf" opacity="0.1"/>
+    <ellipse cx="486" cy="174" rx="16" ry="2.5" fill="#f3e8cf" opacity="0.07"/>
+    <g stroke="#8aa399" stroke-opacity="0.22" fill="none" stroke-width="1">
+      <path d="M 48 156 Q 170 148 310 156 T 592 152"/>
+      <path d="M 76 178 Q 220 172 390 180 T 566 176"/>
+    </g>
+    <g>
+      <path d="M 150 146 A 54 19 0 1 1 258 146 A 54 19 0 1 1 150 146 Z" fill="#3a554c" opacity="0.92"/>
+      <path d="M 204 146 L 236 135 L 246 144 Z" fill="#1d2b2a"/>
+      <path d="M 232 162 A 64 21 0 1 1 360 162 A 64 21 0 1 1 232 162 Z" fill="#4c6b5f" opacity="0.94"/>
+      <path d="M 296 162 L 260 150 L 248 160 Z" fill="#1e2c2b"/>
+      <path d="M 96 168 A 40 13 0 1 1 176 168 A 40 13 0 1 1 96 168 Z" fill="#2f473f" opacity="0.88"/>
+      <path d="M 358 176 A 48 15 0 1 1 454 176 A 48 15 0 1 1 358 176 Z" fill="#344f46" opacity="0.86"/>
+      <g transform="translate(274 142)">
+        <path d="M 0 0 C -14 -8 -16 -24 0 -30 C 16 -24 14 -8 0 0 Z" fill="#f6efe2" opacity="0.95"/>
+        <path d="M 0 0 C -22 -4 -26 -18 -14 -25 C -6 -18 -4 -8 0 0 Z" fill="#e9decb" opacity="0.86"/>
+        <path d="M 0 0 C 22 -4 26 -18 14 -25 C 6 -18 4 -8 0 0 Z" fill="#e9decb" opacity="0.86"/>
+      </g>
+      <g transform="translate(184 128) scale(0.72)">
+        <path d="M 0 0 C -12 -7 -13 -22 0 -28 C 13 -22 12 -7 0 0 Z" fill="#f2e8d7" opacity="0.9"/>
+      </g>
+    </g>
+    <text x="36" y="46" fill="#f2ece0" font-family="Georgia, 'Songti SC', serif" font-size="22" font-weight="600" letter-spacing="2">荷塘月色</text>
+    <text x="36" y="70" fill="#a7b7b0" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5" letter-spacing="1.5">1927 · 清华园夏夜</text>
+    <text x="36" y="198" fill="#889b94" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11">${safeLabel}</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function makeLotusTableSvg(): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="896" height="390" viewBox="0 0 896 390">
+    <rect width="896" height="390" fill="#f6f7f6"/>
+    <text x="34" y="54" fill="#181b1a" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="30" font-weight="800">月下荷塘的四个层次</text>
+    <text x="862" y="52" text-anchor="end" fill="#6f7a76" font-family="'SF Mono', monospace" font-size="20">1927 · 清华园</text>
+    <line x1="34" y1="80" x2="862" y2="80" stroke="#222726" stroke-width="2"/>
+    <rect x="34" y="81" width="828" height="58" fill="#eef1f0"/>
+    <text x="52" y="118" fill="#56625e" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" font-weight="700">意象</text>
+    <text x="202" y="118" fill="#56625e" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" font-weight="700">核心原句</text>
+    <text x="646" y="118" fill="#2a3532" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" font-weight="700">情绪留白</text>
+    <line x1="34" y1="139" x2="862" y2="139" stroke="#d5dcda" stroke-width="1"/>
+    <rect x="628" y="140" width="234" height="222" fill="#e9f1ed" opacity="0.65"/>
+    <text x="52" y="190" fill="#181b1a" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="24" font-weight="700">荷叶</text>
+    <text x="202" y="190" fill="#46504d" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="23">弥望的是田田的叶子</text>
+    <text x="646" y="190" fill="#18221f" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="23" font-weight="700">舒展、沉静</text>
+    <line x1="34" y1="214" x2="862" y2="214" stroke="#dde3e1" stroke-width="1"/>
+    <text x="52" y="264" fill="#181b1a" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="24" font-weight="700">月光</text>
+    <text x="202" y="264" fill="#46504d" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="23">静静地泻在这一片叶子和花上</text>
+    <text x="646" y="264" fill="#18221f" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="23" font-weight="700">微暗、缓冲</text>
+    <line x1="34" y1="288" x2="862" y2="288" stroke="#dde3e1" stroke-width="1"/>
+    <text x="52" y="338" fill="#181b1a" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="24" font-weight="700">蛙声</text>
+    <text x="202" y="338" fill="#46504d" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="23">热闹是它们的，我什么也没有</text>
+    <text x="646" y="338" fill="#18221f" font-family="'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="23" font-weight="700">抽离、清醒</text>
+    <line x1="34" y1="362" x2="862" y2="362" stroke="#cfd8d5" stroke-width="1.5"/>
+  </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 function makeMockApp(markdown: string): App {
   const app = new App();
-  const file = new TFile('ai-bp-note.md', 'ai-bp-note.md', 'md');
+  const file = new TFile('lotus-pond-moonlight.md', 'lotus-pond-moonlight.md', 'md');
   app.workspace.getActiveFile = () => file;
   app.vault.read = async () => markdown;
   (app as any).metadataCache = {
@@ -183,9 +261,10 @@ async function renderScenario(
     ...settingsPatch,
     user: {
       ...DEFAULT_SETTINGS.user,
-      nickname: 'Viy',
-      handle: '@viy_hr',
+      nickname: '经典精读',
+      handle: '@classics',
       verifiedBadge: true,
+      avatar: '',
       ...(settingsPatch.user || {}),
     },
     wechat: {
@@ -598,8 +677,256 @@ function buildCompareHtml(beforePng: string, afterPng: string): string {
 </html>`;
 }
 
+function buildRhythmCompareHtml(outputHint: string): string {
+  const template = getTemplate('swiss-gallery');
+  const renderer = new TemplateRenderer();
+  const tableSvgUri = makeLotusTableSvg();
+
+  const blocks: SemanticBlock[] = [
+    {
+      type: BlockType.Paragraph,
+      content:
+        '沿着荷塘，是一条曲折的小煤屑路。白天里一定要做的事，一定要说的话，现在都可不理。**他要的不是逃离世界，而是把情绪暂时从白昼的责任里抽离出来。** 夜色留了道门缝，替自己偷半小时安静。',
+    },
+    {
+      type: BlockType.Paragraph,
+      content:
+        '==我爱热闹，也爱冷静；爱群居，也爱独处。像今晚上，一个人在苍茫月下，什么都可以想，什么都可以不想，便觉是个自由的人。==',
+    },
+    {
+      type: BlockType.Image,
+      content: tableSvgUri,
+      attributes: { src: tableSvgUri, alt: '月下荷塘的四个层次' },
+    },
+    {
+      type: BlockType.Paragraph,
+      content:
+        '真正安顿人心的，从来不是喧嚣的答案，而是月下这片刻的留白。',
+    },
+  ];
+
+  const page: PaginationDecision = {
+    pageIndex: 1,
+    blocks,
+    totalHeight: 0,
+    fillRatio: 0.86,
+    hasContinuation: true,
+    decision: 'keep',
+    reasons: [],
+  };
+
+  const sectionTitle = '《荷塘月色》：成年人深夜里的片刻自由';
+
+  const beforeContainer = document.createElement('div');
+  renderer.renderExportCard(beforeContainer, blocks, page, template, {
+    fontSize: 31,
+    chromeFontSize: 22,
+    sidePadding: 76,
+    sectionTitle,
+    user: {
+      avatar: '',
+      nickname: '经典精读',
+      handle: '@classics',
+      subtitle: '',
+      footer: '',
+      showHeader: true,
+      showFooter: true,
+      roundAvatar: true,
+      verifiedBadge: true,
+    },
+    theme: {
+      spacing: 22,
+    },
+  });
+
+  const editorialSettings = applyReadingRhythm(
+    {
+      ...structuredClone(DEFAULT_SETTINGS),
+      template: 'swiss-gallery',
+    },
+    'editorial'
+  );
+  const afterContainer = document.createElement('div');
+  renderer.renderExportCard(afterContainer, blocks, page, template, {
+    fontSize: editorialSettings.fontSize,
+    chromeFontSize: editorialSettings.chromeFontSize,
+    sidePadding: editorialSettings.sidePadding,
+    sectionTitle,
+    user: {
+      avatar: '',
+      nickname: '经典精读',
+      handle: '@classics',
+      subtitle: '',
+      footer: '',
+      showHeader: true,
+      showFooter: false,
+      roundAvatar: true,
+      verifiedBadge: true,
+    },
+    theme: {
+      spacing: editorialSettings.theme.spacing,
+      lineHeight: editorialSettings.theme.lineHeight,
+      letterSpacing: editorialSettings.theme.letterSpacing,
+    },
+  });
+
+  const beforeCardHtml = serializeWithShadowDom(beforeContainer.firstElementChild!);
+  const afterCardHtml = serializeWithShadowDom(afterContainer.firstElementChild!);
+
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Smart RED · Editorial Rhythm Compare (${escapeHtml(basename(outputHint))})</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 1180px;
+    height: 930px;
+    background: #141416;
+    color: #f3f4f6;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+  }
+  .canvas {
+    width: 1180px;
+    height: 930px;
+    padding: 26px 34px 24px;
+    display: flex;
+    flex-direction: column;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    color: #f8fafc;
+  }
+  .header p {
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    color: #9ca3af;
+  }
+  .columns {
+    display: flex;
+    gap: 32px;
+    margin-top: 18px;
+    justify-content: space-between;
+  }
+  .col {
+    width: 540px;
+    display: flex;
+    flex-direction: column;
+  }
+  .col-label {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    margin-bottom: 10px;
+  }
+  .col-label.before { color: #f59e0b; }
+  .col-label.after { color: #10b981; }
+  .card-viewport {
+    width: 540px;
+    height: 720px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.36);
+    position: relative;
+  }
+  .card-scale {
+    width: 1080px;
+    height: 1440px;
+    transform: scale(0.5);
+    transform-origin: top left;
+  }
+  .notes {
+    margin: 12px 0 0;
+    padding: 0 0 0 16px;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: #cbd5e1;
+  }
+  .notes li { margin: 2px 0; }
+
+  ${template.styles}
+
+  /* Left card faithfully illustrates the previous compact/footer/blue-badge defaults */
+  .before-slot .sr-swiss-gallery-card mark {
+    background: rgba(235, 198, 192, 0.62);
+    padding: 0.08em 0.14em;
+    margin: 0 -0.14em;
+    border-radius: 0;
+  }
+  .before-slot .sr-swiss-gallery-card .verified-badge circle {
+    fill: #1d9bf0;
+  }
+  .before-slot .sr-swiss-gallery-card .image-block img {
+    border: 2px solid #d4d8d6;
+    border-radius: 6px;
+    padding: 2px;
+  }
+  .after-slot .sr-swiss-gallery-card .image-block img {
+    border: 0;
+    border-radius: 6px;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="header">
+      <h1>Smart RED · 实图排版改前 vs 改后左右对比</h1>
+      <p>左图：默认紧凑参数 + 开启页脚 ｜ 右图：真实 renderExportCard 渲染（观点海报 38px/1.62/0.015em/段距34px/边距92px + 关闭页脚 + 荧光下衬高亮 + 强调色认证徽标 + 无框图片）</p>
+    </div>
+    <div class="columns">
+      <div class="col">
+        <div class="col-label before">BEFORE · 默认紧凑参数 + 开启页脚（含粉块高亮 + 蓝勾 + 框中框）</div>
+        <div class="card-viewport before-slot">
+          <div class="card-scale">${beforeCardHtml}</div>
+        </div>
+        <ul class="notes">
+          <li>底部「未完 · 接下页 02」占去约 60px，紧凑字号 31px / 边距 76px</li>
+          <li>多行 ==高亮== 呈实心块状、左边缘外凸，认证蓝勾 #1d9bf0 与朱红体系撞色</li>
+        </ul>
+      </div>
+      <div class="col">
+        <div class="col-label after">AFTER · 「观点海报」节奏 + 关闭页脚 + 荧光下衬高亮 + 强调色朱红徽标</div>
+        <div class="card-viewport after-slot">
+          <div class="card-scale">${afterCardHtml}</div>
+        </div>
+        <ul class="notes">
+          <li>一键关闭「显示页脚」，底部彻底清爽并多回收 60px 呼吸空间</li>
+          <li>「观点海报」38px / 0.015em 字距 / 92px 边距，下衬高亮零左轴外凸，表格无框</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  if (opts.rhythmCompareOut) {
+    const browser = findHeadlessBrowser();
+    if (!browser) {
+      throw new Error('Headless Edge/Chrome not found for --rhythm-compare.');
+    }
+    mkdirSync(dirname(opts.rhythmCompareOut), { recursive: true });
+    const tmpHtml = resolve(dirname(opts.rhythmCompareOut), '.rhythm-compare.tmp.html');
+    try {
+      writeFileSync(tmpHtml, buildRhythmCompareHtml(opts.rhythmCompareOut));
+      captureScreenshot(browser, tmpHtml, opts.rhythmCompareOut, 1180, 930);
+    } finally {
+      rmSync(tmpHtml, { force: true });
+    }
+    console.log(`Captured rhythm comparison ${opts.rhythmCompareOut}`);
+    return;
+  }
+
   const stylesPath = resolve('styles.css');
   if (!existsSync(stylesPath)) {
     throw new Error('styles.css not found. Run `bun run build` first.');

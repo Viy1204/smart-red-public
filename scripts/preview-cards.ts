@@ -332,8 +332,8 @@ const page2Blocks =
     : parsedBlocks;
 
 const SAMPLE_USER: Partial<TemplateUserInfo> = {
-  nickname: "Viy",
-  handle: "viy_notes",
+  nickname: "经典文库",
+  handle: "classics_notes",
   subtitle: "组织与 AI 落地观察",
   verifiedBadge: true,
   footer: "Smart RED",
@@ -1241,7 +1241,7 @@ const workbenchPayload = {
     coverSubtitle: COVER_SUBTITLE,
     coverTitleHtml: candidateCoverTitleHtml,
     articleHtml: candidateArticleHtml,
-    authorName: SAMPLE_USER.nickname || "Viy",
+    authorName: SAMPLE_USER.nickname || "经典文库",
     authorSubtitle: SAMPLE_USER.subtitle || "",
     authorHandle: SAMPLE_USER.handle || "",
     footerText: SAMPLE_USER.footer || "Smart RED",
