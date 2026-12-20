@@ -1,6 +1,9 @@
 // Shared CSS for the 3 cover layout modes: classic, poster, split.
 // Uses only concrete template custom properties (no color-mix, no transition: all).
 export const COVER_LAYOUT_STYLES = `
+.cover-title-line {
+  display: block;
+}
 .cover-series {
   font-family: var(--body-font);
   font-size: 24px;
@@ -50,7 +53,6 @@ export const COVER_LAYOUT_STYLES = `
 .sr-card.cover-layout-classic .cover-profile {
   justify-content: flex-start;
   padding-top: 24px;
-  border-top: 1px solid var(--rule);
 }
 
 /* --- poster (满幅海报大字) --- */
@@ -91,7 +93,6 @@ export const COVER_LAYOUT_STYLES = `
 }
 .sr-card.cover-layout-poster .cover-profile {
   padding-top: 24px;
-  border-top: 1px solid var(--rule);
   justify-content: flex-start;
 }
 
@@ -207,7 +208,6 @@ export const COVER_LAYOUT_STYLES = `
 .sr-card.cover-layout-split .cover-split-body .cover-profile {
   margin-top: auto;
   padding-top: 24px;
-  border-top: 1px solid var(--rule);
   justify-content: flex-start;
 }
 `;

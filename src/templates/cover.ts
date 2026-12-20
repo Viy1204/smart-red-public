@@ -21,12 +21,18 @@ export function resolveCoverLayout(
   return templateDefault ?? "classic";
 }
 
-// CJK glyphs are one em wide; latin letters, digits and spaces roughly half.
+const FULLWIDTH_OR_CJK_RE =
+  /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF，。！？：；、“”‘’（）【】《》—…]/;
+
+// CJK and fullwidth glyphs are one em wide; bold uppercase Latin is wider than
+// lowercase/digits, and spaces are narrower.
 function effectiveTitleLength(title: string): number {
-  return Array.from(title).reduce(
-    (sum, ch) => sum + (/[⺀-鿿豈-﫿＀-￯]/.test(ch) ? 1 : 0.55),
-    0
-  );
+  return Array.from(title).reduce((sum, ch) => {
+    if (FULLWIDTH_OR_CJK_RE.test(ch)) return sum + 1;
+    if (ch === " " || ch === "\t") return sum + 0.36;
+    if (/[A-Z]/.test(ch)) return sum + 0.72;
+    return sum + 0.58;
+  }, 0);
 }
 
 // Split at word boundaries so a cover title does not break inside a Chinese
@@ -94,7 +100,25 @@ export function coverTitleLines(title: string, availWidth = 920): string[] {
       lines[index + 1] = last + lines[index + 1];
     }
   }
-  return lines.filter((line) => line.length > 0);
+  const nonEmpty = lines.filter((line) => line.length > 0);
+  // Avoid leaving a 1-character orphan line when an adjacent line can donate one char.
+  for (let index = nonEmpty.length - 1; index > 0; index -= 1) {
+    if (nonEmpty[index].trim().length === 1 && nonEmpty[index - 1].length > 2) {
+      const donor = nonEmpty[index - 1];
+      const moved = donor.slice(-1);
+      nonEmpty[index - 1] = donor.slice(0, -1).trimEnd();
+      nonEmpty[index] = moved + nonEmpty[index];
+    }
+  }
+  for (let index = 0; index < nonEmpty.length - 1; index += 1) {
+    if (nonEmpty[index].trim().length === 1 && nonEmpty[index + 1].length > 2) {
+      const donor = nonEmpty[index + 1];
+      const moved = donor[0];
+      nonEmpty[index] = nonEmpty[index] + moved;
+      nonEmpty[index + 1] = donor.slice(1).trimStart();
+    }
+  }
+  return nonEmpty.filter((line) => line.length > 0);
 }
 
 // Formula-first size so headless environments (happy-dom measures 0) and the
@@ -127,13 +151,31 @@ export function fitCoverTitle(
   const seeded = parseFloat(titleEl.style.fontSize);
   const ceiling = Math.min(maxPx, Number.isFinite(seeded) && seeded > 0 ? seeded : maxPx);
   const maxTitleHeight = boxHeight * 0.62;
+  const lineEls = Array.from(titleEl.querySelectorAll<HTMLElement>(".cover-title-line"));
+  const linesFitWithoutWrap = (): boolean => {
+    if (lineEls.length === 0) return true;
+    const prevWhiteSpaces = lineEls.map((lineEl) => lineEl.style.whiteSpace);
+    try {
+      for (const lineEl of lineEls) {
+        lineEl.style.whiteSpace = "nowrap";
+      }
+      return lineEls.every((lineEl) => lineEl.scrollWidth <= boxWidth + 1);
+    } finally {
+      lineEls.forEach((lineEl, index) => {
+        lineEl.style.whiteSpace = prevWhiteSpaces[index];
+      });
+    }
+  };
   const fits = (fontSize: number): boolean => {
     titleEl.style.fontSize = `${fontSize}px`;
-    return titleEl.scrollHeight <= maxTitleHeight && titleEl.scrollWidth <= boxWidth;
+    if (titleEl.scrollHeight > maxTitleHeight || titleEl.scrollWidth > boxWidth) {
+      return false;
+    }
+    return linesFitWithoutWrap();
   };
 
   if (fits(ceiling)) return;
-  if (!fits(minPx)) return; // keep the floor; line-clamp guards the overflow
+  if (!fits(minPx)) return; // keep the floor; allow normal wrapping at minPx
   let lo = minPx;
   let hi = ceiling;
   while (hi - lo > 2) {
@@ -184,14 +226,10 @@ export function layoutTitleCover(el: HTMLElement, ctx: CoverRenderContext): void
     typeof ctx.sidePadding === "number" && ctx.sidePadding > 0
       ? Math.max(320, 1080 - 2 * ctx.sidePadding)
       : defaultAvailWidth;
-  const baseFontSize = coverTitleFontSize(title, availWidth);
-  const fontSize =
-    layout === "poster"
-      ? Math.min(COVER_TITLE_MAX_PX, Math.round(baseFontSize * 1.12))
-      : baseFontSize;
+  const fontSize = coverTitleFontSize(title, availWidth);
   const titleHtml = coverTitleLines(title, availWidth)
-    .map((line) => escapeHtml(line))
-    .join("<br />");
+    .map((line) => `<span class="cover-title-line">${escapeHtml(line)}</span>`)
+    .join("");
   const series = (ctx.series || "").trim();
   const subtitle = (ctx.subtitle || "").trim();
   const seriesHtml = series ? `<div class="cover-series">${escapeHtml(series)}</div>` : "";

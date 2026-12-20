@@ -41,6 +41,7 @@ describe("resolveCoverLayout", () => {
 describe("COVER_LAYOUT_STYLES", () => {
   test("defines scoped rules for all cover layouts and elements without banned CSS", () => {
     for (const selector of [
+      ".cover-title-line",
       ".cover-series",
       ".cover-subtitle",
       ".cover-layout-classic",
@@ -54,6 +55,19 @@ describe("COVER_LAYOUT_STYLES", () => {
     }
     expect(COVER_LAYOUT_STYLES).not.toContain("color-mix(");
     expect(COVER_LAYOUT_STYLES).not.toContain("transition: all");
+    expect(COVER_LAYOUT_STYLES).toMatch(/\.cover-title-line\s*\{[^}]*display\s*:\s*block\b/);
+  });
+
+  test("does not add border-top above .cover-profile", () => {
+    const blocks = [...COVER_LAYOUT_STYLES.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+      selector: m[1].trim(),
+      body: m[2],
+    }));
+    const profileBlocks = blocks.filter((b) => b.selector.includes(".cover-profile"));
+    expect(profileBlocks.length).toBeGreaterThanOrEqual(3);
+    for (const block of profileBlocks) {
+      expect(block.body).not.toMatch(/border-top\s*:/);
+    }
   });
 
   test("avoids negative letter-spacing on .cover-title and full-width .cover-underline", () => {
@@ -62,7 +76,12 @@ describe("COVER_LAYOUT_STYLES", () => {
       body: m[2],
     }));
 
-    const coverTitleBlocks = blocks.filter((b) => b.selector.includes(".cover-title") && !b.selector.includes(".cover-title-box"));
+    const coverTitleBlocks = blocks.filter(
+      (b) =>
+        b.selector.includes(".cover-title") &&
+        !b.selector.includes(".cover-title-box") &&
+        !b.selector.includes(".cover-title-line")
+    );
     expect(coverTitleBlocks.length).toBeGreaterThanOrEqual(4);
     for (const block of coverTitleBlocks) {
       expect(block.body).not.toMatch(/letter-spacing\s*:\s*-/);
@@ -285,6 +304,16 @@ describe("flagship template cover CSS isolation", () => {
       ];
       for (const match of coverTitleMatches) {
         expect(match[1]).not.toMatch(/letter-spacing\s*:\s*-/);
+      }
+
+      const coverProfileMatches = [
+        ...ownCss.matchAll(
+          new RegExp(`\\.${template.cardClassName}\\.is-cover\\s+\\.cover-profile\\s*\\{([^}]*)\\}`, "g")
+        ),
+      ];
+      expect(coverProfileMatches.length).toBeGreaterThanOrEqual(1);
+      for (const match of coverProfileMatches) {
+        expect(match[1]).not.toMatch(/border-top\s*:/);
       }
     }
 

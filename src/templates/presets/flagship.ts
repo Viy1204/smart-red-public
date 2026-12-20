@@ -263,7 +263,6 @@ function buildFlagshipBodyCss(cls: string): string {
 }
 .${cls}.is-cover .cover-profile {
   padding-top: 24px;
-  border-top: 1px solid var(--cover-rule);
   gap: 20px;
 }
 .${cls}.is-cover .cover-profile-name {
