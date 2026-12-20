@@ -17,6 +17,8 @@ code {
   background: var(--inline-code-bg);
   color: var(--accent);
 }
+.sr-card.is-quote-card .article-flow { display: flex; flex-direction: column; justify-content: center; padding: 80px 72px; }
+.sr-card.is-quote-card blockquote { font-size: clamp(44px, 1.48em, 56px); line-height: 1.5; border: 0; border-left: 6px solid var(--accent); background: transparent; padding: 12px 0 12px 36px; margin: 0; }
 .article-flow {
   position: relative;
   z-index: 2;

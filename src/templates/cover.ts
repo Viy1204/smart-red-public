@@ -27,6 +27,8 @@ const FULLWIDTH_OR_CJK_RE =
 
 // CJK and fullwidth glyphs are one em wide; bold uppercase Latin is wider than
 // lowercase/digits, and spaces are narrower.
+function stripHighlightMarkers(title: string): string { return title.replace(/==/g, ""); }
+
 function effectiveTitleLength(title: string): number {
   return Array.from(title).reduce((sum, ch) => {
     if (FULLWIDTH_OR_CJK_RE.test(ch)) return sum + 1;
@@ -57,7 +59,7 @@ const forbiddenLineStart = /^[，。！？：；、）】」』”’…—的�
 const forbiddenLineEnd = /[（【「『“‘]$/;
 
 export function coverTitleLines(title: string, availWidth = 920): string[] {
-  const text = title.trim();
+  const text = stripHighlightMarkers(title).trim();
   if (!text) return [""];
   const total = Math.max(1, effectiveTitleLength(text));
   const fontSize = coverTitleFontSize(text, availWidth);
@@ -126,7 +128,7 @@ export function coverTitleLines(title: string, availWidth = 920): string[] {
 // pre-fit first paint both land near the final value; fitCoverTitle only
 // shrinks from here against real DOM metrics.
 export function coverTitleFontSize(title: string, availWidth = 920): number {
-  const len = Math.max(1, effectiveTitleLength(title));
+  const len = Math.max(1, effectiveTitleLength(stripHighlightMarkers(title)));
   // Budget up to 3 wrapped lines; per-line chars drive the size so the value
   // is monotonically non-increasing in title length (no jumps at row breaks).
   // The 0.9 factor leaves side breathing room instead of edge-to-edge type.
@@ -239,9 +241,11 @@ export function layoutTitleCover(el: HTMLElement, ctx: CoverRenderContext): void
       ? Math.max(320, 1080 - 2 * ctx.sidePadding)
       : defaultAvailWidth;
   const fontSize = coverTitleFontSize(title, availWidth);
-  const titleHtml = coverTitleLines(title, availWidth)
-    .map((line) => `<span class="cover-title-line">${escapeHtml(line)}</span>`)
-    .join("");
+  const plainTitle = stripHighlightMarkers(title);
+  const ranges: Array<[number, number]> = []; let m: RegExpExecArray | null; const re = /==(.*?)==/g;
+  while ((m = re.exec(title))) { const start = title.slice(0, m.index).replace(/==/g, "").length; ranges.push([start, start + m[1].length]); }
+  let cursor = 0;
+  const titleHtml = coverTitleLines(plainTitle, availWidth).map((line) => { const start = cursor; cursor += line.length; let out = ""; let open = false; for (let i=0;i<line.length;i++) { const hi=ranges.some(([a,b])=>start+i>=a&&start+i<b); if (hi&&!open) { out += '<mark class="cover-highlight">'; open=true; } if (!hi&&open) { out += '</mark>'; open=false; } out += escapeHtml(line[i]); } if(open) out += '</mark>'; return `<span class="cover-title-line">${out}</span>`; }).join("");
   const series = (ctx.series || "").trim();
   const subtitle = (ctx.subtitle || "").trim();
   const seriesHtml = series ? `<div class="cover-series">${escapeHtml(series)}</div>` : "";
