@@ -16,7 +16,6 @@ import {
   type TemplateId,
 } from "./utils";
 import { HEADER_RESERVE_BASE_PX, FOOTER_CONTENT_RESERVE_PX } from "../template-renderer";
-import { FRESH_DESIGN, DEFAULT_FRESH_READING, freshHeadingSizes } from "../typography";
 import { BASE_STYLES } from "./base-styles";
 import {
   swissGalleryTemplate,
@@ -1824,183 +1823,10 @@ export const dossierTemplate = makeTemplate({
 `,
 });
 
-const freshSizes = freshHeadingSizes(DEFAULT_FRESH_READING.fontSize);
-
-export const freshEditorialTemplate = makeTemplate({
-  name: "fresh-editorial",
-  displayName: "清爽编辑版",
-  description: "冷浅灰正文与青灰封面，阅读档位可切换。",
-  category: "featured",
-  paletteMode: "semantic",
-  typographyMode: "scaled",
-  defaultCoverLayout: "classic",
-  className: "sr-fresh-editorial-card",
-  padding: FRESH_DESIGN.padding,
-  baseFontSize: DEFAULT_FRESH_READING.fontSize,
-  lineHeightRatio: FRESH_DESIGN.lineHeight,
-  backgroundColor: FRESH_DESIGN.paper,
-  headerReserveMinPx: 72,
-  chrome: { eyebrow: "阅读手记", volume: "Smart RED" },
-  vars: `
-    --paper: ${FRESH_DESIGN.paper};
-    --cover-paper: ${FRESH_DESIGN.coverPaper};
-    --heading: ${FRESH_DESIGN.body};
-    --body: ${FRESH_DESIGN.body};
-    --muted: ${FRESH_DESIGN.muted};
-    --accent: ${FRESH_DESIGN.accent};
-    --accent-soft: ${FRESH_DESIGN.highlight};
-    --strong-color: ${FRESH_DESIGN.strong};
-    --highlight-color: ${FRESH_DESIGN.highlight};
-    --rule: ${FRESH_DESIGN.rule};
-    --hairline: ${FRESH_DESIGN.rule};
-    --chrome: ${FRESH_DESIGN.muted};
-    --quote: ${FRESH_DESIGN.strong};
-    --quote-bg: transparent;
-    --inline-code-bg: ${FRESH_DESIGN.highlight};
-    --code-bg: ${FRESH_DESIGN.body};
-    --code: ${FRESH_DESIGN.paper};
-    --table-head: ${FRESH_DESIGN.highlight};
-    --image-bg: ${FRESH_DESIGN.coverPaper};
-    --display: ${FRESH_DESIGN.displayFont};
-    --body-font: ${FRESH_DESIGN.bodyFont};
-    --caption: ${FRESH_DESIGN.bodyFont};
-    --h1: ${freshSizes[0]}px;
-    --h2: ${freshSizes[1]}px;
-    --h3: ${freshSizes[2]}px;
-    --h4: ${freshSizes[3]}px;
-    --quote-size: 1em;
-    --para-gap: ${DEFAULT_FRESH_READING.spacing}px;
-    --chrome-size: ${DEFAULT_FRESH_READING.chromeFontSize}px;
-    --chrome-transform: none;
-    --space-1: 8px;
-    --space-2: 16px;
-    --space-3: 24px;
-    --space-4: 32px;
-    --space-5: 48px;
-    --space-6: 64px;
-  `,
-  extras: `
-.sr-fresh-editorial-card {
-  display: flex;
-  flex-direction: column;
-  padding: var(--pad) var(--pad-x, var(--pad));
-  padding-top: calc(var(--pad) + var(--top-safe, 0px));
-  overflow-wrap: anywhere;
-}
-.sr-fresh-editorial-card::before,
-.sr-fresh-editorial-card::after { content: none; }
-.sr-fresh-editorial-card .article-flow {
-  order: 1;
-  flex: 1 1 0;
-  min-height: 0;
-  height: auto;
-}
-.sr-fresh-editorial-card .card-chrome {
-  position: static;
-  flex: none;
-  min-width: 0;
-  text-transform: none;
-}
-.sr-fresh-editorial-card .card-chrome.top {
-  order: 0;
-  min-height: var(--header-reserve);
-  align-items: flex-start;
-  padding-bottom: var(--space-2);
-  border-bottom: none;
-  line-height: 1.25;
-}
-.sr-fresh-editorial-card .card-chrome.bottom {
-  order: 2;
-  min-height: var(--footer-reserve);
-  padding-top: var(--space-1);
-  gap: var(--space-3);
-}
-.sr-fresh-editorial-card .article-title-chrome { max-width: 52%; }
-.sr-fresh-editorial-card .article-flow h1,
-.sr-fresh-editorial-card h2 {
-  font-weight: 700;
-  line-height: ${FRESH_DESIGN.headingLineHeight};
-  margin: 1.05em 0 0.55em;
-  text-wrap: balance;
-}
-.sr-fresh-editorial-card h3,
-.sr-fresh-editorial-card h4,
-.sr-fresh-editorial-card h5,
-.sr-fresh-editorial-card h6 {
-  line-height: ${FRESH_DESIGN.headingLineHeight};
-  font-weight: 700;
-  margin: 0.85em 0 0.45em;
-}
-.sr-fresh-editorial-card .article-flow > :first-child { margin-top: 0; }
-.sr-fresh-editorial-card p { text-align: left; }
-.sr-fresh-editorial-card strong { font-weight: 700; }
-.sr-fresh-editorial-card mark { box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.sr-fresh-editorial-card li { margin-bottom: 0.4em; padding-left: 1.15em; }
-.sr-fresh-editorial-card ul li::before {
-  width: 0.2em;
-  height: 0.2em;
-  top: 0.78em;
-  left: 0.36em;
-  border-radius: 50%;
-}
-.sr-fresh-editorial-card ol li::before { font-size: 0.56em; top: 0.35em; }
-.sr-fresh-editorial-card .task-item { padding-left: 0; gap: 0.5em; }
-.sr-fresh-editorial-card .task-item > span { display: block; }
-.sr-fresh-editorial-card .task-box { margin-top: 0.4em; }
-.sr-fresh-editorial-card blockquote {
-  font-family: var(--body-font);
-  font-size: var(--quote-size);
-  line-height: ${FRESH_DESIGN.lineHeight};
-  margin: 0.8em 0;
-  padding: 0.65em 0.9em;
-  border: 0;
-  border-left: 4px solid var(--accent);
-  background: rgba(49, 92, 103, 0.055);
-}
-.sr-fresh-editorial-card table { font-size: 0.78em; line-height: 1.5; }
-.sr-fresh-editorial-card th,
-.sr-fresh-editorial-card td { padding: 0.5em 0.55em; overflow-wrap: anywhere; }
-.sr-fresh-editorial-card th { background: var(--accent-soft); }
-.sr-fresh-editorial-card .code-block pre { font-size: 0.76em; }
-.sr-fresh-editorial-card .image-block figcaption,
-.sr-fresh-editorial-card .code-block figcaption { font-size: var(--chrome-size); }
-.sr-fresh-editorial-card.is-cover {
-  padding-top: calc(var(--pad) + var(--header-reserve));
-  padding-bottom: calc(var(--pad) + var(--footer-reserve));
-}
-.sr-fresh-editorial-card .cover-flow {
-  flex: 1 1 0;
-  min-height: 0;
-  height: auto;
-}
-.sr-fresh-editorial-card .cover-title-box { padding-bottom: var(--space-4); }
-.sr-fresh-editorial-card .cover-title {
-  display: block;
-  overflow: visible;
-  -webkit-line-clamp: unset;
-  margin: 0;
-  font-weight: 700;
-  line-height: ${FRESH_DESIGN.headingLineHeight};
-  letter-spacing: 0;
-  overflow-wrap: anywhere;
-}
-.sr-fresh-editorial-card .cover-underline {
-  width: 120px;
-  height: var(--space-1);
-  margin-top: var(--space-4);
-}
-.sr-fresh-editorial-card .cover-profile { gap: var(--space-3); }
-.sr-fresh-editorial-card .cover-profile-name { font-size: 36px; }
-.sr-fresh-editorial-card .cover-profile-handle { font-size: var(--chrome-size); }
-.sr-fresh-editorial-card .cover-profile-copy { overflow-wrap: anywhere; }
-`,
-});
-
 export const templates = [
   swissGalleryTemplate,
   chromaticPosterTemplate,
   inkEditorialTemplate,
-  freshEditorialTemplate,
   dataBriefTemplate,
   letterTemplate,
   dossierTemplate,
@@ -2031,7 +1857,6 @@ export const templateMap: Record<TemplateId, Template> = {
   "swiss-gallery": swissGalleryTemplate,
   "chromatic-poster": chromaticPosterTemplate,
   "ink-editorial": inkEditorialTemplate,
-  "fresh-editorial": freshEditorialTemplate,
   "data-brief": dataBriefTemplate,
   letter: letterTemplate,
   dossier: dossierTemplate,
@@ -2059,5 +1884,5 @@ export const templateMap: Record<TemplateId, Template> = {
 };
 
 export function getTemplate(id: string | undefined): Template {
-  return templateMap[(id as TemplateId) || "fresh-editorial"] || freshEditorialTemplate;
+  return templateMap[(id as TemplateId) || "swiss-gallery"] || swissGalleryTemplate;
 }

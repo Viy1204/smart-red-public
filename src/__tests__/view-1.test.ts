@@ -160,9 +160,9 @@ describe('RedView', () => {
     increase.click();
     await new Promise((r) => setTimeout(r, 0));
 
-    expect((view as any).pluginSettings.freshReading.fontSize).toBe(DEFAULT_SETTINGS.freshReading.fontSize + 1);
-    expect(savedSettings.freshReading.fontSize).toBe(DEFAULT_SETTINGS.freshReading.fontSize + 1);
-    expect(view.containerEl.querySelector('.smart-red-font-size-label')?.textContent).toBe('41px');
+    expect((view as any).pluginSettings.fontSize).toBe(DEFAULT_SETTINGS.fontSize + 1);
+    expect(savedSettings.fontSize).toBe(DEFAULT_SETTINGS.fontSize + 1);
+    expect(view.containerEl.querySelector('.smart-red-font-size-label')?.textContent).toBe('32px');
 
     const chromeButtons = Array.from(
       view.containerEl.querySelectorAll('.smart-red-chrome-step-btn')
@@ -171,20 +171,21 @@ describe('RedView', () => {
     chromeIncrease.click();
     await new Promise((r) => setTimeout(r, 0));
 
-    expect((view as any).pluginSettings.freshReading.chromeFontSize).toBe(DEFAULT_SETTINGS.freshReading.chromeFontSize + 1);
-    expect(savedSettings.freshReading.chromeFontSize).toBe(DEFAULT_SETTINGS.freshReading.chromeFontSize + 1);
-    expect(view.containerEl.querySelector('.smart-red-chrome-size-label')?.textContent).toBe('29px');
+    expect((view as any).pluginSettings.chromeFontSize).toBe(DEFAULT_SETTINGS.chromeFontSize + 1);
+    expect(savedSettings.chromeFontSize).toBe(DEFAULT_SETTINGS.chromeFontSize + 1);
+    expect(view.containerEl.querySelector('.smart-red-chrome-size-label')?.textContent).toBe('23px');
 
     const select = view.containerEl.querySelector('.smart-red-font-select') as HTMLSelectElement;
     expect(select.options.length).toBeGreaterThanOrEqual(9);
     expect(Array.from(select.options).map((option) => option.textContent)).toContain('霞鹜文楷');
+    expect(view.containerEl.querySelector('.smart-red-reading-select')).toBeNull();
 
     select.value = select.options[1].value;
     select.dispatchEvent(new (select.ownerDocument.defaultView as any).Event('change'));
     await new Promise((r) => setTimeout(r, 0));
 
-    expect((view as any).pluginSettings.freshReading.bodyFontFamily).toBe(select.options[1].value);
-    expect(savedSettings.freshReading.bodyFontFamily).toBe(select.options[1].value);
+    expect((view as any).pluginSettings.theme.fontFamily).toBe(select.options[1].value);
+    expect(savedSettings.theme.fontFamily).toBe(select.options[1].value);
   });
 
   test('extracts H1 as document title and falls back to file name', () => {

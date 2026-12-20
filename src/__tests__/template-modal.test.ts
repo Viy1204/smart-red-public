@@ -49,17 +49,17 @@ afterEach(() => {
 });
 
 describe("extractTemplatePreviewColors", () => {
-  test("extracts paper, cover-paper, heading, body, accent, rule and serif feel", () => {
-    const fresh = getTemplate("fresh-editorial");
-    const colors = extractTemplatePreviewColors(fresh);
+  test("extracts paper, cover-paper, heading, body, accent, rule and sans feel", () => {
+    const swiss = getTemplate("swiss-gallery");
+    const colors = extractTemplatePreviewColors(swiss);
 
-    expect(colors.paper).toBe("#F6F7F9");
-    expect(colors.coverPaper).toBe("#DDE8EA");
-    expect(colors.heading).toBe("#23262B");
-    expect(colors.body).toBe("#23262B");
-    expect(colors.accent).toBe("#315C67");
-    expect(colors.rule).toBe("#BCCBCF");
-    expect(colors.displaySerif).toBe(true);
+    expect(colors.paper).toBe("#FAFBFD");
+    expect(colors.coverPaper).toBe("#F3F5F8");
+    expect(colors.heading).toBe("#171A1F");
+    expect(colors.body).toBe("#171A1F");
+    expect(colors.accent).toBe("#C83E2B");
+    expect(colors.rule).toBe("#D4DAE3");
+    expect(colors.displaySerif).toBe(false);
   });
 
   test("extracts dark template colors accurately", () => {
@@ -120,7 +120,7 @@ describe("TemplateModal", () => {
   });
 
   test("opens on 精选推荐 when the current template is featured, and still shows all in 全部", () => {
-    const modal = openModal("fresh-editorial");
+    const modal = openModal("swiss-gallery");
     const featuredTemplates = templates.filter((t) => t.category === "featured");
 
     expect(segmentButton(modal, "精选推荐").getAttribute("aria-pressed")).toBe("true");
@@ -180,28 +180,28 @@ describe("TemplateModal", () => {
 
   test("renders decorative mini-card preview with extracted real colors", () => {
     const modal = openModal("editorial");
-    const fresh = getTemplate("fresh-editorial");
-    const freshCard = cardButton(modal, fresh.displayName);
-    const freshThumb = freshCard.querySelector<HTMLElement>(
+    const swiss = getTemplate("swiss-gallery");
+    const swissCard = cardButton(modal, swiss.displayName);
+    const swissThumb = swissCard.querySelector<HTMLElement>(
       '.smart-red-template-thumb[aria-hidden="true"]'
     );
 
-    expect(freshThumb).not.toBeNull();
-    expect(freshThumb!.textContent).toBe("");
-    expect(freshThumb!.getAttribute("data-display-style")).toBe("serif");
-    expect(freshThumb!.style.backgroundColor).toBeTruthy();
-    expect(freshThumb!.style.borderColor).toBeTruthy();
+    expect(swissThumb).not.toBeNull();
+    expect(swissThumb!.textContent).toBe("");
+    expect(swissThumb!.getAttribute("data-display-style")).toBe("sans");
+    expect(swissThumb!.style.backgroundColor).toBeTruthy();
+    expect(swissThumb!.style.borderColor).toBeTruthy();
 
-    const header = freshThumb!.querySelector<HTMLElement>(".smart-red-template-thumb-header");
-    const rule = freshThumb!.querySelector<HTMLElement>(".smart-red-template-thumb-rule");
-    const heading = freshThumb!.querySelector<HTMLElement>(".smart-red-template-thumb-heading");
-    const linePrimary = freshThumb!.querySelector<HTMLElement>(
+    const header = swissThumb!.querySelector<HTMLElement>(".smart-red-template-thumb-header");
+    const rule = swissThumb!.querySelector<HTMLElement>(".smart-red-template-thumb-rule");
+    const heading = swissThumb!.querySelector<HTMLElement>(".smart-red-template-thumb-heading");
+    const linePrimary = swissThumb!.querySelector<HTMLElement>(
       ".smart-red-template-thumb-line.is-primary"
     );
-    const lineSecondary = freshThumb!.querySelector<HTMLElement>(
+    const lineSecondary = swissThumb!.querySelector<HTMLElement>(
       ".smart-red-template-thumb-line.is-secondary"
     );
-    const accent = freshThumb!.querySelector<HTMLElement>(".smart-red-template-thumb-accent");
+    const accent = swissThumb!.querySelector<HTMLElement>(".smart-red-template-thumb-accent");
 
     expect(header).not.toBeNull();
     expect(header!.style.backgroundColor).toBeTruthy();
@@ -211,11 +211,11 @@ describe("TemplateModal", () => {
     expect(lineSecondary!.style.backgroundColor).toBeTruthy();
     expect(accent!.style.backgroundColor).toBeTruthy();
 
-    expect(freshCard.querySelector(".smart-red-template-name")?.textContent).toBe(
-      fresh.displayName
+    expect(swissCard.querySelector(".smart-red-template-name")?.textContent).toBe(
+      swiss.displayName
     );
-    expect(freshCard.querySelector(".smart-red-template-desc")?.textContent).toBe(
-      fresh.description
+    expect(swissCard.querySelector(".smart-red-template-desc")?.textContent).toBe(
+      swiss.description
     );
   });
 

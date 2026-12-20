@@ -52,9 +52,6 @@ const { renderBlocks, renderInlineMarkdown, coverTitleLines, escapeHtml } = awai
   "../src/templates/utils"
 );
 const { computeHeaderReserve, CARD_WIDTH, CARD_HEIGHT } = await import("../src/template-renderer");
-const { FRESH_DESIGN, FRESH_TEMPLATE_ID, DEFAULT_FRESH_READING, freshHeadingSizes } = await import(
-  "../src/typography"
-);
 const { BlockType } = await import("../src/types");
 
 import type { SemanticBlock } from "../src/types";
@@ -1113,9 +1110,8 @@ function renderRealCard(
 ): string {
   const el = doc.createElement("div") as unknown as HTMLElement;
   el.className = template.cardClassName;
-  const isFresh = template.name === FRESH_TEMPLATE_ID;
-  const fontSize = isFresh ? DEFAULT_FRESH_READING.fontSize : template.baseFontSize;
-  const chromeFontSize = isFresh ? DEFAULT_FRESH_READING.chromeFontSize : 22;
+  const fontSize = template.baseFontSize;
+  const chromeFontSize = 22;
 
   el.style.width = `${CARD_WIDTH}px`;
   el.style.height = `${CARD_HEIGHT}px`;
@@ -1123,25 +1119,9 @@ function renderRealCard(
   el.style.overflow = "hidden";
   el.style.position = "relative";
 
-  if (isFresh) {
-    const sizes = freshHeadingSizes(fontSize);
-    el.style.setProperty("--h1", `${sizes[0]}px`);
-    el.style.setProperty("--h2", `${sizes[1]}px`);
-    el.style.setProperty("--h3", `${sizes[2]}px`);
-    el.style.setProperty("--h4", `${sizes[3]}px`);
-    el.style.setProperty("--chrome-size", `${chromeFontSize}px`);
-    el.style.fontSize = `${fontSize}px`;
-  }
-
   if (mode === "cover") {
     el.style.setProperty("--header-reserve", "24px");
     el.style.setProperty("--footer-reserve", "110px");
-    if (isFresh) {
-      el.classList.add("is-cover");
-      el.style.backgroundColor = FRESH_DESIGN.coverPaper;
-      el.style.setProperty("--paper", FRESH_DESIGN.coverPaper);
-      el.style.setProperty("--cover-paper", FRESH_DESIGN.coverPaper);
-    }
     template.layoutCover(el, {
       title: COVER_TITLE,
       showAuthor: true,
@@ -2362,27 +2342,18 @@ html, body {
       "--code-bg", "--code", "--image-bg", "--h1-color", "--h2-color", "--h3-color"
     ];
 
-    [mount.coverCard, mount.contentCard].forEach((card, idx) => {
+    [mount.coverCard, mount.contentCard].forEach((card) => {
       if (!card) return;
-      const isCover = idx === 0;
       resetKeys.forEach((k) => card.style.removeProperty(k));
       card.style.removeProperty("background-color");
 
       if (isDefault) {
-        if (isCover && tpl.id === "fresh-editorial") {
-          card.style.setProperty("--paper", "#DDE8EA");
-          card.style.setProperty("--cover-paper", "#DDE8EA");
-          card.style.backgroundColor = "#DDE8EA";
-        }
         return;
       }
 
       if (tokens) {
         Object.entries(tokens).forEach(([k, v]) => card.style.setProperty(k, v));
-        if (isCover && tpl.id === "fresh-editorial" && tokens["--cover-paper"]) {
-          card.style.setProperty("--paper", tokens["--cover-paper"]);
-          card.style.backgroundColor = tokens["--cover-paper"];
-        } else if (tokens["--paper"]) {
+        if (tokens["--paper"]) {
           card.style.backgroundColor = tokens["--paper"];
         }
       }
