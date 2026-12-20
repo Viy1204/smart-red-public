@@ -2,7 +2,7 @@ import { App, PluginSettingTab, Setting } from 'obsidian';
 import type SmartRedPlugin from './main';
 import { getTemplate, templates } from './templates/gallery';
 import type { TemplateId } from './templates/utils';
-import type { BrandPreset } from './types';
+import type { BrandPreset } from './presets';
 import type { WeChatSettings } from './wechat-compiler';
 import type {
   CoverLayoutSetting,
