@@ -49,9 +49,13 @@ import { compileWeChatArticle, type WeChatCompileResult } from './wechat-compile
 import { WeChatInspectorModal } from './wechat-inspector-modal';
 
 import {
+  READING_RHYTHMS,
+  applyReadingRhythm,
+  detectReadingRhythm,
   getActiveTypography,
   scaledHeadingSizes,
   usesOwnPalette,
+  type ReadingRhythmId,
 } from './typography';
 
 export const VIEW_TYPE_SMART_RED = 'smart-red-preview';
@@ -179,12 +183,14 @@ export class RedView extends ItemView {
   private wechatOnlyEls: HTMLElement[] = [];
   private coverEnabledSwitch: HTMLButtonElement | null = null;
   private coverLayoutSegEl: HTMLElement | null = null;
+  private rhythmSegEl: HTMLElement | null = null;
   private fontSizeLabel: HTMLElement | null = null;
   private fontSizeSlider: HTMLInputElement | null = null;
   private chromeSizeLabel: HTMLElement | null = null;
   private sidePaddingLabel: HTMLElement | null = null;
   private sidePaddingSlider: HTMLInputElement | null = null;
-  private cleanHeaderSwitch: HTMLButtonElement | null = null;
+  private showHeaderSwitch: HTMLButtonElement | null = null;
+  private showFooterSwitch: HTMLButtonElement | null = null;
   private fontFamilySelect: HTMLSelectElement | null = null;
   private wechatFsLabel: HTMLElement | null = null;
   private wechatFsSlider: HTMLInputElement | null = null;
@@ -853,11 +859,32 @@ export class RedView extends ItemView {
       });
     }
 
-    // Section 4: XHS typography sliders & clean header (XHS ONLY)
+    // Section 4: XHS reading rhythm, typography sliders & header/footer switches (XHS ONLY)
     const xhsTypoSection = this.stylePopoverEl.createEl('div', {
       cls: 'smart-red-style-section smart-red-xhs-only',
     });
     this.xhsOnlyEls.push(xhsTypoSection);
+
+    const rhythmHead = xhsTypoSection.createEl('div', { cls: 'smart-red-style-section-head' });
+    rhythmHead.createEl('span', { cls: 'smart-red-popover-section-label', text: '阅读节奏' });
+    this.rhythmSegEl = xhsTypoSection.createEl('div', {
+      cls: 'smart-red-segmented smart-red-rhythm-seg',
+      attr: { role: 'group', 'aria-label': '阅读节奏' },
+    });
+    for (const rhythm of READING_RHYTHMS) {
+      const btn = this.rhythmSegEl.createEl('button', {
+        cls: 'smart-red-seg-btn',
+        text: rhythm.label,
+        attr: {
+          type: 'button',
+          'data-rhythm-id': rhythm.id,
+          title: `${rhythm.desc}（${rhythm.fontSize}px · 行高${rhythm.lineHeight} · 边距${rhythm.sidePadding}px）`,
+        },
+      });
+      btn.addEventListener('click', () => {
+        void this.applyRhythm(rhythm.id);
+      });
+    }
 
     const fontSliderRow = xhsTypoSection.createEl('div', { cls: 'smart-red-slider-row' });
     const fontSliderHead = fontSliderRow.createEl('div', { cls: 'smart-red-slider-head' });
@@ -907,17 +934,35 @@ export class RedView extends ItemView {
     this.sidePaddingSlider.addEventListener('input', onSideSliderChange);
     this.sidePaddingSlider.addEventListener('change', onSideSliderChange);
 
-    const cleanHeaderRow = xhsTypoSection.createEl('div', { cls: 'smart-red-switch-row' });
-    cleanHeaderRow.createEl('span', {
-      cls: 'smart-red-switch-label',
-      text: '极简页眉（隐藏内页顶栏文字）',
-    });
-    this.cleanHeaderSwitch = cleanHeaderRow.createEl('button', {
-      cls: 'smart-red-switch smart-red-clean-header-switch',
-      attr: { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': '极简页眉' },
+    const chromeSwitchGrid = xhsTypoSection.createEl('div', { cls: 'smart-red-switch-grid' });
+
+    const showHeaderCell = chromeSwitchGrid.createEl('div', { cls: 'smart-red-switch-cell' });
+    showHeaderCell.createEl('span', { cls: 'smart-red-switch-label', text: '显示页眉' });
+    this.showHeaderSwitch = showHeaderCell.createEl('button', {
+      cls: 'smart-red-switch smart-red-show-header-switch',
+      attr: { type: 'button', role: 'switch', 'aria-checked': 'true', 'aria-label': '显示页眉' },
     }) as HTMLButtonElement;
-    this.cleanHeaderSwitch.addEventListener('click', () => {
-      void this.toggleCleanHeader();
+    this.showHeaderSwitch.addEventListener('click', () => {
+      void this.toggleShowHeader();
+    });
+
+    const showFooterCell = chromeSwitchGrid.createEl('div', {
+      cls: 'smart-red-switch-cell',
+      attr: { title: '控制底部分隔线、「未完 · 接下页」与页码' },
+    });
+    showFooterCell.createEl('span', { cls: 'smart-red-switch-label', text: '显示页脚' });
+    this.showFooterSwitch = showFooterCell.createEl('button', {
+      cls: 'smart-red-switch smart-red-show-footer-switch',
+      attr: {
+        type: 'button',
+        role: 'switch',
+        'aria-checked': 'true',
+        'aria-label': '显示页脚',
+        title: '控制底部分隔线、「未完 · 接下页」与页码',
+      },
+    }) as HTMLButtonElement;
+    this.showFooterSwitch.addEventListener('click', () => {
+      void this.toggleShowFooter();
     });
 
     const extraRow = xhsTypoSection.createEl('div', { cls: 'smart-red-style-extra-row' });
@@ -1093,8 +1138,9 @@ export class RedView extends ItemView {
       });
     }
 
-    const cleanHeader = active.user.showHeader === false;
-    this.setSwitchState(this.cleanHeaderSwitch, cleanHeader);
+    this.updateRhythmHighlight(active);
+    this.setSwitchState(this.showHeaderSwitch, active.user.showHeader !== false);
+    this.setSwitchState(this.showFooterSwitch, active.user.showFooter !== false);
 
     const wechatFs = this.clampWechatFontSize(this.pluginSettings.wechat.baseFontSize);
     if (this.wechatFsLabel) {
@@ -1177,10 +1223,19 @@ export class RedView extends ItemView {
     }
   }
 
+  private updateRhythmHighlight(active: SmartRedSettings = this.getRenderSettings()): void {
+    if (!this.rhythmSegEl) return;
+    const activeRhythm = detectReadingRhythm(active);
+    this.rhythmSegEl.querySelectorAll<HTMLButtonElement>('[data-rhythm-id]').forEach((btn) => {
+      btn.toggleClass('is-active', btn.dataset.rhythmId === activeRhythm);
+    });
+  }
+
   private updateTypographyControls(): void {
     const active = this.getRenderSettings();
     const typography = getActiveTypography(active);
     const sidePadding = this.effectiveSidePadding(getTemplate(active.template));
+    this.updateRhythmHighlight(active);
     if (this.fontSizeLabel) {
       this.fontSizeLabel.textContent = `${typography.fontSize}px`;
     }
@@ -1402,14 +1457,42 @@ export class RedView extends ItemView {
     this.refreshPreview();
   }
 
-  private async toggleCleanHeader(): Promise<void> {
+  private async applyRhythm(id: ReadingRhythmId): Promise<void> {
+    this.frontmatterMatchedPreset = null;
+    this.pluginSettings = applyReadingRhythm(this.pluginSettings, id);
+    this.lastRenderKey = null;
+    this.updateTypographyControls();
+    this.updatePresetButton();
+    this.updateStylePopover();
+    await this.persistSettings();
+    this.refreshPreview();
+  }
+
+  private async toggleShowHeader(): Promise<void> {
     this.frontmatterMatchedPreset = null;
     this.pluginSettings = {
       ...this.pluginSettings,
       activePresetId: undefined,
       user: {
         ...this.pluginSettings.user,
-        showHeader: !this.pluginSettings.user.showHeader,
+        showHeader: !(this.pluginSettings.user.showHeader !== false),
+      },
+    };
+    this.lastRenderKey = null;
+    this.updateStylePopover();
+    this.updatePresetButton();
+    await this.persistSettings();
+    this.refreshPreview();
+  }
+
+  private async toggleShowFooter(): Promise<void> {
+    this.frontmatterMatchedPreset = null;
+    this.pluginSettings = {
+      ...this.pluginSettings,
+      activePresetId: undefined,
+      user: {
+        ...this.pluginSettings.user,
+        showFooter: !(this.pluginSettings.user.showFooter !== false),
       },
     };
     this.lastRenderKey = null;
@@ -1761,14 +1844,20 @@ export class RedView extends ItemView {
 
   private getAvailableContentHeight(template: Template): number {
     const active = this.getRenderSettings();
-    const cardPadding = template.cardPadding;
     const user = { ...active.user, avatar: this.resolvedAvatar };
+    const topInset = template.paddingTop ?? template.cardPadding;
+    const bottomInset = template.paddingBottom ?? template.cardPadding;
     const topSafe = Math.max(0, active.topSafeArea ?? 0);
-    const topPadding =
-      cardPadding +
-      topSafe +
-      computeHeaderReserve(user, getActiveTypography(active).chromeFontSize, template.headerReserveMinPx ?? 0);
-    const bottomPadding = cardPadding + footerReservePx(user.showFooter !== false);
+    const showFooter = user.showFooter !== false;
+    const headerReserve = computeHeaderReserve(
+      user,
+      getActiveTypography(active).chromeFontSize,
+      template.headerReserveMinPx ?? 0
+    );
+    const headerGap = headerReserve > 0 ? (template.chromeGapTop ?? 0) : 0;
+    const footerGap = showFooter ? (template.chromeGapBottom ?? 0) : 0;
+    const topPadding = topInset + topSafe + headerReserve + headerGap;
+    const bottomPadding = bottomInset + footerReservePx(showFooter) + footerGap;
     return Math.max(0, CARD_HEIGHT - topPadding - bottomPadding - PAGE_SAFETY_PX);
   }
 
