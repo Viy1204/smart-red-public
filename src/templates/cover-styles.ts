@@ -4,6 +4,9 @@ export const COVER_LAYOUT_STYLES = `
 .cover-title-line {
   display: block;
 }
+.cover-title-line.is-measuring-nowrap {
+  white-space: nowrap;
+}
 .cover-series {
   font-family: var(--body-font);
   font-size: 24px;

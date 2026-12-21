@@ -157,18 +157,22 @@ export function fitCoverTitle(
   const lineEls = Array.from(titleEl.querySelectorAll<HTMLElement>(".cover-title-line"));
   const linesFitWithoutWrap = (fontSize: number): boolean => {
     if (lineEls.length === 0) return true;
-    const prevWhiteSpaces = lineEls.map((lineEl) => lineEl.style.whiteSpace);
+    const hadMeasuringClass = lineEls.map((lineEl) =>
+      lineEl.classList.contains("is-measuring-nowrap")
+    );
     let nowrapFits = true;
     try {
       for (const lineEl of lineEls) {
-        lineEl.style.whiteSpace = "nowrap";
+        lineEl.classList.add("is-measuring-nowrap");
       }
       // A block-level .cover-title-line has scrollWidth === boxWidth when it
       // fits and > boxWidth only when nowrap text overflows the container.
       nowrapFits = lineEls.every((lineEl) => lineEl.scrollWidth <= boxWidth);
     } finally {
       lineEls.forEach((lineEl, index) => {
-        lineEl.style.whiteSpace = prevWhiteSpaces[index];
+        if (!hadMeasuringClass[index]) {
+          lineEl.classList.remove("is-measuring-nowrap");
+        }
       });
     }
     if (!nowrapFits) return false;
