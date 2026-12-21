@@ -1,7 +1,7 @@
 {
     "id": "smart-red",
     "name": "Smart RED",
-    "version": "0.5.1",
+    "version": "0.5.2",
     "minAppVersion": "1.7.2",
     "description": "Convert Markdown notes into Xiaohongshu (RED) 3:4 cards and WeChat Official Account rich HTML.",
     "author": "Viy1204",

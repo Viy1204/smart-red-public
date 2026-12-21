@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.2 — 2026-12-21
+
+### 修复与优化 / Fixed & Improved
+
+- 移除 `tsconfig.json` 中指向测试 Mock 的 `paths` 映射并升级 `target`/`lib` 至 `ES2020`（配合 `src/__tests__/bun-preload.ts` 与 `bunfig.toml`），确保类型检查与 Obsidian 审核器使用真实 `obsidian` API 类型，消除所有 `no-unsafe-*` 与冗余类型断言警告。 / Removed the test-mock `paths` override from `tsconfig.json`, excluded `src/__tests__`, and upgraded `target`/`lib` to `ES2020` (with `src/__tests__/bun-preload.ts` in `bunfig.toml` and the `build` script), resolving all `no-unsafe-*` and unnecessary type-assertion warnings.
+- 将非测试源码中的 `document.createElement` 与 `.createEl('div'/'span')` 全部迁移至 Obsidian 的 `createEl` / `createDiv` / `createSpan` 辅助方法，并清理全部 Promise、显式 `any`、`globalThis`、控制字符正则、不规则空格及定时器/类型判断警告。 / Migrated all `document.createElement` and `.createEl('div'/'span')` calls in non-test sources to Obsidian's `createEl` / `createDiv` / `createSpan` helpers and resolved all promise, explicit-`any`, `globalThis`, control-regex, irregular-whitespace, window-timer, and `instanceOf` warnings.
+- 清理 `styles.css.base` 与模板样式中的 `!important`、`box-decoration-break`、`scrollbar-width`/`scrollbar-color`、`text-decoration-thickness`/`text-underline-offset` 与 `text-indent`，保持深浅主题与排版效果一致并消除全部 CSS 兼容性警告。 / Removed `!important` (replaced with higher-specificity `[hidden]` selectors), `box-decoration-break`, `scrollbar-width`/`scrollbar-color`, `text-decoration-thickness`/`text-underline-offset` (replaced with `border-bottom`), and `text-indent` (replaced with `p:not(:empty)::before`) across `styles.css.base` and template styles, clearing all CSS compatibility warnings.
+- 用 `node:module` 替代 `builtin-modules` 开发依赖，升级 `happy-dom` 至 `21.0.4`，并通过 `overrides` 将 `moment` 升级至 `2.31.0`、`ws` 升级至 `8.23.4`，消除全部依赖安全告警。 / Replaced `builtin-modules` with `node:module`, upgraded `happy-dom` to `21.0.4`, and added overrides for `moment` (`^2.31.0`) and `ws` (`^8.23.4`), clearing all dependency vulnerability advisories.
+- 将 `manifest.json` 的 `minAppVersion` 提升至 `1.7.2`（与 `workspace.revealLeaf()` 等实际使用的 Obsidian API 保持一致）。 / Raised `minAppVersion` in `manifest.json` to `1.7.2` to match the Obsidian APIs used by the plugin (such as `workspace.revealLeaf()`).
+
 ## 0.5.1 — 2026-12-21
 
 ### 修复 / Fixed
