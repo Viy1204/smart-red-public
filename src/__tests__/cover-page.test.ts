@@ -108,12 +108,12 @@ describe("coverTitleFontSize", () => {
     line1.className = "cover-title-line";
     const line2 = document.createElement("span");
     line2.className = "cover-title-line";
-    const observedWhiteSpaces: string[] = [];
+    const observedMeasuringNowrap: boolean[] = [];
 
     Object.defineProperty(line1, "scrollWidth", { get: () => 780 });
     Object.defineProperty(line2, "scrollWidth", {
       get: () => {
-        observedWhiteSpaces.push(line2.style.whiteSpace);
+        observedMeasuringNowrap.push(line2.classList.contains("is-measuring-nowrap"));
         return parseFloat(title.style.fontSize) * 9.5;
       },
     });
@@ -127,13 +127,15 @@ describe("coverTitleFontSize", () => {
     expect(fitted).toBeLessThan(103);
     expect(fitted).toBeGreaterThanOrEqual(COVER_TITLE_MIN_PX);
     expect(fitted * 9.5).toBeLessThanOrEqual(921);
-    expect(observedWhiteSpaces.length).toBeGreaterThan(0);
-    expect(observedWhiteSpaces.every((ws) => ws === "nowrap")).toBe(true);
+    expect(observedMeasuringNowrap.length).toBeGreaterThan(0);
+    expect(observedMeasuringNowrap.every(Boolean)).toBe(true);
+    expect(line1.classList.contains("is-measuring-nowrap")).toBe(false);
+    expect(line2.classList.contains("is-measuring-nowrap")).toBe(false);
     expect(line1.style.whiteSpace).toBe("");
     expect(line2.style.whiteSpace).toBe("");
   });
 
-  test("fitCoverTitle stops at minPx and restores whiteSpace when a line still overflows", () => {
+  test("fitCoverTitle stops at minPx and restores measuring state when a line still overflows", () => {
     const box = document.createElement("div");
     Object.defineProperty(box, "clientWidth", { value: 920 });
     Object.defineProperty(box, "clientHeight", { value: 800 });
@@ -153,6 +155,7 @@ describe("coverTitleFontSize", () => {
     fitCoverTitle(title, box, COVER_TITLE_MIN_PX, COVER_TITLE_MAX_PX);
 
     expect(title.style.fontSize).toBe(`${COVER_TITLE_MIN_PX}px`);
+    expect(line.classList.contains("is-measuring-nowrap")).toBe(false);
     expect(line.style.whiteSpace).toBe("normal");
   });
 

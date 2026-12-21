@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 — 2026-12-21
+
+### 修复 / Fixed
+
+- 将封面标题拟合测宽时的内联样式赋值（`lineEl.style.whiteSpace = "nowrap"`）替换为 `.cover-title-line.is-measuring-nowrap` CSS 类切换，修复 0.5.0 在 Obsidian 社区插件自动审核中触发的 `obsidianmd/no-static-styles-assignment` 阻断项。 / Replaced the direct inline style assignment in `fitCoverTitle` (`lineEl.style.whiteSpace = "nowrap"`) with a CSS class toggle (`.cover-title-line.is-measuring-nowrap`), resolving the `obsidianmd/no-static-styles-assignment` automated review blocker in 0.5.0.
+
 ## 0.5.0 — 2026-12-21
 
 ### 新增 / Added
