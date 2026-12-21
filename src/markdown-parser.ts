@@ -103,7 +103,7 @@ export class MarkdownParser {
 
   async renderToHTML(block: SemanticBlock): Promise<string | null> {
     if (!this.renderer) return null;
-    const div = document.createElement('div');
+    const div = createDiv();
     await this.renderer.render(block.content, div, '', null);
     return div.innerHTML;
   }

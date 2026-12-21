@@ -14,8 +14,20 @@
   background: var(--background-primary);
 }
 
-.smart-red-view [hidden] {
-  display: none !important;
+.smart-red-view [hidden],
+.smart-red-view .smart-red-popover[hidden],
+.smart-red-view .smart-red-export-split[hidden],
+.smart-red-view .smart-red-wechat-bar[hidden],
+.smart-red-view .smart-red-xhs-only[hidden],
+.smart-red-view .smart-red-wechat-only[hidden],
+.smart-red-view .smart-red-filmstrip-dock[hidden],
+.smart-red-view .smart-red-canvas-arrow[hidden],
+.smart-red-view .smart-red-tool-btn[hidden],
+.smart-red-view .smart-red-segmented[hidden],
+.smart-red-view .smart-red-preset-dot[hidden],
+.smart-red-view .smart-red-font-select[hidden],
+.smart-red-view .smart-red-pill-dot[hidden] {
+  display: none;
 }
 
 .theme-dark .smart-red-view,
@@ -648,8 +660,6 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
   width: min(328px, calc(100% - 24px));
   max-height: calc(100% - 60px);
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(150, 150, 150, 0.32) transparent;
 }
 
 .smart-red-style-section {
@@ -1243,8 +1253,6 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
   gap: 8px;
   overflow-x: auto;
   padding: 2px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(150, 150, 150, 0.32) transparent;
 }
 
 .smart-red-filmstrip-track::-webkit-scrollbar,
@@ -1566,8 +1574,6 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
   color: #2c2c2c;
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.22);
   box-sizing: border-box;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(150, 150, 150, 0.32) transparent;
 }
 
 .smart-red-wechat-shell.is-dark-paper {

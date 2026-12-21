@@ -119,7 +119,7 @@ export class TemplateModal extends Modal {
         },
       });
       segment.addEventListener('click', () => {
-        for (const button of segments.querySelectorAll('button')) {
+        for (const button of Array.from(segments.querySelectorAll('button'))) {
           button.setAttribute('aria-pressed', String(button === segment));
         }
         this.renderGrid(grid, category);
@@ -156,34 +156,36 @@ export class TemplateModal extends Modal {
       this.renderThumbnail(card, template);
 
       const meta = card.createDiv({ cls: 'smart-red-template-meta' });
-      meta.createEl('span', {
+      meta.createSpan({
         cls: 'smart-red-template-name',
         text: template.displayName,
       });
       if (template.description) {
-        meta.createEl('span', {
+        meta.createSpan({
           cls: 'smart-red-template-desc',
           text: template.description,
         });
       }
 
       if (isActive) {
-        card.createEl('span', {
+        card.createSpan({
           cls: 'smart-red-template-check',
           text: '✓',
           attr: { 'aria-hidden': 'true' },
         });
       }
 
-      card.addEventListener('click', async () => {
+      card.addEventListener('click', () => {
         if (this.choosing) return;
         this.choosing = true;
-        try {
-          await this.onChoose(template);
-          this.close();
-        } finally {
-          this.choosing = false;
-        }
+        void (async () => {
+          try {
+            await this.onChoose(template);
+            this.close();
+          } finally {
+            this.choosing = false;
+          }
+        })();
       });
     }
   }

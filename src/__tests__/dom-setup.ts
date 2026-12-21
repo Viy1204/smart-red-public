@@ -43,9 +43,35 @@ const document = window.document;
 (window.HTMLElement.prototype as any).createDiv = function (attrs?: any) {
   return this.createEl('div', attrs);
 };
+(window.HTMLElement.prototype as any).createSpan = function (attrs?: any) {
+  return this.createEl('span', attrs);
+};
 (window.HTMLElement.prototype as any).setText = function (text: string) {
   this.textContent = text;
 };
+(window.Element.prototype as any).instanceOf = function (ctor: abstract new (...args: any[]) => unknown) {
+  return this instanceof ctor;
+};
+
+// Mirror Obsidian's global DOM factory helpers for unit tests.
+const makeGlobalEl = (tag: string, attrs?: any) => {
+  const el = document.createElement(tag);
+  if (typeof attrs === 'string') {
+    el.className = attrs;
+  } else if (attrs) {
+    if (attrs.cls) el.className = attrs.cls;
+    if (attrs.text) el.textContent = attrs.text;
+    if (attrs.attr) {
+      for (const [k, v] of Object.entries(attrs.attr)) {
+        el.setAttribute(k, String(v));
+      }
+    }
+  }
+  return el;
+};
+(globalThis as any).createEl = makeGlobalEl;
+(globalThis as any).createDiv = (attrs?: any) => makeGlobalEl('div', attrs);
+(globalThis as any).createSpan = (attrs?: any) => makeGlobalEl('span', attrs);
 
 // Mock Obsidian's setCssStyles / setCssProps helpers.
 (window.HTMLElement.prototype as any).setCssStyles = function (styles: Record<string, string>) {

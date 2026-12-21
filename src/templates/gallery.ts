@@ -303,8 +303,6 @@ export const neoGridTemplate = makeTemplate({
   background: #eaff3f;
   box-shadow: 14px 0 0 #eaff3f, -10px 0 0 #eaff3f;
   line-height: 1.4;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
 }
 .sr-neo-grid-card blockquote { box-shadow: 12px 12px 0 var(--accent); }
 `,
@@ -1133,8 +1131,6 @@ export const figmaTemplate = makeTemplate({
   background: #dceeb1;
   box-shadow: 12px 0 0 #dceeb1, -8px 0 0 #dceeb1;
   line-height: 1.4;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
 }
 .sr-figma-card blockquote { border: 0; border-radius: 16px; }
 .sr-figma-card .image-block img { border-radius: 12px; }
@@ -1684,7 +1680,7 @@ export const letterTemplate = makeTemplate({
   border-bottom: 1px solid var(--accent-soft);
   padding-bottom: 10px;
 }
-.sr-letter-card p { text-indent: 2em; }
+.sr-letter-card .article-flow p:not(:empty)::before { content: ""; display: inline-block; width: 2em; }
 .sr-letter-card blockquote {
   position: relative;
   border: 0;

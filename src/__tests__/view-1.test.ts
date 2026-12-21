@@ -601,7 +601,8 @@ describe('RedView', () => {
       }
     }
     (window as any).Image = LoadedImage;
-    app.vault.getAbstractFileByPath = (path: string) => (path === 'folder/image.png' ? { path } : null);
+    app.vault.getAbstractFileByPath = (path: string) =>
+      path === 'folder/image.png' ? new TFile(path, 'image.png', 'png') : null;
     app.vault.getResourcePath = (file: any) => `app://resource/${file.path}`;
 
     const blocks = await (view as any).prepareBlocksForRender(

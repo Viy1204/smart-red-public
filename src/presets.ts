@@ -200,20 +200,24 @@ export function findPresetByName(list: BrandPreset[], name: string | undefined):
 export function normalizeBrandPresets(raw: unknown): BrandPreset[] {
   if (!Array.isArray(raw)) return [];
   const layouts: CoverLayoutSetting[] = ['classic', 'poster', 'split', 'auto'];
-  return raw.flatMap((item: any) => {
+  return raw.flatMap((item: unknown) => {
+    if (!item || typeof item !== 'object') return [];
+    const rec = item as Record<string, unknown>;
     if (
-      !item ||
-      typeof item !== 'object' ||
-      typeof item.id !== 'string' ||
-      typeof item.name !== 'string' ||
-      !item.snapshot ||
-      typeof item.snapshot !== 'object'
+      typeof rec.id !== 'string' ||
+      typeof rec.name !== 'string' ||
+      !rec.snapshot ||
+      typeof rec.snapshot !== 'object'
     ) {
       return [];
     }
-    const p = item.snapshot;
+    const p = rec.snapshot as Record<string, unknown>;
     if (typeof p.template !== 'string' || typeof p.paletteId !== 'string') return [];
-    const layout: CoverLayoutSetting = layouts.includes(p.coverLayout) ? p.coverLayout : 'auto';
+    const rawLayout = p.coverLayout;
+    const layout: CoverLayoutSetting =
+      typeof rawLayout === 'string' && layouts.includes(rawLayout as CoverLayoutSetting)
+        ? (rawLayout as CoverLayoutSetting)
+        : 'auto';
     const snapshot: BrandPresetSnapshot = {
       template: p.template as TemplateId,
       paletteId: p.paletteId,
@@ -237,8 +241,8 @@ export function normalizeBrandPresets(raw: unknown): BrandPreset[] {
     }
     return [
       {
-        id: item.id.trim(),
-        name: item.name.trim(),
+        id: rec.id.trim(),
+        name: rec.name.trim(),
         snapshot,
       },
     ];

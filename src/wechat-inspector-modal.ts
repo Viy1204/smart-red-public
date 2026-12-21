@@ -9,7 +9,7 @@ export class WeChatInspectorModal extends Modal {
     this.titleEl.setText('公众号发布自检');
     const audit = this.result.audit;
     const checks = container.createDiv({ cls: 'smart-red-inspector-checks' });
-    checks.createEl('p', { text: `${audit.hasStyleTag ? '❌' : '✅'} 0 <style>　${audit.hasClassAttr ? '❌' : '✅'} 0 class=　${audit.hasCssVar ? '❌' : '✅'} 0 var(--　${audit.hasUnsafeLocalSrc ? '❌' : '✅'} 0 失效本地路径` });
+    checks.createEl('p', { text: `${audit.hasStyleTag ? '❌' : '✅'} 0 <style>\u3000${audit.hasClassAttr ? '❌' : '✅'} 0 class=\u3000${audit.hasCssVar ? '❌' : '✅'} 0 var(--\u3000${audit.hasUnsafeLocalSrc ? '❌' : '✅'} 0 失效本地路径` });
     checks.createEl('p', { text: `代码块空格保护 ${audit.codeSpaceProtectedCount} 处` });
     const section = (title: string) => { const el = container.createDiv({ cls: 'smart-red-inspector-section' }); el.createEl('h3', { text: title }); return el; };
     section('分页符').createEl('p', { text: `已处理 ${audit.dividerCount} 处，${this.dividerMode === 'ignore' ? '已忽略' : '已转细分割线'}` });

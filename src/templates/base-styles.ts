@@ -4,7 +4,7 @@ import { CALLOUT_STYLES } from "./callout-styles";
 export const BASE_STYLES = `
 :host { display: block; background: transparent; }
 * { box-sizing: border-box; }
-a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+a { color: inherit; text-decoration: none; border-bottom: 2px solid currentColor; padding-bottom: 2px; }
 strong { font-weight: 800; color: var(--strong-color, inherit); }
 mark {
   background: linear-gradient(transparent 42%, var(--highlight-color, rgba(255, 208, 0, 0.28)) 42%, var(--highlight-color, rgba(255, 208, 0, 0.28)) 96%, transparent 96%);
@@ -12,8 +12,6 @@ mark {
   padding: 0.06em 0;
   margin: 0;
   border-radius: 2px;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
 }
 em { font-style: italic; }
 del { opacity: 0.62; }

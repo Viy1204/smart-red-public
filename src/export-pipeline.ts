@@ -112,7 +112,7 @@ export class ExportPipeline {
 		container: HTMLElement,
 		pageIndex: number,
 	): Promise<Blob> {
-		if (document.fonts && document.fonts.ready) {
+		if (document.fonts) {
 			await document.fonts.ready;
 		}
 		await this.waitForImages(container);
@@ -247,7 +247,7 @@ export class ExportPipeline {
 	}
 
 	private async isLikelyBlankBlob(blob: Blob): Promise<boolean> {
-		const createBitmap = (window as typeof window & {
+		const createBitmap = (window as Window & {
 			createImageBitmap?: (blob: Blob) => Promise<ImageBitmap>;
 		}).createImageBitmap;
 		if (!createBitmap || typeof document === "undefined") return false;
@@ -255,7 +255,7 @@ export class ExportPipeline {
 		let bitmap: ImageBitmap | null = null;
 		try {
 			bitmap = await createBitmap(blob);
-			const canvas = document.createElement("canvas");
+			const canvas = createEl("canvas");
 			canvas.width = 64;
 			canvas.height = 64;
 			const ctx = canvas.getContext("2d");
@@ -304,8 +304,8 @@ export class ExportPipeline {
 	}
 
 	private findBackgroundColor(element: HTMLElement): string | null {
-		const shadowCard = element.shadowRoot?.querySelector("[class]") as HTMLElement | null;
-		const target = shadowCard || element.querySelector("[class]") as HTMLElement | null || element;
+		const shadowCard = element.shadowRoot?.querySelector<HTMLElement>("[class]") ?? null;
+		const target = shadowCard || element.querySelector<HTMLElement>("[class]") || element;
 		const color = getComputedStyle(target).backgroundColor;
 		return color && color !== "rgba(0, 0, 0, 0)" ? color : null;
 	}

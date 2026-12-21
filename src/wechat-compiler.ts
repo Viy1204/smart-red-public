@@ -52,21 +52,23 @@ export function compileWeChatArticle(input: WeChatCompileInput): WeChatCompileRe
 
   const inline = (source: string): string => {
     const placeholders: string[] = [];
-    const hold = (value: string) => { const token = `\u0000T${placeholders.length}\u0000`; placeholders.push(value); return token; };
+    const sentinel = String.fromCharCode(0);
+    const hold = (value: string) => { const token = `${sentinel}T${placeholders.length}${sentinel}`; placeholders.push(value); return token; };
     let value = escapeHtml(source);
-    value = value.replace(/`([^`]+)`/g, (_, code) => hold(`<code style="font-family:Menlo,Monaco,Consolas,monospace;font-size:0.88em;padding:2px 5px;background-color:${t.surface};color:${t.accent};border-radius:3px;">${code}</code>`));
-    value = value.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, (_, label, url) => hold(link(label, url)));
+    value = value.replace(/`([^`]+)`/g, (_m, code: string) => hold(`<code style="font-family:Menlo,Monaco,Consolas,monospace;font-size:0.88em;padding:2px 5px;background-color:${t.surface};color:${t.accent};border-radius:3px;">${code}</code>`));
+    value = value.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, (_m, label: string, url: string) => hold(link(label, url)));
     value = value.replace(/https?:\/\/[^\s<)]+/g, (url) => {
       const trailing = url.match(/[.,;:!?)]*$/)?.[0] || '';
       const clean = trailing ? url.slice(0, -trailing.length) : url;
       return hold(link(clean, clean)) + trailing;
     });
-    value = value.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, alias) => `<span style="color:${t.accent};border-bottom:1px dashed ${t.accentSoft};">${alias || target}</span>`);
+    value = value.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, target: string, alias?: string) => `<span style="color:${t.accent};border-bottom:1px dashed ${t.accentSoft};">${alias || target}</span>`);
     value = value.replace(/==([^=]+)==/g, `<span style="background-color:${t.highlight};color:inherit;padding:1px 4px;border-radius:3px;">$1</span>`);
-    value = value.replace(/\*\*([^*]+)\*\*/g, (_, text) => { const match = text.match(/^(.*?)([，。！？；：、])$/); return `<strong style="font-weight:700;color:${t.bold || bodyColor};">${match ? match[1] : text}</strong>${match ? match[2] : ''}`; });
+    value = value.replace(/\*\*([^*]+)\*\*/g, (_m, text: string) => { const match = text.match(/^(.*?)([，。！？；：、])$/); return `<strong style="font-weight:700;color:${t.bold || bodyColor};">${match ? match[1] : text}</strong>${match ? match[2] : ''}`; });
     value = value.replace(/~~([^~]+)~~/g, `<del style="color:${t.muted};text-decoration:line-through;">$1</del>`);
     value = value.replace(/\*([^*]+)\*/g, `<em style="font-style:italic;color:${t.muted};">$1</em>`);
-    return value.replace(/\u0000T(\d+)\u0000/g, (_, index) => placeholders[Number(index)]);
+    const placeholderRe = new RegExp(`${sentinel}T(\\d+)${sentinel}`, 'g');
+    return value.replace(placeholderRe, (_m, index: string) => placeholders[Number(index)]);
   };
 
   const render = (block: SemanticBlock): RenderedPart => {

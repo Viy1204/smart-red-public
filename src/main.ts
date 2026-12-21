@@ -7,7 +7,8 @@ import { THEME_COLOR_KEYS } from './palettes';
 import { cloneDefaultBrandPresets, normalizeBrandPresets } from './presets';
 
 function normalizeSettings(raw: Partial<SmartRedSettings> & { headingLevel?: unknown }): SmartRedSettings {
-  const headingLevel = raw.headingLevel === 'h1' || raw.headingLevel === 1 ? 'h1' : 'h2';
+  const rawHeadingLevel: unknown = raw.headingLevel;
+  const headingLevel = rawHeadingLevel === 'h1' || rawHeadingLevel === 1 ? 'h1' : 'h2';
   const exportPixelRatio = typeof raw.exportPixelRatio === 'number' ? raw.exportPixelRatio : DEFAULT_SETTINGS.exportPixelRatio;
   const template = getTemplate(raw.template ?? DEFAULT_SETTINGS.template).name as SmartRedSettings['template'];
   const normalizedPresets = normalizeBrandPresets(raw.brandPresets);
@@ -69,7 +70,7 @@ function normalizeSettings(raw: Partial<SmartRedSettings> & { headingLevel?: unk
 }
 
 export default class SmartRedPlugin extends Plugin {
-  settings: SmartRedSettings;
+  settings!: SmartRedSettings;
 
   async onload() {
     await this.loadSettings();
@@ -85,20 +86,21 @@ export default class SmartRedPlugin extends Plugin {
     this.addCommand({
       id: 'open-preview',
       name: '打开预览',
-      callback: async () => {
-        await this.activateView();
+      callback: () => {
+        void this.activateView();
       },
     });
 
-    this.addRibbonIcon('image', 'Smart RED', async () => {
-      await this.activateView();
+    this.addRibbonIcon('image', 'Smart RED', () => {
+      void this.activateView();
     });
 
     this.addSettingTab(new SmartRedSettingTab(this.app, this));
   }
 
   async loadSettings() {
-    this.settings = normalizeSettings((await this.loadData()) ?? {});
+    const data = (await this.loadData()) as (Partial<SmartRedSettings> & { headingLevel?: unknown }) | null;
+    this.settings = normalizeSettings(data ?? {});
   }
 
   async saveSettings() {
@@ -118,7 +120,7 @@ export default class SmartRedPlugin extends Plugin {
   async activateView() {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_SMART_RED);
     if (leaves.length > 0) {
-      this.app.workspace.revealLeaf(leaves[0]);
+      void this.app.workspace.revealLeaf(leaves[0]);
       return;
     }
 
@@ -128,7 +130,7 @@ export default class SmartRedPlugin extends Plugin {
         type: VIEW_TYPE_SMART_RED,
         active: false,
       });
-      this.app.workspace.revealLeaf(rightLeaf);
+      void this.app.workspace.revealLeaf(rightLeaf);
     }
   }
 }

@@ -58,14 +58,18 @@ export function footerReservePx(showFooter: boolean): number {
   return showFooter ? FOOTER_CONTENT_RESERVE_PX : 0;
 }
 
+type ConstructableStyleSheet = CSSStyleSheet & { replaceSync(text: string): void };
+type AdoptedShadowRoot = ShadowRoot & { adoptedStyleSheets: CSSStyleSheet[] };
+
 // Cache constructable stylesheets per template so we don't rebuild them.
 const stylesheetCache = new Map<string, CSSStyleSheet>();
 
 function getStylesheet(template: Template): CSSStyleSheet {
   let sheet = stylesheetCache.get(template.name);
   if (!sheet) {
-    sheet = new CSSStyleSheet();
-    sheet.replaceSync(template.styles);
+    const next = new CSSStyleSheet() as ConstructableStyleSheet;
+    next.replaceSync(template.styles);
+    sheet = next;
     stylesheetCache.set(template.name, sheet);
   }
   return sheet;
@@ -78,7 +82,7 @@ export class TemplateRenderer {
     template: Template,
     context?: TemplateRenderContext
   ): HTMLElement {
-    const cardEl = document.createElement("div");
+    const cardEl = createDiv();
     cardEl.className = `sr-card ${template.cardClassName}${isQuoteCardPage(blocks) ? " is-quote-card" : ""}`;
     cardEl.setCssStyles({
       width: `${CARD_WIDTH}px`,
@@ -218,7 +222,7 @@ export class TemplateRenderer {
     template: Template,
     context?: TemplateRenderContext
   ): ShadowRoot {
-    const shadow = container.attachShadow({ mode: "open" });
+    const shadow = container.attachShadow({ mode: "open" }) as AdoptedShadowRoot;
 
     shadow.adoptedStyleSheets = [getStylesheet(template)];
     shadow.appendChild(this.createCardElement(blocks, page, template, context));
@@ -255,7 +259,7 @@ export class TemplateRenderer {
   }
 
   private createCoverCardElement(template: Template, context: CoverRenderContext): HTMLElement {
-    const cardEl = document.createElement("div");
+    const cardEl = createDiv();
     cardEl.className = `sr-card ${template.cardClassName}`;
     cardEl.setCssStyles({
       width: `${CARD_WIDTH}px`,
@@ -288,8 +292,8 @@ export class TemplateRenderer {
   // Tighten the formula-sized title against real DOM metrics; no-op when the
   // card is detached or measurement is unavailable (headless tests).
   private fitCoverCard(cardEl: HTMLElement): void {
-    const titleEl = cardEl.querySelector(".cover-title") as HTMLElement | null;
-    const boxEl = cardEl.querySelector(".cover-title-box") as HTMLElement | null;
+    const titleEl = cardEl.querySelector<HTMLElement>(".cover-title");
+    const boxEl = cardEl.querySelector<HTMLElement>(".cover-title-box");
     if (titleEl && boxEl) {
       fitCoverTitle(titleEl, boxEl);
     }
@@ -301,7 +305,7 @@ export class TemplateRenderer {
     template: Template,
     context: CoverRenderContext
   ): ShadowRoot {
-    const shadow = container.attachShadow({ mode: "open" });
+    const shadow = container.attachShadow({ mode: "open" }) as AdoptedShadowRoot;
     shadow.adoptedStyleSheets = [getStylesheet(template)];
     const cardEl = this.createCoverCardElement(template, context);
     shadow.appendChild(cardEl);
@@ -348,7 +352,7 @@ export class TemplateRenderer {
 
     for (const page of decisions) {
       const pageBlocks = page.blocks;
-      const wrapper = document.createElement("div");
+      const wrapper = createDiv();
       parent.appendChild(wrapper);
 
       const shadow = this.renderCard(wrapper, pageBlocks, page, template, context);
