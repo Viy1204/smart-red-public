@@ -51,7 +51,8 @@ export function renderInlineMarkdown(text: string): string {
   );
   safe = applyEmphasis(safe);
 
-  return safe.replace(/\u0000(\d+)\u0000/g, (_m, idx: string) => tokens[Number(idx)] ?? "");
+  const tokenRe = new RegExp(`${String.fromCharCode(0)}(\\d+)${String.fromCharCode(0)}`, "g");
+  return safe.replace(tokenRe, (_m, idx: string) => tokens[Number(idx)] ?? "");
 }
 
 export function stripInlineMarkdown(text: string): string {
@@ -148,7 +149,7 @@ function renderCallout(block: SemanticBlock): string {
     typeof block.metadata?.calloutType === "string" && block.metadata.calloutType.trim()
       ? block.metadata.calloutType.trim().toLowerCase()
       : "note";
-  const mapped = CALLOUT_KIND_MAP[rawType] ?? { kind: "note" as CalloutKind, defaultTitle: "备忘" };
+  const mapped = CALLOUT_KIND_MAP[rawType] ?? { kind: "note", defaultTitle: "备忘" };
   const customTitle =
     typeof block.metadata?.title === "string" ? block.metadata.title.trim() : "";
   const displayTitle = customTitle || mapped.defaultTitle;

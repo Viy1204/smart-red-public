@@ -54,8 +54,6 @@ function buildFlagshipBodyCss(cls: string): string {
   padding: 0.06em 0;
   margin: 0;
   border-radius: 2px;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
 }
 .${cls} code {
   font-family: var(--mono);

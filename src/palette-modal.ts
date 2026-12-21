@@ -33,7 +33,7 @@ export class PaletteModal extends Modal {
     });
 
     const reset = this.createOption(contentEl, DEFAULT_PALETTE, 'smart-red-palette-reset');
-    reset.createEl('span', { cls: 'smart-red-palette-name', text: DEFAULT_PALETTE.label });
+    reset.createSpan({ cls: 'smart-red-palette-name', text: DEFAULT_PALETTE.label });
 
     const initialTone = getPalette(this.currentPaletteId)?.tone ?? templateTone(this.templateBackground);
     const segments = contentEl.createDiv({
@@ -54,7 +54,7 @@ export class PaletteModal extends Modal {
         },
       });
       segment.addEventListener('click', () => {
-        for (const button of segments.querySelectorAll('button')) {
+        for (const button of Array.from(segments.querySelectorAll('button'))) {
           button.setAttribute('aria-pressed', String(button === segment));
         }
         this.renderGrid(grid, tone);
@@ -74,18 +74,17 @@ export class PaletteModal extends Modal {
       },
     });
     if (active) {
-      button.createEl('span', {
+      button.createSpan({
         cls: 'smart-red-palette-check',
         text: '✓',
         attr: { 'aria-hidden': 'true' },
       });
     }
-    button.addEventListener('click', async () => {
+    button.addEventListener('click', () => {
       if (preset.tone && preset.tone !== templateTone(this.templateBackground)) {
         new Notice('这套配色与当前模板明暗不同，已按你的选择应用。');
       }
-      await this.onChoose(preset);
-      this.close();
+      void Promise.resolve(this.onChoose(preset)).then(() => this.close());
     });
     return button;
   }
@@ -121,7 +120,7 @@ export class PaletteModal extends Modal {
       const highlightPill = preview.createDiv({ cls: 'smart-red-palette-preview-highlight' });
       highlightPill.style.backgroundColor = tokens.highlight;
 
-      card.createEl('span', {
+      card.createSpan({
         cls: 'smart-red-palette-name',
         text: preset.label.replace(/\s*\(深\)$/, ''),
       });

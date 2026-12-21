@@ -12,23 +12,25 @@ describe('overflow and clipboard boundaries', () => {
     expect(normal[0].isOverflow).toBeFalsy();
   });
   test('prefers Electron rich clipboard when available', async () => {
-    const original = (globalThis as any).require;
+    const win = window as any;
+    const original = win.require;
     let payload: any;
-    (globalThis as any).require = () => ({ clipboard: { write: (value: any) => { payload = value; } } });
+    win.require = () => ({ clipboard: { write: (value: any) => { payload = value; } } });
     await copyRichHtmlToClipboard('<p>x</p>', 'x');
     expect(payload).toEqual({ html: '<p>x</p>', text: 'x' });
-    (globalThis as any).require = original;
+    win.require = original;
   });
   test('falls back to navigator ClipboardItem', async () => {
-    const originalItem = (globalThis as any).ClipboardItem;
+    const win = window as any;
+    const originalItem = win.ClipboardItem;
     const originalNavigator = globalThis.navigator;
     let written: any[] = [];
-    (globalThis as any).ClipboardItem = class { constructor(public data: any) {} };
+    win.ClipboardItem = class { constructor(public data: any) {} };
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { write: async (items: any[]) => { written = items; } } } });
     await copyRichHtmlToClipboard('<p>x</p>', 'x');
     expect(written).toHaveLength(1);
     expect(written[0].data['text/html']).toBeInstanceOf(Blob);
-    (globalThis as any).ClipboardItem = originalItem;
+    win.ClipboardItem = originalItem;
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: originalNavigator });
   });
 });
