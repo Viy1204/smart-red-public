@@ -1,0 +1,6 @@
+{
+  "baseCommit": "b4d0db4",
+  "scope": "src/**/*.ts excluding src/__tests__/** (checked against real node_modules/obsidian/obsidian.d.ts using exact tsconfig.json strict compiler options)",
+  "expectedCount": 0,
+  "diagnostics": []
+}
