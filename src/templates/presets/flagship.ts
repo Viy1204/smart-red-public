@@ -48,7 +48,7 @@ function buildFlagshipBodyCss(cls: string): string {
   font-weight: 800;
   color: var(--strong-color, var(--heading));
 }
-.${cls} mark {
+.${cls} mark:where(:not(.cover-highlight)) {
   background: linear-gradient(transparent 42%, var(--highlight-color) 42%, var(--highlight-color) 96%, transparent 96%);
   color: inherit;
   padding: 0.06em 0;

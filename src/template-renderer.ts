@@ -8,7 +8,7 @@ import type {
 } from "./templates/types";
 import { fitCoverTitle, resolveCoverLayout } from "./templates/cover";
 import { scaledHeadingSizes } from "./typography";
-import { deriveSemanticTokens } from "./palettes";
+import { deriveSemanticTokens, ensureContrast, resolveTemplateSemanticTokens } from "./palettes";
 import { isQuoteCardPage } from "./templates/blocks";
 
 export const CARD_WIDTH = 1080;
@@ -101,7 +101,7 @@ export class TemplateRenderer {
     cardEl: HTMLElement,
     template: Template,
     context?: TemplateRenderContext
-  ): void {
+  ) {
     const theme = context?.theme;
     const fontSize = context?.fontSize;
     const chromeFontSize = context?.chromeFontSize;
@@ -166,9 +166,10 @@ export class TemplateRenderer {
     if (theme?.h1Color) cardEl.setCssProps({ "--h1-color": theme.h1Color });
     if (theme?.h2Color) cardEl.setCssProps({ "--h2-color": theme.h2Color });
     if (theme?.h3Color) cardEl.setCssProps({ "--h3-color": theme.h3Color });
-    const paletteApplied = !!(theme?.textColor && theme?.backgroundColor);
-    if (paletteApplied) {
-      const tokens = deriveSemanticTokens(theme, template.backgroundColor);
+    const tokens = theme?.textColor && theme.backgroundColor
+      ? deriveSemanticTokens(theme, template.backgroundColor)
+      : undefined;
+    if (tokens) {
       cardEl.setCssStyles({ backgroundColor: tokens.paper });
       cardEl.setCssProps({
         "--paper": tokens.paper,
@@ -209,6 +210,7 @@ export class TemplateRenderer {
     ) {
       cardEl.setCssProps({ "--letter-spacing": `${theme.letterSpacing}em` });
     }
+    return tokens;
   }
 
   /**
@@ -268,7 +270,7 @@ export class TemplateRenderer {
       overflow: "hidden",
       backgroundColor: template.backgroundColor,
     });
-    this.applyContextStyles(cardEl, template, context);
+    const palette = this.applyContextStyles(cardEl, template, context);
     // The cover has no chrome rows; repurpose the reserves as breathing room
     // at the top and as the safe zone under Xiaohongshu's bottom overlays.
     cardEl.setCssProps({
@@ -279,11 +281,17 @@ export class TemplateRenderer {
     const layout = resolveCoverLayout(context.coverLayout, template.defaultCoverLayout);
     cardEl.classList.add("is-cover", `cover-layout-${layout}`);
 
-    const hasPaletteOverride = !!(context?.theme?.textColor && context?.theme?.backgroundColor);
-    if (template.paletteMode === "semantic" && hasPaletteOverride) {
-      const coverPaper = deriveSemanticTokens(context.theme!, template.backgroundColor).coverPaper;
+    if (template.paletteMode === "semantic" && palette) {
+      const { coverPaper } = palette;
       cardEl.setCssStyles({ backgroundColor: coverPaper });
       cardEl.setCssProps({ "--cover-paper": coverPaper });
+    }
+    if (context.title?.includes("==")) {
+      const { bold, highlight, heading } = palette ?? resolveTemplateSemanticTokens(template, context.theme);
+      cardEl.setCssProps({
+        "--cover-highlight-bg": highlight,
+        "--cover-highlight-ink": ensureContrast(bold, highlight, heading, 4.5),
+      });
     }
     template.layoutCover(cardEl, { ...context, coverLayout: layout });
     return cardEl;
