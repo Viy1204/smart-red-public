@@ -82,6 +82,14 @@ describe("CSS deduplication via build-template-css.mjs", () => {
     expect(sharedCss).toContain(".cover-title {");
   });
 
+  test("export places cover layout rules on the card itself, outside the shared descendant scope", () => {
+    const css = buildSharedCardCss(BASE_STYLES);
+    const hero = css.indexOf(".sr-card.cover-layout-split .cover-split-hero {");
+    expect(hero).toBeGreaterThan(0);
+    const prefix = css.slice(0, hero);
+    expect(prefix.split("{").length).toBe(prefix.split("}").length);
+  });
+
   test("buildTemplateCss emits BASE_STYLES once under .sr-card rather than 25 times", () => {
     const generated = buildTemplateCss(templates, BASE_STYLES);
 

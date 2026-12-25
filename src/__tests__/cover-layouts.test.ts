@@ -9,10 +9,11 @@ import {
   inkEditorialTemplate,
   letterTemplate,
   swissGalleryTemplate,
+  templates,
 } from "../templates/gallery";
 import { layoutTitleCover, resolveCoverLayout } from "../templates/cover";
 import { COVER_LAYOUT_STYLES } from "../templates/cover-styles";
-import { deriveSemanticTokens } from "../palettes";
+import { contrastRatio, deriveSemanticTokens, THEME_PRESETS } from "../palettes";
 import type { CoverLayout, CoverRenderContext } from "../templates/types";
 
 const renderer = new TemplateRenderer();
@@ -118,6 +119,52 @@ describe("COVER_LAYOUT_STYLES", () => {
     expect(styleEl!.textContent).toContain(".cover-layout-split");
     expect(styleEl!.textContent).toContain(".cover-series");
     expect(styleEl!.textContent).toContain(".cover-subtitle");
+  });
+});
+
+describe("cover title highlights", () => {
+  test("body highlighter rules never match title marks in any layout", () => {
+    for (const template of [swissGalleryTemplate, chromaticPosterTemplate, inkEditorialTemplate]) {
+      for (const coverLayout of ["classic", "poster", "split"] as const) {
+        const card = renderer.renderExportCoverCard(document.createElement("div"), template, {
+          title: "职场霸凌==反杀==行动指南", coverLayout,
+        });
+        const mark = card.querySelector("mark.cover-highlight")!;
+        expect(mark.textContent).toBe("反杀");
+        const body = card.appendChild(document.createElement("mark"));
+        const rules = [...template.styles.matchAll(/([^{}]*\bmark\b[^{}]*)\{([^{}]*)\}/g)];
+        const backgrounds = (node: Element) => rules
+          .filter(([, selector]) => node.matches(selector.trim()))
+          .map(([, , declarations]) => declarations).join("\n");
+        expect(backgrounds(body)).toContain("linear-gradient(transparent 42%");
+        expect(backgrounds(mark)).not.toContain("gradient");
+        expect(backgrounds(mark)).toContain("background: var(--cover-highlight-bg");
+        expect(backgrounds(mark)).toContain("color: var(--cover-highlight-ink");
+      }
+    }
+  });
+
+  test("a custom palette without explicit highlight colors uses the card's derived fill", () => {
+    const theme = { textColor: "#eeeeee", backgroundColor: "#141414", accentColor: "#2452ff" };
+    const card = renderer.renderExportCoverCard(document.createElement("div"), swissGalleryTemplate, {
+      title: "==关键词==", coverLayout: "split", theme,
+    });
+    const fill = card.style.getPropertyValue("--cover-highlight-bg");
+    expect(fill).toBe(card.style.getPropertyValue("--highlight-color"));
+    expect(contrastRatio(card.style.getPropertyValue("--cover-highlight-ink"), fill)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("highlight text contrasts with its fill on default templates and built-in palettes", () => {
+    for (const template of templates) {
+      for (const { theme } of template === swissGalleryTemplate ? THEME_PRESETS : [THEME_PRESETS[0]]) {
+        const card = renderer.renderExportCoverCard(document.createElement("div"), template, {
+          title: "==关键词==", coverLayout: "split", theme,
+        });
+        const ink = card.style.getPropertyValue("--cover-highlight-ink");
+        const fill = card.style.getPropertyValue("--cover-highlight-bg");
+        expect(contrastRatio(ink, fill)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });
 

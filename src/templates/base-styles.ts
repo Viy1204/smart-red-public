@@ -6,7 +6,7 @@ export const BASE_STYLES = `
 * { box-sizing: border-box; }
 a { color: inherit; text-decoration: none; border-bottom: 2px solid currentColor; padding-bottom: 2px; }
 strong { font-weight: 800; color: var(--strong-color, inherit); }
-mark {
+mark:where(:not(.cover-highlight)) {
   background: linear-gradient(transparent 42%, var(--highlight-color, rgba(255, 208, 0, 0.28)) 42%, var(--highlight-color, rgba(255, 208, 0, 0.28)) 96%, transparent 96%);
   color: inherit;
   padding: 0.06em 0;
@@ -378,9 +378,8 @@ th {
   font-size: 26px;
   color: var(--chrome);
 }
-${COVER_LAYOUT_STYLES}
 ${CALLOUT_STYLES}
-/* CARD_MODIFIER_STYLES */
+${COVER_LAYOUT_STYLES}
 .sr-card.is-quote-card .article-flow {
   flex: 1;
   display: flex;

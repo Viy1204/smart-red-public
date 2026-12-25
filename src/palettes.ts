@@ -583,7 +583,7 @@ export function contrastRatio(fgHex: string, bgHex: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-function ensureContrast(
+export function ensureContrast(
   candidateHex: string,
   bgHex: string,
   anchorHex: string,
