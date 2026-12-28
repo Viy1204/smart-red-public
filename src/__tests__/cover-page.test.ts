@@ -161,7 +161,7 @@ describe("coverTitleFontSize", () => {
 
   test("fitCoverTitle shrinks below 84px down to COVER_TITLE_FIT_MIN_PX for wide serif lines at 88px sidePadding", () => {
     const box = document.createElement("div");
-    Object.defineProperty(box, "clientWidth", { value: 904 }); // 1080 - 2 * 88
+    Object.defineProperty(box, "clientWidth", { value: 904 });
     Object.defineProperty(box, "clientHeight", { value: 900 });
 
     const title = document.createElement("h1");
@@ -171,8 +171,6 @@ describe("coverTitleFontSize", () => {
 
     const line = document.createElement("span");
     line.className = "cover-title-line";
-    // Simulate a wide serif line that overflows 904px at 84px (84 * 12 = 1008)
-    // and only fits below 75px (75 * 12 = 900 <= 902).
     Object.defineProperty(line, "scrollWidth", {
       get: () => parseFloat(title.style.fontSize) * 12,
     });
@@ -202,7 +200,6 @@ describe("coverTitleFontSize", () => {
     Object.defineProperty(line, "scrollWidth", { get: () => 880 });
     line.getBoundingClientRect = () => {
       const size = parseFloat(title.style.fontSize);
-      // Report 2-line height above 72px even though nowrap scrollWidth fits.
       const height = size > 72 ? size * 2.52 : size * 1.26;
       return {
         height,

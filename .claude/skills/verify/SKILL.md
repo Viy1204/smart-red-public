@@ -31,7 +31,7 @@ The runner rejects `--skip-browser` for a full run. Partial commands replace `al
 | `doctor` | Local dependencies, manifest, runtime and browser |
 | `build` | Audited isolated build, matching tracked CSS and checked bundle, unchanged repo outputs |
 | `typecheck` | Project diagnostics and strict production diff against [the baseline](tsc-prod-baseline.json), using real Obsidian types |
-| `test` | Bun tests including documentation contracts. TypeScript excludes test files. |
+| `test` | Bun tests including documentation contracts and comment probes. Require `SMART_RED_DOCS_PASS` and `SMART_RED_COMMENTS_PASS` with file counts and comment/line budgets. TypeScript excludes test files. |
 | `drive` | Mock RedView, WeChat HTML, local browser screenshots and actual ExportPipeline PNG and ZIP roundtrip |
 | `fault-test` | Injected HTML, PNG, CSS, build, compiler and renderer failures and recovery |
 

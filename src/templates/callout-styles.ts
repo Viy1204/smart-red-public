@@ -1,6 +1,3 @@
-// Shared Obsidian Callout styles adapted to every template's semantic CSS tokens.
-// Intentionally avoids color-mix() and nested box borders so cards stay crisp
-// across Shadow DOM previews, light/dark palettes, and rasterized PNG exports.
 export const CALLOUT_STYLES = `
 .sr-callout {
   --callout-accent: var(--accent);

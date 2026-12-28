@@ -53,7 +53,6 @@ const document = window.document;
   return this instanceof ctor;
 };
 
-// Mirror Obsidian's global DOM factory helpers for unit tests.
 const makeGlobalEl = (tag: string, attrs?: any) => {
   const el = document.createElement(tag);
   if (typeof attrs === 'string') {
@@ -73,7 +72,6 @@ const makeGlobalEl = (tag: string, attrs?: any) => {
 (globalThis as any).createDiv = (attrs?: any) => makeGlobalEl('div', attrs);
 (globalThis as any).createSpan = (attrs?: any) => makeGlobalEl('span', attrs);
 
-// Mock Obsidian's setCssStyles / setCssProps helpers.
 (window.HTMLElement.prototype as any).setCssStyles = function (styles: Record<string, string>) {
   for (const [key, value] of Object.entries(styles)) {
     (this.style as any)[key] = value;
@@ -85,7 +83,6 @@ const makeGlobalEl = (tag: string, attrs?: any) => {
   }
 };
 
-// Mock constructable stylesheets for Shadow DOM templates.
 class MockCSSStyleSheet {
   private css = '';
   replaceSync(text: string) {

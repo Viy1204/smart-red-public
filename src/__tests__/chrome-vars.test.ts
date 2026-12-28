@@ -3,8 +3,6 @@ import { describe, expect, test } from "bun:test";
 import { editorialTemplate, warmSunTemplate } from "../templates/gallery";
 import { computeHeaderReserve } from "../template-renderer";
 
-// docs/warm-sun-layout-spec.md 把 chrome 的四个纯样式开关参数化成 CSS 变量，
-// 约定「默认值复现原行为」——所以除 warm-sun 以外的模板必须一个覆盖都没有。
 const WARM_SUN_OVERRIDES = [
   "--chrome-transform: none",
   "--chrome-rule: 0",
@@ -36,8 +34,6 @@ describe("chrome 差异化的 CSS 变量", () => {
     expect(warmSunTemplate.styles).toContain("-webkit-line-clamp: var(--chrome-title-lines, 1)");
   });
 
-  // 标题原本和页脚共享一条 nowrap 声明；把标题拆出去时最容易顺手把页脚也
-  // 改成换行，那会让页脚文字和页码折行。
   test("页脚仍然是单行截断，没被标题的换行波及", () => {
     expect(warmSunTemplate.styles).toContain(
       ".card-chrome.bottom > span {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}"

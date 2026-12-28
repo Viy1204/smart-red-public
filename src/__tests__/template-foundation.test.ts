@@ -90,14 +90,12 @@ describe("CSS deduplication via build-template-css.mjs", () => {
     expect(prefix.split("{").length).toBe(prefix.split("}").length);
   });
 
-  test("buildTemplateCss emits BASE_STYLES once under .sr-card rather than 25 times", () => {
+  test("buildTemplateCss emits BASE_STYLES once under .sr-card", () => {
     const generated = buildTemplateCss(templates, BASE_STYLES);
 
     const srCardBlocks = generated.match(/^\.sr-card \{$/gm) ?? [];
     expect(srCardBlocks).toHaveLength(1);
 
-    // Selectors that live exclusively in BASE_STYLES should appear only once
-    // (inside the single .sr-card block), not duplicated across 25 templates.
     const baseOnlyMarkers = [
       "* { box-sizing: border-box; }",
       ".code-line {",
@@ -111,10 +109,8 @@ describe("CSS deduplication via build-template-css.mjs", () => {
       expect(occurrences).toBe(1);
     }
 
-    // No Shadow DOM :host rules leak into the light-DOM stylesheet.
     expect(generated).not.toContain(":host");
 
-    // .sr-card comes before every template-specific rule so template overrides win.
     const srCardIndex = generated.indexOf(".sr-card {");
     expect(srCardIndex).toBe(0);
 
@@ -305,8 +301,6 @@ describe("Cover CSS cleanup guardrails", () => {
       }
 
       if (flagshipIds.has(template.name)) {
-        // Flagship base styles in presets/flagship.ts apply negative letter-spacing
-        // to bare h1, so verify .is-cover .cover-title explicitly resets it to 0.
         const escaped = template.cardClassName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         expect(ownCss).toMatch(
           new RegExp(`\\.${escaped}\\.is-cover\\s+\\.cover-title\\s*\\{[^}]*letter-spacing\\s*:\\s*0\\b`)

@@ -8,8 +8,6 @@ import type {
 import { escapeHtml } from "./blocks";
 import { VERIFIED_BADGE_SVG } from "./chrome";
 
-// --- Cover page (big-type title card) ---
-
 export const COVER_TITLE_MIN_PX = 84;
 export const COVER_TITLE_FIT_MIN_PX = 56;
 export const COVER_TITLE_MAX_PX = 150;
@@ -25,8 +23,6 @@ export function resolveCoverLayout(
 const FULLWIDTH_OR_CJK_RE =
   /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF，。！？：；、“”‘’（）【】《》—…]/;
 
-// CJK and fullwidth glyphs are one em wide; bold uppercase Latin is wider than
-// lowercase/digits, and spaces are narrower.
 function stripHighlightMarkers(title: string): string { return title.replace(/==/g, ""); }
 
 function effectiveTitleLength(title: string): number {
@@ -38,9 +34,6 @@ function effectiveTitleLength(title: string): number {
   }, 0);
 }
 
-// Split at word boundaries so a cover title does not break inside a Chinese
-// compound ("空 / 间"). Intl.Segmenter is available in Obsidian's Chromium and
-// in the test runtime; per-character splitting is the fallback.
 function titleWords(title: string): string[] {
   const Segmenter = (Intl as unknown as {
     Segmenter?: new (
@@ -104,7 +97,6 @@ export function coverTitleLines(title: string, availWidth = 920): string[] {
     }
   }
   const nonEmpty = lines.filter((line) => line.length > 0);
-  // Avoid leaving a 1-character orphan line when an adjacent line can donate one char.
   for (let index = nonEmpty.length - 1; index > 0; index -= 1) {
     if (nonEmpty[index].trim().length === 1 && nonEmpty[index - 1].length > 2) {
       const donor = nonEmpty[index - 1];
@@ -124,14 +116,9 @@ export function coverTitleLines(title: string, availWidth = 920): string[] {
   return nonEmpty.filter((line) => line.length > 0);
 }
 
-// Formula-first size so headless environments (happy-dom measures 0) and the
-// pre-fit first paint both land near the final value; fitCoverTitle only
-// shrinks from here against real DOM metrics.
+// Detached cards have no geometry. Seed the first paint before shrink-only fitting.
 export function coverTitleFontSize(title: string, availWidth = 920): number {
   const len = Math.max(1, effectiveTitleLength(stripHighlightMarkers(title)));
-  // Budget up to 3 wrapped lines; per-line chars drive the size so the value
-  // is monotonically non-increasing in title length (no jumps at row breaks).
-  // The 0.9 factor leaves side breathing room instead of edge-to-edge type.
   const perLine = Math.ceil(len / 3);
   return Math.max(
     COVER_TITLE_MIN_PX,
@@ -149,8 +136,6 @@ export function fitCoverTitle(
   const boxHeight = boxEl.clientHeight;
   if (!boxWidth || !boxHeight) return;
 
-  // Shrink-only: the formula seed is the ceiling, so the fit never inflates
-  // the title to fill the whole box. Height cap keeps whitespace around it.
   const seeded = parseFloat(titleEl.style.fontSize);
   const ceiling = Math.min(maxPx, Number.isFinite(seeded) && seeded > 0 ? seeded : maxPx);
   const maxTitleHeight = boxHeight * 0.62;
@@ -165,8 +150,6 @@ export function fitCoverTitle(
       for (const lineEl of lineEls) {
         lineEl.classList.add("is-measuring-nowrap");
       }
-      // A block-level .cover-title-line has scrollWidth === boxWidth when it
-      // fits and > boxWidth only when nowrap text overflows the container.
       nowrapFits = lineEls.every((lineEl) => lineEl.scrollWidth <= boxWidth);
     } finally {
       lineEls.forEach((lineEl, index) => {
@@ -192,7 +175,7 @@ export function fitCoverTitle(
   if (fits(ceiling)) return;
   if (!fits(minPx)) {
     titleEl.style.fontSize = `${minPx}px`;
-    return; // keep the floor; allow normal wrapping at minPx
+    return;
   }
   let lo = minPx;
   let hi = ceiling;

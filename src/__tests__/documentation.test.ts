@@ -28,7 +28,7 @@ const tick = (s: string) => '`' + s + '`';
 
 function* markdown(dir = ''): Generator<string> {
   for (const item of readdirSync(dir || '.', { withFileTypes: true })) {
-    if (['.git', 'node_modules', 'vendor', 'dist'].includes(item.name)) continue;
+    if (['.git', 'node_modules', 'vendor', 'dist', '.obsidian', '.idea', '.vscode'].includes(item.name)) continue;
     const file = dir + item.name;
     if (item.isDirectory()) yield* markdown(file + '/');
     else if (item.isFile() && /\.md$/i.test(file) && file !== 'CHANGELOG.md') yield file;
@@ -49,11 +49,11 @@ function checkExamples(file: string, text: string) {
   for (const [, link] of text.replace(/`[^`\n]+`/g, "").matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
     if (!/^https?:\/\//.test(link)) ok(existsSync(resolve(dirname(file), link)), file + ': ' + link);
   }
-  for (const [, path] of text.matchAll(/`((?:src|scripts|\.claude|\.agents)\/[\w./-]+\.\w+)`/g)) {
+  for (const [, path] of text.matchAll(/(?:^[ \t]*|`)((?:src|scripts|\.claude|\.agents)\/[\w./-]+\.\w+)(?=`|\s|$)/gm)) {
     ok(existsSync(path), file + ': ' + path);
   }
   const symbols: Record<string, unknown> = { ...palettes, ...exportPipeline, PaletteModal, TemplateModal, WeChatInspectorModal };
-  for (const [, name] of text.matchAll(/(?:^[ \t]*|`)([A-Za-z]\w*)(?:\(\)|(?<=Modal)(?=`))/gm)) {
+  for (const [, name] of text.matchAll(/(?:^[ \t]*|`)([A-Za-z]\w*)(?:\(\)|(?<=Modal)(?=`|\s|$))/gm)) {
     ok(typeof symbols[name] === 'function', file + ': ' + name);
   }
   for (const [, key, value] of text.matchAll(/`([a-zA-Z]\w*): ([^`\n]+)`/g)) {
@@ -81,6 +81,8 @@ function checkReadme(text: string, zh: boolean) {
   requireText('.obsidian/plugins/' + manifest.id + '/');
   requireText('npm test\nnpm run build');
   requireText('2160 × 2880');
+  requireText(zh ? tick('settings.cover.enabled') : tick('coverFileName()'));
+  if (!zh) requireText(tick('pageFileName()'));
   for (const key of ['series', 'subtitle', 'cover', 'preset']) requireText('| ' + tick(key) + ' |');
   const rows = text.split('\n').filter(line => line.startsWith('| '));
   const categories = [...new Set(templates.map(t => t.category))];
@@ -105,9 +107,13 @@ function checkReadme(text: string, zh: boolean) {
     }
   }
   requireText(templates.length + (zh ? ' 套内置模板' : ' across ' + categories.length + ' categories'));
-  for (const p of THEME_PRESETS.filter(p => p.group === 'curated')) {
+  const curated = THEME_PRESETS.filter(p => p.group === 'curated');
+  const classic = THEME_PRESETS.length - curated.length - 1;
+  requireText(zh ? classic + ' 套经典配色' : classic + ' classic palettes');
+  requireText(zh ? curated.length + ' 套 WCAG 校验语义配色' : curated.length + ' curated WCAG-verified semantic palettes');
+  for (const p of curated) {
     requireText(zh ? p.label + '（' + tick(p.id) + '）' :
-      [p.label, tick(p.id), tick(p.theme.backgroundColor!), tick(p.theme.accentColor!)].join(' | '));
+      [p.tone === 'dark' ? 'Dark' : 'Light', p.label, tick(p.id), tick(p.theme.backgroundColor!), tick(p.theme.accentColor!)].join(' | '));
   }
   for (const p of READING_RHYTHMS) {
     const values = [p.fontSize + 'px', p.lineHeight, p.letterSpacing + 'em', p.paragraphGap + 'px', p.sidePadding + 'px'];
@@ -137,6 +143,7 @@ test('published documentation matches the installed plugin and isolated runner',
   deepStrictEqual(pkg.scripts.test, 'bun --no-env-file --no-install test');
   deepStrictEqual(Object.keys(templateMap).sort(), templates.map(t => t.name).sort());
   const docs = [...markdown()];
+  ok(read('.agents/skills/verify/SKILL.md').includes('](../../../' + guide + ')'));
   for (const file of docs) checkExamples(file, read(file));
   for (const file of ['.agents/skills/verify/SKILL.md', 'skills/smart-red-typeset/SKILL.md',
     'skills/smart-red-typeset/references/example-article.md', 'skills/smart-red-typeset/references/syntax-playbook.md']) ok(docs.includes(file), file);
@@ -146,7 +153,7 @@ test('published documentation matches the installed plugin and isolated runner',
   console.log('SMART_RED_DOCS_PASS ' + docs.length + ' files');
 });
 
-for (const bad of ['`unknownExport()`', '`settings.cover.typo`', '  settings.gone', '`dividerMode: bad`', '`preset: missing`',
+for (const bad of ['`unknownExport()`', '  unknownExport()', '  scripts/missing.ts', '`settings.cover.typo`', '  settings.gone', '`dividerMode: bad`', '`preset: missing`',
   'npm run missing', '  bun test', '- `npm run deploy`', 'See `node scripts/missing.js`',
   '`src/gone.ts`', '[guide](deleted.md)', '  ' + entry + ' publish', 'Smart RED 9.9.9']) {
   test('reject documentation drift ' + bad, () => expect(() => checkExamples('fixture.md', bad)).toThrow());

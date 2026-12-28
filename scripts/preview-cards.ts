@@ -1,15 +1,8 @@
-// Dev-only interactive visual review & regression workbench generator.
-// Renders v0.4 Phase 0 design candidates + all existing templates from gallery.ts
-// into a standalone static HTML file that opens directly via file:// or HTTP.
-//
-// Run: bun scripts/preview-cards.ts -> writes scripts/preview-cards.html
-
 import { Window } from "happy-dom";
 import { writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// --- Headless DOM & Obsidian prototype shim (mirrors src/__tests__/dom-setup.ts) ---
 const win = new Window();
 const doc = win.document;
 
@@ -43,7 +36,6 @@ proto.setCssProps = function (this: HTMLElement, props: Record<string, string>) 
   }
 };
 
-// --- Dynamic imports after DOM setup ---
 const { templates } = await import("../src/templates/gallery");
 const palettesMod = await import("../src/palettes");
 const { THEME_PRESETS, templateTone } = palettesMod;
@@ -58,145 +50,9 @@ import type { SemanticBlock } from "../src/types";
 import type { Template, TemplateThemeOverrides, TemplateUserInfo } from "../src/templates/types";
 import type { ThemePreset } from "../src/palettes";
 
-// --- Feature-detect optional deriveSemanticTokens from src/palettes.ts (Wave 1 forward-compat) ---
-type DeriveTokensFn = (
-  theme: Partial<TemplateThemeOverrides>,
-  fallbackBg?: string
-) => Record<string, string>;
-
-const exportedDeriveFn = (palettesMod as unknown as Record<string, unknown>).deriveSemanticTokens;
-const hasNativeDeriveSemanticTokens = typeof exportedDeriveFn === "function";
-
-// --- Color & WCAG utilities (shared logic also emitted to browser script) ---
-function parseHex(hex: string | undefined): [number, number, number] | null {
-  const clean = (hex || "").trim().replace(/^#/, "");
-  if (/^[0-9a-f]{3}$/i.test(clean)) {
-    return [
-      parseInt(clean[0] + clean[0], 16),
-      parseInt(clean[1] + clean[1], 16),
-      parseInt(clean[2] + clean[2], 16),
-    ];
-  }
-  if (/^[0-9a-f]{6}$/i.test(clean)) {
-    return [
-      parseInt(clean.slice(0, 2), 16),
-      parseInt(clean.slice(2, 4), 16),
-      parseInt(clean.slice(4, 6), 16),
-    ];
-  }
-  return null;
-}
-
-function relativeLuminance(rgb: [number, number, number]): number {
-  const lin = rgb.map((c) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-}
-
-function mixHex(baseHex: string, targetHex: string, weightTarget: number): string {
-  const a = parseHex(baseHex) ?? [250, 251, 253];
-  const b = parseHex(targetHex) ?? [20, 23, 29];
-  const w = Math.max(0, Math.min(1, weightTarget));
-  const r = Math.round(a[0] * (1 - w) + b[0] * w);
-  const gVal = Math.round(a[1] * (1 - w) + b[1] * w);
-  const bl = Math.round(a[2] * (1 - w) + b[2] * w);
-  return "#" + [r, gVal, bl].map((v) => v.toString(16).padStart(2, "0")).join("");
-}
-
-function normalizeTokenKeys(raw: Record<string, unknown>): Record<string, string> {
-  const map: Record<string, string> = {
-    paper: "--paper",
-    coverPaper: "--cover-paper",
-    body: "--body",
-    heading: "--heading",
-    quote: "--quote",
-    quoteBg: "--quote-bg",
-    rule: "--rule",
-    hairline: "--hairline",
-    muted: "--muted",
-    chrome: "--chrome",
-    accent: "--accent",
-    accentSoft: "--accent-soft",
-    strongColor: "--strong-color",
-    highlightColor: "--highlight-color",
-    tableHead: "--table-head",
-    inlineCodeBg: "--inline-code-bg",
-    codeBg: "--code-bg",
-    code: "--code",
-    imageBg: "--image-bg",
-    h1Color: "--h1-color",
-    h2Color: "--h2-color",
-    h3Color: "--h3-color",
-  };
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(raw)) {
-    if (typeof v !== "string" || !v.trim()) continue;
-    if (k.startsWith("--")) {
-      out[k] = v.trim();
-    } else if (map[k]) {
-      out[map[k]] = v.trim();
-    }
-  }
-  return out;
-}
-
-function deriveSemanticTokensInline(
-  theme: Partial<TemplateThemeOverrides>,
-  fallbackBg = "#FAFBFD"
-): Record<string, string> {
-  const paper = theme.backgroundColor || fallbackBg;
-  const paperRgb = parseHex(paper) ?? [250, 251, 253];
-  const isDark = relativeLuminance(paperRgb) < 0.22;
-  const body = theme.textColor || (isDark ? "#F0ECE4" : "#181C24");
-  const accent = theme.accentColor || (isDark ? "#DDA15E" : "#C83E2B");
-  const strong = theme.boldColor || (isDark ? mixHex(body, accent, 0.35) : mixHex(body, accent, 0.28));
-  const highlight = theme.highlightColor || mixHex(paper, accent, isDark ? 0.24 : 0.16);
-  const heading = theme.h1Color || body;
-
-  return {
-    "--paper": paper,
-    "--cover-paper": isDark ? mixHex(paper, accent, 0.1) : mixHex(paper, accent, 0.08),
-    "--body": body,
-    "--heading": heading,
-    "--quote": mixHex(body, accent, 0.18),
-    "--quote-bg": isDark ? mixHex(paper, body, 0.065) : mixHex(paper, accent, 0.055),
-    "--rule": isDark ? mixHex(paper, body, 0.22) : mixHex(paper, body, 0.18),
-    "--hairline": isDark ? mixHex(paper, body, 0.14) : mixHex(paper, body, 0.12),
-    "--muted": mixHex(body, paper, isDark ? 0.32 : 0.36),
-    "--chrome": mixHex(body, paper, isDark ? 0.28 : 0.34),
-    "--accent": accent,
-    "--accent-soft": mixHex(paper, accent, isDark ? 0.26 : 0.18),
-    "--strong-color": strong,
-    "--highlight-color": highlight,
-    "--table-head": isDark ? mixHex(paper, accent, 0.14) : mixHex(paper, accent, 0.09),
-    "--inline-code-bg": isDark ? mixHex(paper, body, 0.09) : mixHex(paper, accent, 0.08),
-    "--code-bg": isDark ? mixHex(paper, "#000000", 0.35) : mixHex(body, paper, 0.06),
-    "--code": isDark ? body : paper,
-    "--image-bg": isDark ? mixHex(paper, body, 0.08) : mixHex(paper, body, 0.06),
-    "--h1-color": theme.h1Color || heading,
-    "--h2-color": theme.h2Color || heading,
-    "--h3-color": theme.h3Color || heading,
-  };
-}
-
-function resolveSemanticTokens(
-  theme: Partial<TemplateThemeOverrides>,
-  fallbackBg = "#FAFBFD"
-): Record<string, string> {
-  const inline = deriveSemanticTokensInline(theme, fallbackBg);
-  if (!hasNativeDeriveSemanticTokens) return inline;
-  try {
-    const raw = (exportedDeriveFn as DeriveTokensFn)(theme, fallbackBg);
-    if (raw && typeof raw === "object") {
-      return { ...inline, ...normalizeTokenKeys(raw as Record<string, unknown>) };
-    }
-  } catch {
-    // Graceful fallback if Wave 1 signature differs.
-  }
-  return inline;
-}
+const { resolveSemanticTokens } = await import("./preview-tokens");
+let fallbackCount = 0;
+const countFallback = () => { fallbackCount++; };
 
 function resolveV03LegacyTokens(
   theme: Partial<TemplateThemeOverrides>,
@@ -240,7 +96,6 @@ function extractCssVar(css: string, varName: string, fallback: string): string {
   return m ? m[1] : fallback;
 }
 
-// --- Rich Chinese Xiaohongshu essay sample ---
 const COVER_TITLE = "负责企业 AI 选型采购的人，必须看懂这 9 件事";
 const COVER_SUBTITLE = "避开参数崇拜，从灰度和止损边界重写验收表";
 
@@ -309,12 +164,10 @@ function extractSimulatedCallouts(markdown: string): SimulatedCallout[] {
   return results;
 }
 
-// Parse sample essay with real MarkdownParser
 const parser = new MarkdownParser();
 const parsedBlocks: SemanticBlock[] = parser.parse(SAMPLE_MARKDOWN);
 const callouts: SimulatedCallout[] = extractSimulatedCallouts(SAMPLE_MARKDOWN);
 
-// Split blocks for Tab 2 pagination view so tall 40px templates never clip
 const h3Index = parsedBlocks.findIndex(
   (b) => b.type === BlockType.Heading && (b.metadata?.level as number) === 3
 );
@@ -342,7 +195,6 @@ const SAMPLE_USER: Partial<TemplateUserInfo> = {
   roundAvatar: true,
 };
 
-// --- Tab 1: v0.4 Phase 0 Flagship Design Candidates ---
 interface CandidatePalettePreset {
   id: string;
   label: string;
@@ -700,7 +552,6 @@ const CANDIDATE_COMMON_CSS = `
 }
 .v4-cont { color: var(--accent); font-weight: 600; }
 
-/* --- Cover layout modes: classic / poster / split --- */
 .v4-cover {
   background: var(--cover-paper);
   color: var(--cover-ink);
@@ -762,7 +613,6 @@ const CANDIDATE_COMMON_CSS = `
   font-size: 30px;
 }
 
-/* Mode: classic (经典居中) */
 .v4-cover[data-layout="classic"] .v4-cover-body {
   align-items: center;
   text-align: center;
@@ -776,7 +626,6 @@ const CANDIDATE_COMMON_CSS = `
   margin-right: auto;
 }
 
-/* Mode: poster (满幅海报大字) */
 .v4-cover[data-layout="poster"] {
   padding: 76px 72px 88px;
 }
@@ -804,7 +653,6 @@ const CANDIDATE_COMMON_CSS = `
   font-size: 34px;
 }
 
-/* Mode: split (上下色块分割) */
 .v4-cover[data-layout="split"] {
   padding: 0;
 }
@@ -1077,13 +925,11 @@ ${CANDIDATE_COMMON_CSS}
   },
 ];
 
-// --- Render Tab 1 candidate HTML snippets ---
 const candidateArticleHtml = renderBlocks(parsedBlocks);
 const candidateCoverTitleHtml = coverTitleLines(COVER_TITLE, 920)
   .map((line) => escapeHtml(line))
   .join("<br />");
 
-// --- Render Tab 2 real cards from all 25 existing templates in gallery.ts ---
 interface RegressionTemplatePayload {
   id: string;
   displayName: string;
@@ -1192,7 +1038,6 @@ const regressionTemplates: RegressionTemplatePayload[] = templates.map((template
   };
 });
 
-// Pre-compute both v0.4 derived tokens and v0.3 legacy tokens for every THEME_PRESET
 interface RegressionPalettePayload {
   id: string;
   label: string;
@@ -1208,18 +1053,16 @@ const regressionPalettes: RegressionPalettePayload[] = THEME_PRESETS.map((preset
   tone: preset.id === "template" ? "template" : preset.tone || "light",
   theme: preset.theme,
   v04Tokens:
-    preset.id === "template" ? {} : resolveSemanticTokens(preset.theme, preset.theme.backgroundColor),
+    preset.id === "template" ? {} : resolveSemanticTokens(preset.theme, preset.theme.backgroundColor, countFallback),
   v03Tokens:
     preset.id === "template" ? {} : resolveV03LegacyTokens(preset.theme, preset.theme.backgroundColor),
 }));
 
-// Pre-compute v0.4 candidate palettes with resolved semantic tokens
 const v04PalettesPayload = V04_PALETTES.map((p) => ({
   ...p,
-  tokens: p.theme ? resolveSemanticTokens(p.theme, p.theme.backgroundColor) : null,
+  tokens: p.theme ? resolveSemanticTokens(p.theme, p.theme.backgroundColor, countFallback) : null,
 }));
 
-// --- Serialize payload safely for inline JSON ---
 function safeJsonForScript(data: unknown): string {
   return JSON.stringify(data)
     .replace(/</g, "\\u003c")
@@ -1233,7 +1076,7 @@ const workbenchPayload = {
   meta: {
     templateCount: regressionTemplates.length,
     paletteCount: regressionPalettes.length,
-    hasNativeDeriveSemanticTokens,
+    fallbackCount,
     sharedTemplateCss,
     cardWidth: CARD_WIDTH,
     cardHeight: CARD_HEIGHT,
@@ -1253,7 +1096,6 @@ const workbenchPayload = {
   regressionPalettes,
 };
 
-// --- Assemble standalone HTML workbench ---
 const html = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -1295,7 +1137,6 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* --- Top Header Bar (Single compact line) --- */
 .topbar {
   position: sticky;
   top: 0;
@@ -1330,7 +1171,6 @@ html, body {
   color: var(--ui-muted);
 }
 
-/* --- Connected Segmented Controls (zero button walls) --- */
 .segmented {
   display: inline-flex;
   align-items: center;
@@ -1374,7 +1214,6 @@ html, body {
   font-weight: 500;
 }
 
-/* --- Main Stage --- */
 .stage {
   max-width: 1480px;
   margin: 0 auto;
@@ -1382,7 +1221,6 @@ html, body {
 }
 .tab-panel[hidden] { display: none; }
 
-/* --- Toolbar Strip inside each tab --- */
 .control-strip {
   display: flex;
   flex-wrap: wrap;
@@ -1405,7 +1243,6 @@ html, body {
   white-space: nowrap;
 }
 
-/* Palette swatch segmented list */
 .palette-strip {
   display: flex;
   flex-wrap: wrap;
@@ -1455,7 +1292,6 @@ html, body {
   height: 100%;
 }
 
-/* Inputs & Selects */
 .ui-input, .ui-select {
   appearance: none;
   height: 34px;
@@ -1484,7 +1320,6 @@ html, body {
 }
 .ui-input { min-width: 210px; }
 
-/* --- Candidate Section (Tab 1) --- */
 .candidate-section {
   padding-bottom: 48px;
   margin-bottom: 48px;
@@ -1520,7 +1355,6 @@ html, body {
   color: var(--ui-muted);
 }
 
-/* WCAG Contrast Readout Strip (clean typographic row, no pill clutter) */
 .wcag-strip {
   display: flex;
   flex-wrap: wrap;
@@ -1573,7 +1407,6 @@ html, body {
   flex: none;
 }
 
-/* --- Scaled 1080x1440 Card Viewport --- */
 .card-pair {
   display: flex;
   flex-wrap: wrap;
@@ -1607,7 +1440,6 @@ html, body {
   color: var(--ui-muted);
 }
 
-/* --- Dedicated Obsidian Callout Matrix (Tab 1) --- */
 .callout-section {
   padding-top: 8px;
 }
@@ -1679,7 +1511,6 @@ html, body {
   color: var(--c-accent);
 }
 
-/* --- Tab 2 Regression Gallery --- */
 .regression-meta-bar {
   display: flex;
   justify-content: space-between;
@@ -1746,7 +1577,7 @@ html, body {
     </div>
     <nav class="segmented" role="tablist" aria-label="工作台视图">
       <button type="button" role="tab" id="tab-btn-v04" aria-selected="true" aria-controls="panel-v04">v0.4 审美评审台</button>
-      <button type="button" role="tab" id="tab-btn-regression" aria-selected="false" aria-controls="panel-regression">25 套模板回归画廊</button>
+      <button type="button" role="tab" id="tab-btn-regression" aria-selected="false" aria-controls="panel-regression">${regressionTemplates.length} 套模板回归画廊</button>
     </nav>
     <div class="topbar-controls">
       <span class="control-caption">缩放</span>
@@ -1760,7 +1591,6 @@ html, body {
 </header>
 
 <main class="stage">
-  <!-- TAB 1: v0.4 Phase 0 Design Candidates -->
   <section id="panel-v04" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-v04">
     <div class="control-strip">
       <div class="control-group">
@@ -1794,7 +1624,6 @@ html, body {
     </section>
   </section>
 
-  <!-- TAB 2: Existing 25 Templates x Palettes Regression Lever -->
   <section id="panel-regression" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-regression" hidden>
     <div class="control-strip">
       <div class="control-group">
@@ -1856,7 +1685,6 @@ html, body {
 (() => {
   const DATA = JSON.parse(document.getElementById("workbench-data").textContent);
 
-  // --- WCAG 2.1 Contrast & Color Helpers ---
   function parseHex(hex) {
     const clean = (hex || "").trim().replace(/^#/, "");
     if (/^[0-9a-f]{3}$/i.test(clean)) {
@@ -1928,7 +1756,6 @@ html, body {
     );
   }
 
-  // Callout palette adapter: ensures readable accent + subtle tint on both light and dark papers
   function calloutTokensFor(paperHex, calloutType) {
     const dark = isDarkHex(paperHex);
     const accents = dark
@@ -1949,7 +1776,6 @@ html, body {
     return '<svg class="v4-callout-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v4.5"/><circle cx="10" cy="6.4" r="0.6" fill="currentColor"/></svg>';
   }
 
-  // --- Shared App State ---
   const state = {
     activeTab: "v04",
     scale: 0.4,
@@ -1966,7 +1792,6 @@ html, body {
     regMounted: false,
   };
 
-  // --- Scale & Tab Controls ---
   document.getElementById("scale-group").addEventListener("click", (ev) => {
     const btn = ev.target.closest("button[data-scale]");
     if (!btn) return;
@@ -1992,9 +1817,6 @@ html, body {
   document.getElementById("tab-btn-v04").addEventListener("click", () => switchTab("v04"));
   document.getElementById("tab-btn-regression").addEventListener("click", () => switchTab("regression"));
 
-  // =========================================================================
-  // TAB 1: v0.4 Phase 0 Flagship Candidates
-  // =========================================================================
   const v04Mounts = new Map();
 
   function computeCandidateTokens(candidate, palettePreset) {
@@ -2008,7 +1830,6 @@ html, body {
     const accent = base["--accent"];
 
     if (candidate.id === "chromatic-poster") {
-      // Chromatic Poster keeps a bold full-bleed color-block cover harmonized with the active accent
       const posterCoverBg = palettePreset.posterCoverBg || mixHex(accent, "#0A0E0C", 0.45);
       const coverInk = "#F7F5EE";
       const coverMuted = mixHex(coverInk, posterCoverBg, 0.28);
@@ -2027,7 +1848,6 @@ html, body {
       };
     }
 
-    // Swiss Gallery and Ink Editorial adapt cover + split band cleanly to active light/dark palette
     const coverPaper = base["--cover-paper"];
     const coverDark = isDarkHex(coverPaper);
     const splitBg = coverDark ? mixHex(paper, body, 0.08) : mixHex(body, accent, 0.12);
@@ -2180,11 +2000,9 @@ html, body {
         mount.contentCard.style.setProperty(k, v);
       });
 
-      // Update cover layout mode
       mount.coverCard.setAttribute("data-layout", state.coverLayout);
       mount.coverModeLabelEl.textContent = LAYOUT_LABELS[state.coverLayout] || state.coverLayout;
 
-      // Update embedded Obsidian Callout
       if (callout && mount.calloutSlot) {
         const ct = calloutTokensFor(tokens["--paper"], callout.type);
         mount.calloutSlot.style.setProperty("--callout-accent", ct.accent);
@@ -2197,7 +2015,6 @@ html, body {
           '<p class="v4-callout-body">' + callout.bodyHtml + '</p>';
       }
 
-      // Live WCAG AA Contrast Readouts
       const bodyRatio = contrastRatio(tokens["--body"], tokens["--paper"]);
       const accentRatio = contrastRatio(tokens["--accent"], tokens["--paper"]);
       const coverRatio = contrastRatio(tokens["--cover-ink"], tokens["--cover-paper"]);
@@ -2206,7 +2023,6 @@ html, body {
         wcagBadgeHtml("强调 / 纸面", accentRatio, 4.5) +
         wcagBadgeHtml("封面字 / 封面底", coverRatio, 4.5);
 
-      // Token swatch bar for color-temperature check
       const swatchPairs = [
         ["纸面", tokens["--paper"]],
         ["封面底", tokens["--cover-paper"]],
@@ -2269,7 +2085,6 @@ html, body {
       .join("");
   }
 
-  // Tab 1 Event Listeners
   document.getElementById("cover-layout-group").addEventListener("click", (ev) => {
     const btn = ev.target.closest("button[data-layout]");
     if (!btn) return;
@@ -2300,9 +2115,6 @@ html, body {
     updateV04Candidates();
   });
 
-  // =========================================================================
-  // TAB 2: 25 Existing Templates x THEME_PRESETS Regression Gallery
-  // =========================================================================
   const regMounts = new Map();
 
   function initRegressionControls() {
@@ -2383,9 +2195,9 @@ html, body {
       return true;
     });
 
-    const engineNote = DATA.meta.hasNativeDeriveSemanticTokens
-      ? "deriveSemanticTokens 来源：src/palettes.ts 实时导出"
-      : "deriveSemanticTokens 来源：内置兼容派生器（待 Wave 1 合并后自动切换为 src/palettes.ts 导出）";
+    const engineNote = DATA.meta.fallbackCount
+      ? "使用备用配色的预设数 " + DATA.meta.fallbackCount
+      : "配色来自 src/palettes.ts";
 
     metaBar.innerHTML =
       '<span>显示 ' + filtered.length + ' / ' + DATA.regressionTemplates.length + ' 套真实模板 · 当前配色：' + palettePreset.label + '</span>' +
@@ -2468,7 +2280,6 @@ html, body {
     regMounts.forEach((mount) => applyPaletteToRegMount(mount, palettePreset));
   }
 
-  // Tab 2 Event Listeners
   document.getElementById("reg-search").addEventListener("input", (ev) => {
     state.regSearch = ev.target.value;
     if (state.regMounted) renderRegressionGallery();
@@ -2524,7 +2335,6 @@ html, body {
     if (state.regMounted) renderRegressionGallery();
   });
 
-  // Boot
   initRegressionControls();
   mountV04Candidates();
 })();
@@ -2539,5 +2349,5 @@ writeFileSync(outPath, html, "utf-8");
 
 const sizeKb = (Buffer.byteLength(html, "utf-8") / 1024).toFixed(1);
 console.log(
-  `wrote scripts/preview-cards.html (${sizeKb} KB, ${FLAGSHIP_CANDIDATES.length} v0.4 candidates, ${regressionTemplates.length} gallery templates, ${regressionPalettes.length} palettes, nativeDerive=${hasNativeDeriveSemanticTokens})`
+  `wrote scripts/preview-cards.html (${sizeKb} KB, ${FLAGSHIP_CANDIDATES.length} v0.4 candidates, ${regressionTemplates.length} gallery templates, ${regressionPalettes.length} palettes, fallbackCount=${fallbackCount})`
 );

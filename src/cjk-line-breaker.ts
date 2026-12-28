@@ -98,7 +98,6 @@ export function breakLines(
       if (lastSafeBreak > lineStart) {
         breakPos = lastSafeBreak;
       } else if (lineWidth === 0) {
-        // Single char wider than container: force it onto its own line
         breakPos = i + char.length;
       } else {
         breakPos = i;

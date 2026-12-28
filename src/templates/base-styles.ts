@@ -225,9 +225,6 @@ th {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The section title is the only chrome element a template may want bigger,
-   smaller or wrapped independently of --chrome-size, so every knob is a var
-   whose default reproduces the previous single-line ellipsis behaviour. */
 .article-title-chrome {
   min-width: 0;
   max-width: 520px;

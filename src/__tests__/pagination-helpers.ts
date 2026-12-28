@@ -2,11 +2,8 @@ import { breakLines } from "../cjk-line-breaker";
 import { BlockType, type SemanticBlock } from "../types";
 import type { PaginateContext } from "../pagination-engine";
 
-// Fake measurement model: every line is LINE_HEIGHT px tall, no gaps between
-// blocks. Paragraph lines come from the real line breaker so fragments of any
-// content stay measurable; other text blocks count newline-separated lines.
 export const LINE_HEIGHT = 10;
-export const BREAK_WIDTH = 10; // 5 CJK chars per line
+export const BREAK_WIDTH = 10;
 
 export function blockHeight(block: SemanticBlock): number {
   if (block.type === BlockType.Image) {
@@ -45,7 +42,6 @@ export function paragraph(
   };
 }
 
-// n lines of 5 CJK chars each under BREAK_WIDTH.
 export function cjkLines(n: number, char = "字"): string {
   return char.repeat(n * 5);
 }

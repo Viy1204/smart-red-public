@@ -17,11 +17,8 @@ export interface PaginationDecision {
 
 export interface PaginateContext {
   availableHeight: number;
-  // Height of the given blocks laid out together as one page, trailing margin excluded.
   measure(blocks: SemanticBlock[]): number;
-  // Width units (CJK char = 2) per line, used to split paragraphs.
   breakWidthFor(block: SemanticBlock): number;
-  // Pull a line back when a split would leave a single line on the next page.
   avoidWidows?: boolean;
 }
 
@@ -93,9 +90,6 @@ export function createParagraphFragment(
   };
 }
 
-// Same content and metadata contract as createParagraphFragment, addressed by
-// character offset instead of estimated-line index. Safe because breakLines
-// tiles the text contiguously with `text === content.slice(start, end)`.
 export function sliceParagraph(
   block: SemanticBlock,
   start: number,
@@ -116,12 +110,9 @@ export function sliceParagraph(
   };
 }
 
-// Cutting inside `**bold**` or a link would leak raw markers into both halves.
 const CUT_UNSAFE = /[*`~=[\]\\\n]/;
 
-// CUT_UNSAFE only guards the refine window; the coarse line-based cut can still
-// land inside an inline span, stranding unpaired markers on both pages where
-// they render as literal asterisks. Collect span ranges so the cut can step out.
+// The coarse line cut can bisect a span before refinement even starts.
 function inlineSpanRanges(content: string): Array<[number, number]> {
   const ranges: Array<[number, number]> = [];
   const patterns = [
@@ -140,10 +131,6 @@ function inlineSpanRanges(content: string): Array<[number, number]> {
   return ranges;
 }
 
-// Move a cut that falls inside an inline span back to the span start, so the
-// whole span flows onto the next page intact. Returns 0 when the span opens
-// the paragraph; the caller then refuses the split and the paragraph moves
-// to the next page whole.
 function adjustCutOutsideInlineSpans(content: string, cut: number): number {
   const ranges = inlineSpanRanges(content).sort((a, b) => b[0] - a[0]);
   for (const [start, end] of ranges) {
@@ -152,8 +139,6 @@ function adjustCutOutsideInlineSpans(content: string, cut: number): number {
   return cut;
 }
 
-// Line-break opportunities strictly inside (from, to) that also respect kinsoku,
-// so a refined cut never strands punctuation or halves a Latin word.
 function safeCutPositions(content: string, from: number, to: number): number[] {
   return getBreakOpportunities(content).filter((pos) => {
     if (pos <= from || pos >= to) return false;
@@ -173,7 +158,6 @@ function paragraphLines(block: SemanticBlock, ctx: PaginateContext): LineBreak[]
   return breakLines(block.content, width);
 }
 
-// Largest k in [min, max] passing `fits`, or 0 when none does.
 function binarySearchMax(
   min: number,
   max: number,
@@ -194,16 +178,7 @@ function binarySearchMax(
   return best;
 }
 
-// `breakWidthFor` estimates characters-per-line as floor(column / fontSize), but
-// the browser fits more: a line carrying Latin words or narrow punctuation holds
-// a character or two extra. Cutting on an estimated boundary therefore lands a
-// character or two off the real one, and the page's last rendered line can end
-// up nearly empty — at worst a single orphan character.
-//
-// So walk the cut forward through the window the coarse search rejected, taking
-// the furthest position that still fits. `to` is known not to fit, so the result
-// is the last cut before the text spills onto another line: the final rendered
-// line comes out full and no orphan is possible.
+// Mixed-width text can fit past the estimated cut. Refine against measured height.
 function refineParagraphCut(
   block: SemanticBlock,
   current: SemanticBlock[],
@@ -407,8 +382,6 @@ function trySplitBlock(
   }
 }
 
-// True when placing the heading at the bottom of the current page would leave
-// it stranded without at least a couple of lines of its following content.
 function headingShouldBreakPage(
   heading: SemanticBlock,
   follower: SemanticBlock | undefined,
@@ -427,7 +400,6 @@ function headingShouldBreakPage(
       probe = createParagraphFragment(follower, lines, 0, 2);
     }
   } else if (ctx.measure([follower]) > ctx.availableHeight) {
-    // Follower never fits on any page; only require the heading itself to fit.
     return false;
   }
   return ctx.measure([...withHeading, probe]) > ctx.availableHeight;
@@ -456,14 +428,11 @@ export function paginateMeasured(
     const block = queue.shift() as SemanticBlock;
 
     if (block.type === BlockType.HorizontalRule) {
-      // `---` means "start the next card here"; the rule itself is not rendered.
       closePage();
       continue;
     }
 
     if (block.type === BlockType.Spacer) {
-      // Whitespace is invisible at page boundaries: it never opens a page,
-      // and one that does not fit at the bottom is dropped with the break.
       if (current.length === 0) continue;
       if (fits([...current, block])) {
         current.push(block);
@@ -501,14 +470,11 @@ export function paginateMeasured(
       continue;
     }
 
-    // Alone on an empty page and unsplittable: emit as its own page; the card
-    // clips the overflow.
     current.push(block);
     closePage();
   }
   closePage();
 
-  // Trailing whitespace right before a page break is invisible; drop it.
   for (const page of pages) {
     while (page.length > 1 && page[page.length - 1].type === BlockType.Spacer) {
       page.pop();

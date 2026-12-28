@@ -31,8 +31,6 @@ export type { WeChatSettings } from './wechat-compiler';
 export interface CoverSettings {
   enabled: boolean;
   showAuthor: boolean;
-  // The cover already renders the title as a full-bleed headline, so the source
-  // H1 would show it a second time on the first content card.
   hideFirstHeading: boolean;
   layout?: CoverLayoutSetting;
 }
@@ -46,18 +44,12 @@ export interface SmartRedSettings {
   fontSize: number;
   chromeFontSize: number;
   headingLevel: HeadingSplitLevel;
-  // Obsidian ships with "Strict line breaks" off, so a single newline shows as a
-  // break in the editor. Match that instead of CommonMark's fold-to-space.
   softLineBreaks: boolean;
   user: TemplateUserInfo;
   theme: TemplateThemeOverrides;
-  // 'template' keeps each design's own palette; 'custom' means the color
-  // fields were edited by hand; any other id is one of THEME_PRESETS.
   paletteId: string;
   cover: CoverSettings;
   topSafeArea: number;
-  // 0 keeps the template's designed side padding; a positive value overrides
-  // the left and right padding for every card.
   sidePadding: number;
   avoidWidows: boolean;
   exportPixelRatio: number;

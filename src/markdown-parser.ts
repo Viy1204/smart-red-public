@@ -89,9 +89,6 @@ export class MarkdownParser {
     this.renderer = renderer ?? null;
   }
 
-  // softLineBreaks mirrors Obsidian's "Strict line breaks" being off (its
-  // default): a single newline inside a paragraph is a visible break. CommonMark
-  // would fold it into a space, which is why the editor and the card disagreed.
   parse(markdown: string, options?: { softLineBreaks?: boolean }): SemanticBlock[] {
     const preprocessed = this.preprocess(markdown);
     return this.parseBlocks(preprocessed, options?.softLineBreaks === true);
@@ -122,8 +119,6 @@ export class MarkdownParser {
     return text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
   }
 
-  // `![[photo.png]]` / `![[photo.png|alt]]` become standard image syntax so
-  // they survive stripEmbeds, which only drops non-renderable embeds.
   private convertImageEmbeds(text: string): string {
     return text.replace(
       /!\[\[([^\]|]+\.(?:png|jpe?g|gif|webp|svg|bmp|avif))(?:\|([^\]]*))?\]\]/gi,
@@ -132,8 +127,7 @@ export class MarkdownParser {
   }
 
   private stripEmbeds(text: string): string {
-    // Remove whole-line embeds with their newline so they leave no phantom
-    // blank line behind (which would read as an intentional spacer).
+    // Leave no phantom spacer when dropping a whole-line embed.
     return text
       .replace(/^[ \t]*!\[\[[^\]]+\]\][ \t]*(?:\r?\n(?:[ \t]*\r?\n)?)?/gm, '')
       .replace(/!\[\[[^\]]+\]\]/g, '');
@@ -161,8 +155,6 @@ export class MarkdownParser {
           blankCount++;
           i++;
         }
-        // One blank line is a normal paragraph break; each extra one adds a
-        // visible gap (2 blanks = 1 extra gap, 3 blanks = 2, ...).
         if (blankCount >= 2 && blocks.length > 0 && i < lines.length) {
           blocks.push({
             type: BlockType.Spacer,

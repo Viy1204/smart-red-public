@@ -9,8 +9,6 @@ const parse = (md: string, softLineBreaks?: boolean) =>
 describe("单换行的处理", () => {
   const md = "你会不会留他？\n不会";
 
-  // Obsidian 默认 "Strict line breaks" 是关的，编辑器里单换行就是换行。
-  // 之前只走 CommonMark 语义，导致编辑器和导出图不一致。
   test("开启时单换行保留为换行", () => {
     const blocks = parse(md, true);
     expect(blocks).toHaveLength(1);

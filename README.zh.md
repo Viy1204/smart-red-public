@@ -25,7 +25,7 @@ Smart RED 面向桌面版 Obsidian（`isDesktopOnly`），不负责自动上传�
 
 ![Smart RED 浅色宿主六联示例界面](docs/images/studio-sidebar-light.png)
 
-*同一套工作室面板在浅色 Obsidian 宿主下的表现（同样以朱自清《荷塘月色》1927 公版散文为例）；面板自动跟随宿主语义变量，并同步适配窄/宽侧栏。*
+*同一篇《荷塘月色》在模拟的浅色 Obsidian 侧栏中的预览。*
 
 ## 安装与更新
 

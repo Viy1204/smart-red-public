@@ -1,21 +1,7 @@
-// Real Obsidian-host sidebar visual preview & Before/After comparison harness.
-//
-// Instantiates the ACTUAL RedView class (never hand-copied HTML), drives real
-// clicks/mode switches, serializes Shadow DOM cards via Declarative Shadow DOM,
-// wraps them in the built styles.css + Obsidian's real host CSS rules (including
-// Obsidian's global `button { display: inline-flex }` rule and Dark/Light themes),
-// and optionally captures headless Edge/Chrome screenshots and side-by-side
-// Before vs. After comparison PNGs.
-//
-// Usage:
-//   bun scripts/preview-sidebar.ts                         # build interactive HTML
-//   bun scripts/preview-sidebar.ts --screenshot            # + render dark & light PNGs
-//   bun scripts/preview-sidebar.ts --theme dark --width 520 --screenshot
-//   bun scripts/preview-sidebar.ts --compare path/to/before.png
-//   bun scripts/preview-sidebar.ts --rhythm-compare docs/images/editorial-rhythm-compare.png
-
 import '../src/__tests__/dom-setup';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { removeBrowserProfile } from './browser-cleanup';
+import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'path';
 import { spawnSync } from 'child_process';
 import { App, TFile, WorkspaceLeaf } from '../src/__tests__/obsidian-mock';
@@ -99,9 +85,6 @@ subtitle: 1927 年夏夜清华园里，朱自清写给成年人的独处与喘�
 | 蝉声与蛙声 | 热闹是它们的，我什么也没有 | 抽离与清醒 |
 `;
 
-// Serialize an HTMLElement tree including Shadow DOM roots using standard
-// Declarative Shadow DOM (<template shadowrootmode="open">) so real Chromium
-// renders the exact Shadow DOM card inside the real RedView shell.
 function serializeWithShadowDom(node: Node): string {
   if (node.nodeType === 3) {
     return escapeHtml(node.textContent || '');
@@ -276,7 +259,6 @@ async function renderScenario(
   const view = new RedView(leaf as any, settings);
   (view as any).app = app;
 
-  // Deterministic scale for 520px sidebar width (happy-dom lacks real layout rect).
   (view as any).updatePreviewScale = function () {
     if (this.currentPageEl) {
       this.currentPageEl.style.setProperty('--smart-red-scale', '0.355');
@@ -308,9 +290,8 @@ function buildHtmlDocument(
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Smart RED · Real Obsidian Sidebar Preview</title>
+<title>Smart RED · Simulated Obsidian Sidebar Preview</title>
 <style>
-  /* Real Obsidian Dark & Light theme tokens */
   html[data-theme="dark"] {
     --host-page-bg: #121212;
     --host-card-border: #3a3a3a;
@@ -353,7 +334,7 @@ function buildHtmlDocument(
     --font-ui-smaller: 11px;
   }
 
-  /* Simulate Obsidian's real global button rule that previously defeated [hidden] and stacked thumbs! */
+  /* Host button display rules can override [hidden] on thumbnails. */
   button {
     display: inline-flex;
     align-items: center;
@@ -481,7 +462,6 @@ function buildHtmlDocument(
     color: #ef4444;
   }
 
-  /* Disable entrance animations during static screenshot capture so popovers render at full opacity */
   .smart-red-popover {
     animation: none !important;
   }
@@ -492,8 +472,8 @@ function buildHtmlDocument(
 <body style="--pane-width:${initialWidth}px;">
   <div class="harness-header">
     <div class="harness-title">
-      <h1>Smart RED · Real Obsidian Sidebar Visual Harness</h1>
-      <p>Instantiated directly from src/view.ts (RedView) + built styles.css + real Obsidian host CSS</p>
+      <h1>Smart RED · Simulated Obsidian Sidebar</h1>
+      <p>RedView from src/view.ts with built styles.css and simulated host CSS</p>
     </div>
     <div class="harness-controls">
       <button type="button" data-set-theme="dark" class="${initialTheme === 'dark' ? 'is-on' : ''}">Obsidian 暗色</button>
@@ -615,7 +595,7 @@ function findHeadlessBrowser(): string | null {
 }
 
 function captureScreenshot(browserPath: string, htmlPath: string, pngPath: string, width: number, height: number): void {
-  const profileDir = resolve(pngPath + '.profile');
+  const profileDir = mkdtempSync(resolve(tmpdir(), 'smart-red-preview-'));
   const url = `file:///${htmlPath.replace(/\\/g, '/')}`;
   try {
     const res = spawnSync(
@@ -624,6 +604,11 @@ function captureScreenshot(browserPath: string, htmlPath: string, pngPath: strin
         '--headless=new',
         '--disable-gpu',
         '--no-first-run',
+        '--disable-background-networking',
+        '--disable-component-update',
+        '--disable-sync',
+        '--disable-extensions',
+        '--host-resolver-rules=MAP * ~NOTFOUND',
         `--user-data-dir=${profileDir}`,
         `--window-size=${width},${height}`,
         `--screenshot=${pngPath}`,
@@ -635,11 +620,7 @@ function captureScreenshot(browserPath: string, htmlPath: string, pngPath: strin
       throw new Error(`Screenshot failed (exit ${res.status}): ${res.stderr?.toString() || ''}`);
     }
   } finally {
-    try {
-      rmSync(profileDir, { recursive: true, force: true });
-    } catch {
-      // ignore locked temp cleanup on Windows
-    }
+    removeBrowserProfile(profileDir);
   }
 }
 
@@ -854,7 +835,6 @@ function buildRhythmCompareHtml(outputHint: string): string {
 
   ${template.styles}
 
-  /* Left card faithfully illustrates the previous compact/footer/blue-badge defaults */
   .before-slot .sr-swiss-gallery-card mark {
     background: rgba(235, 198, 192, 0.62);
     padding: 0.08em 0.14em;

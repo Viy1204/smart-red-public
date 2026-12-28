@@ -149,7 +149,6 @@ describe("PaletteModal", () => {
     expect(mutedLine).not.toBeNull();
     expect(highlight).not.toBeNull();
 
-    // Verify inline colors were assigned from derived tokens (no color-mix)
     for (const el of [preview!, accent!, heading!, bodyLine!, mutedLine!, highlight!]) {
       expect(el.style.backgroundColor).not.toBe("");
       expect(el.style.backgroundColor).not.toContain("color-mix");

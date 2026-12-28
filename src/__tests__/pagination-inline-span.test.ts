@@ -2,13 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { paginateMeasured } from "../pagination-engine";
 import { LINE_HEIGHT, makeContext, paragraph } from "./pagination-helpers";
 
-// CUT_UNSAFE 只保护 refine 窗口，粗切点（行边界）仍可能落进 **…** 内部，
-// 把开闭标记拆到两页，各自落单渲染成字面星号。真实案例：一段结尾带加粗
-// 判断句的正文，分页后卡片上出现裸 ** 且加粗失效。
 describe("粗切点不劈开行内 markdown span", () => {
   const available = 4 * LINE_HEIGHT;
 
-  // 三种偏移让行边界分别落在 span 开头、内部、闭合标记上。
   const offsets = [17, 18, 19];
 
   test.each(offsets)("前置 %d 字时每页星号成对", (n) => {

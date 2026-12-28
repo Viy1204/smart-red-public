@@ -139,7 +139,6 @@ describe('RedView', () => {
       formatPresetRecipe(DEFAULT_BRAND_PRESETS[0])
     );
 
-    // Apply "森绿周刊" in 1 click
     cards[1].click();
     await new Promise((r) => setTimeout(r, 0));
 
@@ -150,7 +149,6 @@ describe('RedView', () => {
     expect(presetBtn.querySelector('.smart-red-preset-label')?.textContent).toBe('森绿周刊');
     expect((presetBtn.querySelector('.smart-red-preset-dot') as HTMLElement).hidden).toBe(false);
 
-    // Reopen and verify active highlight & save custom combo via Enter
     presetBtn.click();
     expect(popover.querySelector('[data-preset-id="forest-weekly"]')?.classList.contains('is-active')).toBe(true);
 
@@ -163,7 +161,6 @@ describe('RedView', () => {
     expect(presetBtn.querySelector('.smart-red-preset-label')?.textContent).toBe('HR 周刊');
     const createdId = savedSettings.activePresetId!;
 
-    // Delete newly saved preset without applying another
     const delBtn = popover.querySelector(
       `[data-preset-id="${createdId}"] .smart-red-preset-card-del`
     ) as HTMLButtonElement;
@@ -197,12 +194,10 @@ describe('RedView', () => {
     expect(styleBtn.querySelector('.smart-red-template-caret')?.getAttribute('aria-hidden')).toBe('true');
     expect(stylePopover.hidden).toBe(true);
 
-    // Open style popover in XHS mode
     styleBtn.click();
     expect(stylePopover.hidden).toBe(false);
     expect(styleBtn.classList.contains('is-open')).toBe(true);
 
-    // Flagship templates
     const flagshipCards = Array.from(
       stylePopover.querySelectorAll('.smart-red-flagship-card')
     ) as HTMLButtonElement[];
@@ -213,7 +208,6 @@ describe('RedView', () => {
     ]);
     expect(stylePopover.textContent).toContain('全部 27 套 ▸');
 
-    // Curated palettes sorted with light first for swiss-gallery
     const palettePills = Array.from(
       stylePopover.querySelectorAll('.smart-red-palette-pill')
     ) as HTMLButtonElement[];
@@ -222,7 +216,6 @@ describe('RedView', () => {
     expect(palettePills[0].dataset.paletteId).toBe('template');
     expect(stylePopover.textContent).toContain('推荐浅色系');
 
-    // XHS sections visible, WeChat sections hidden
     stylePopover.querySelectorAll('.smart-red-xhs-only').forEach((el) => {
       expect((el as HTMLElement).hidden).toBe(false);
     });
@@ -230,7 +223,6 @@ describe('RedView', () => {
       expect((el as HTMLElement).hidden).toBe(true);
     });
 
-    // Apply a preset first, then switch flagship template to verify activePresetId clears
     const presetCard = view.containerEl.querySelector(
       '[data-preset-id="ai-deep-column"]'
     ) as HTMLElement;
@@ -249,13 +241,11 @@ describe('RedView', () => {
     expect((view as any).pluginSettings.activePresetId).toBeUndefined();
     expect(view.containerEl.querySelector('.smart-red-preset-label')?.textContent).toBe('自定义组合');
     expect(stylePopover.textContent).toContain('推荐深色系');
-    // First curated palette after 默认配色 should now be dark-toned
     const firstCuratedId = (stylePopover.querySelectorAll('.smart-red-palette-pill')[1] as HTMLButtonElement)
       .dataset.paletteId;
     const firstCurated = THEME_PRESETS.find((p) => p.id === firstCuratedId);
     expect(firstCurated?.tone).toBe('dark');
 
-    // Open TemplateModal via 全部 27 套 ▸ link
     const allTemplatesLink = Array.from(
       stylePopover.querySelectorAll('.smart-red-popover-link')
     ).find((el) => el.textContent?.includes('全部 27 套')) as HTMLButtonElement;
@@ -313,7 +303,6 @@ describe('RedView', () => {
     styleBtn.click();
     const stylePopover = view.containerEl.querySelector('.smart-red-style-popover') as HTMLElement;
 
-    // Cover layout 3-way switch
     const segRow = stylePopover.querySelector('[data-cover-layout="poster"]')?.parentElement as HTMLElement;
     expect(segRow.hidden).toBe(false);
     (stylePopover.querySelector('[data-cover-layout="poster"]') as HTMLButtonElement).click();
@@ -321,7 +310,6 @@ describe('RedView', () => {
     expect(savedSettings.cover.layout).toBe('poster');
     expect(savedSettings.activePresetId).toBeUndefined();
 
-    // Disabling cover hides the 3-way segmented row (zero dead controls)
     const coverSwitch = stylePopover.querySelector(
       '.smart-red-inline-switch-wrap .smart-red-switch'
     ) as HTMLButtonElement;
@@ -331,7 +319,6 @@ describe('RedView', () => {
     expect(coverSwitch.getAttribute('aria-checked')).toBe('false');
     expect(segRow.hidden).toBe(true);
 
-    // 3-segment reading rhythm control
     const rhythmSeg = stylePopover.querySelector('.smart-red-rhythm-seg') as HTMLElement;
     expect(rhythmSeg).not.toBeNull();
     expect(
@@ -348,7 +335,6 @@ describe('RedView', () => {
     expect(savedSettings.activePresetId).toBeUndefined();
     expect(editorialBtn.classList.contains('is-active')).toBe(true);
 
-    // Font size slider (24-42) deselects rhythm when adjusted manually
     const fontSlider = stylePopover.querySelector('.smart-red-font-slider') as HTMLInputElement;
     expect(fontSlider.min).toBe('24');
     expect(fontSlider.max).toBe('42');
@@ -359,7 +345,6 @@ describe('RedView', () => {
     expect(stylePopover.querySelector('.smart-red-font-size-label')?.textContent).toBe('35px');
     expect(editorialBtn.classList.contains('is-active')).toBe(false);
 
-    // Side padding slider (40-140)
     const sideSlider = stylePopover.querySelector('.smart-red-side-slider') as HTMLInputElement;
     expect(sideSlider.min).toBe('40');
     expect(sideSlider.max).toBe('140');
@@ -369,7 +354,6 @@ describe('RedView', () => {
     expect(savedSettings.sidePadding).toBe(92);
     expect(stylePopover.querySelector('.smart-red-side-size-label')?.textContent).toBe('92px');
 
-    // Positive show-header and show-footer switches
     const showHeaderSwitch = stylePopover.querySelector('.smart-red-show-header-switch') as HTMLButtonElement;
     expect(showHeaderSwitch.getAttribute('aria-checked')).toBe('true');
     showHeaderSwitch.click();
@@ -384,7 +368,6 @@ describe('RedView', () => {
     expect(savedSettings.user.showFooter).toBe(false);
     expect(showFooterSwitch.getAttribute('aria-checked')).toBe('false');
 
-    // Chrome font size H+ button
     const chromeButtons = Array.from(
       stylePopover.querySelectorAll('.smart-red-chrome-step-btn')
     ) as HTMLButtonElement[];
@@ -393,7 +376,6 @@ describe('RedView', () => {
     expect(savedSettings.chromeFontSize).toBe(DEFAULT_SETTINGS.chromeFontSize + 1);
     expect(stylePopover.querySelector('.smart-red-chrome-size-label')?.textContent).toBe('23px');
 
-    // Font family select
     const select = stylePopover.querySelector('.smart-red-font-select') as HTMLSelectElement;
     expect(select.options.length).toBeGreaterThanOrEqual(9);
     expect(Array.from(select.options).map((option) => option.textContent)).toContain('霞鹜文楷');
@@ -402,7 +384,6 @@ describe('RedView', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(savedSettings.theme.fontFamily).toBe(select.options[1].value);
 
-    // Clicking outside closes the popover (mount containerEl so event bubbles to document)
     document.body.appendChild(view.containerEl);
     try {
       const stage = view.containerEl.querySelector('.smart-red-preview-container') as HTMLElement;
@@ -430,11 +411,9 @@ describe('RedView', () => {
     expect((view.containerEl.querySelector('.smart-red-canvas-arrow.is-next') as HTMLElement).hidden).toBe(true);
     expect((view.containerEl.querySelector('.smart-red-filmstrip-dock') as HTMLElement).hidden).toBe(true);
 
-    // Light template (swiss-gallery) -> 暗色模拟 visible
     const darkBtn = view.containerEl.querySelector('.smart-red-wechat-dark-btn') as HTMLButtonElement;
     expect(darkBtn.hidden).toBe(false);
 
-    // Open style popover: XHS-only hidden, WeChat-only visible
     (view.containerEl.querySelector('.smart-red-template-btn') as HTMLButtonElement).click();
     const stylePopover = view.containerEl.querySelector('.smart-red-style-popover') as HTMLElement;
     stylePopover.querySelectorAll('.smart-red-xhs-only').forEach((el) => {
@@ -470,7 +449,6 @@ describe('RedView', () => {
     expect((view as any).pluginSettings.wechat.appendReferences).toBe(false);
     expect(refsSwitch.getAttribute('aria-checked')).toBe('false');
 
-    // Switch to dark template (ink-editorial) -> 暗色模拟 MUST be hidden (zero dead controls)
     (stylePopover.querySelector('.smart-red-flagship-card[data-template-id="ink-editorial"]') as HTMLButtonElement).click();
     await new Promise((r) => setTimeout(r, 0));
     expect(darkBtn.hidden).toBe(true);
@@ -509,7 +487,6 @@ describe('RedView', () => {
     expect(dock.querySelector('.smart-red-filmstrip-overflow')?.textContent).toBe('第 3 页溢出');
     expect(dock.querySelector('.smart-red-filmstrip-tray')).toBeNull();
 
-    // Expand thumbnail tray
     (dock.querySelector('.smart-red-filmstrip-pill') as HTMLButtonElement).click();
     const tray = dock.querySelector('.smart-red-filmstrip-tray') as HTMLElement;
     expect(tray).not.toBeNull();
@@ -519,7 +496,6 @@ describe('RedView', () => {
     expect(items[1].querySelector('.smart-red-thumb-caption')?.textContent).toBe('2 · 荷塘月色节选');
     expect(items[2].classList.contains('is-overflow')).toBe(true);
 
-    // Clicking second thumbnail jumps to page index 1
     items[1].click();
     expect((view as any).currentPageIndex).toBe(1);
     expect(prevArrow.disabled).toBe(false);
@@ -626,7 +602,6 @@ describe('RedView', () => {
       900
     );
 
-    // 450 scaled height + 54 figure margins; no caption reserve without alt.
     expect(height).toBe(504);
   });
 

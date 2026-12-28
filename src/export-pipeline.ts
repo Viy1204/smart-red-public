@@ -2,15 +2,11 @@ import { toBlob } from "html-to-image";
 import html2canvas from "html2canvas";
 import { zip } from "fflate";
 
-/**
- * Filter out CSS custom properties (--*) to avoid Chrome 138+ 5-10x slowdown.
- * Passed as includeStyleProperties to html-to-image config.
- */
+// Serializing custom properties slows Chrome rasterization on large cards.
 export function includeStyleProperties(prop: string): boolean {
 	return !prop.startsWith("--");
 }
 
-/** Export config for html-to-image / html2canvas */
 export interface ExportConfig {
 	quality: number;
 	pixelRatio: number;
@@ -19,7 +15,6 @@ export interface ExportConfig {
 	includeStyleProperties: (prop: string) => boolean;
 }
 
-/** Default export config: 2160x2880px output (1080x1440 @ 2x) */
 export const DEFAULT_EXPORT_CONFIG: ExportConfig = {
 	quality: 1,
 	pixelRatio: 2,
@@ -28,7 +23,6 @@ export const DEFAULT_EXPORT_CONFIG: ExportConfig = {
 	includeStyleProperties,
 };
 
-/** Strip characters that are illegal in file names across OSes. */
 export function sanitizeFileName(name: string): string {
 	const cleaned = (name || "")
 		.replace(/[\\/:*?"<>|]/g, "")
@@ -39,12 +33,10 @@ export function sanitizeFileName(name: string): string {
 	return cleaned || "小红书笔记";
 }
 
-/** Exported page name: `<title>-01.png`. */
 export function pageFileName(index: number, title?: string): string {
 	return `${sanitizeFileName(title ?? "")}-${String(index + 1).padStart(2, "0")}.png`;
 }
 
-/** Exported cover name: `<title>-00.png` sorts naturally before page -01. */
 export function coverFileName(title?: string): string {
 	return `${sanitizeFileName(title ?? "")}-00.png`;
 }
@@ -90,13 +82,6 @@ export function isLikelyBlankImageData(
 	return maxR - minR <= 3 && maxG - minG <= 3 && maxB - minB <= 3 && maxA - minA <= 3;
 }
 
-/**
- * ExportPipeline converts export cards to PNG images.
- *
- * Uses html-to-image as primary renderer with html2canvas fallback.
- * Applies double-invocation pattern for font embedding and
- * CSS variable filtering for Chrome 138+ performance.
- */
 export class ExportPipeline {
 	private config: ExportConfig;
 
@@ -104,10 +89,6 @@ export class ExportPipeline {
 		this.config = { ...DEFAULT_EXPORT_CONFIG, ...config };
 	}
 
-	/**
-	 * Render a page container to a PNG Blob.
-	 * Output dimensions: 2160x2880px (1080x1440 @ pixelRatio 2).
-	 */
 	async renderToBlob(
 		container: HTMLElement,
 		pageIndex: number,
@@ -126,9 +107,6 @@ export class ExportPipeline {
 		return blob;
 	}
 
-	/**
-	 * Export a single page container to a PNG Blob.
-	 */
 	async exportSinglePage(
 		container: HTMLElement,
 		pageIndex: number,
@@ -136,10 +114,6 @@ export class ExportPipeline {
 		return this.renderToBlob(container, pageIndex);
 	}
 
-	/**
-	 * Export all page containers as a ZIP file.
-	 * Each page is named: 小红书笔记_第N页.png
-	 */
 	async exportAllPages(
 		containers: HTMLElement[],
 		title?: string,
@@ -169,20 +143,12 @@ export class ExportPipeline {
 		});
 	}
 
-	/**
-	 * Render an element to a PNG Blob.
-	 * Tries html-to-image first; falls back to html2canvas on failure.
-	 */
 	private async renderToImage(element: HTMLElement): Promise<Blob | null> {
 		const blob = await this.renderWithHtmlToImage(element);
 		if (blob) return blob;
 		return this.renderWithHtml2Canvas(element);
 	}
 
-	/**
-	 * html-to-image rendering with double-invocation pattern.
-	 * First call embeds fonts, second call captures with fonts available.
-	 */
 	private async renderWithHtmlToImage(
 		element: HTMLElement,
 	): Promise<Blob | null> {
@@ -194,23 +160,11 @@ export class ExportPipeline {
 			includeStyleProperties: this.config.includeStyleProperties,
 		};
 
-		try {
-			await toBlob(element, opts);
-		} catch {
-			// Double-invocation: first call embeds fonts, may fail
-		}
-		try {
-			const blob = await toBlob(element, opts);
-			return blob;
-		} catch {
-			return null;
-		}
+		const capture = () => Promise.resolve().then(() => toBlob(element, opts)).catch(() => null);
+		await capture();
+		return capture();
 	}
 
-	/**
-	 * html2canvas fallback renderer.
-	 * Used when html-to-image fails or returns null.
-	 */
 	private async renderWithHtml2Canvas(
 		element: HTMLElement,
 	): Promise<Blob | null> {
@@ -274,20 +228,22 @@ export class ExportPipeline {
 		const images = this.collectImages(element);
 		await Promise.all(
 			images.map(async (img) => {
-				if (img.complete && img.naturalWidth > 0) return;
-				try {
-					if (typeof img.decode === "function") {
-						await img.decode();
-						return;
-					}
-				} catch {
-					// Fall through to the load/error race; failed images should not block export.
-				}
+				if (img.complete) return;
 				await new Promise<void>((resolve) => {
-					const done = () => resolve();
-					img.addEventListener("load", done, { once: true });
-					img.addEventListener("error", done, { once: true });
-					window.setTimeout(done, 2500);
+					const done = () => {
+						window.clearTimeout(timer);
+						img.removeEventListener("load", done);
+						img.removeEventListener("error", done);
+						resolve();
+					};
+					const timer = window.setTimeout(done, 2500);
+					img.addEventListener("load", done);
+					img.addEventListener("error", done);
+					if (typeof img.decode === "function") {
+						Promise.resolve().then(() => img.decode()).then(done, () => {
+							if (img.complete) done();
+						});
+					}
 				});
 			}),
 		);

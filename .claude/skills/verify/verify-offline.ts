@@ -1,13 +1,5 @@
-// Minimal offline verification helper for Smart RED.
-// Always invoke with Bun flags that disable auto .env loading and auto install:
-//   bun --no-env-file --no-install .claude/skills/verify/verify-offline.ts <mode> [options]
-//
-// Modes: doctor | build | typecheck | test | drive | fault-test | all
-// Options:
-//   --evidence-dir <new-empty-dir-outside-repo-and-onedrive>
-//   --skip-browser   (allowed only for partial `drive`; rejected in `all` and `fault-test`)
-//   --keep-scratch   (retains scratch dir for debugging)
-
+import { limits, sources } from '../../../scripts/check-comments.mjs';
+import { removeBrowserProfile, stopBrowser } from '../../../scripts/browser-cleanup';
 import { createHash } from 'node:crypto';
 import {
   cpSync,
@@ -182,7 +174,6 @@ function sha256Short(data: string | Buffer): string {
   return createHash('sha256').update(data).digest('hex').slice(0, 12);
 }
 
-// Strict allowlist environment: drops all inherited tokens, keys, cloud/account vars.
 function buildIsolatedEnv(sandboxHome: string): NodeJS.ProcessEnv {
   const cfg = join(sandboxHome, 'config');
   const data = join(sandboxHome, 'data');
@@ -261,7 +252,6 @@ function assertNoSymlinkInChain(targetPath: string): void {
   for (const part of parts) {
     cur = join(cur, part);
     if (!existsSync(cur)) {
-      // Check dangling symlink explicitly
       try {
         const st = lstatSync(cur);
         if (st.isSymbolicLink()) {
@@ -324,7 +314,6 @@ function validateAndPrepareEvidenceDir(rawDir: string | null, repoRoot: string, 
     mkdirSync(target, { recursive: true });
   }
 
-  // Re-verify after creation
   const finalReal = realpathSync(target);
   for (const root of protectedRoots) {
     if (isInsideOrEqual(finalReal, root)) {
@@ -349,7 +338,7 @@ function removeTrackedJunction(linkPath: string): void {
     }
   }
   if (process.platform === 'win32') {
-    // rmdirSync removes a Windows junction reparse point WITHOUT deleting target contents.
+    // Windows junctions must be unlinked without recursing into the shared dependency tree.
     rmdirSync(linkPath);
   } else {
     unlinkSync(linkPath);
@@ -602,7 +591,7 @@ function captureOfflineScreenshot(
   );
   let cleaned = true;
   try {
-    rmSync(profileDir, { recursive: true, force: true });
+    removeBrowserProfile(profileDir);
     cleaned = !existsSync(profileDir);
   } catch {
     cleaned = false;
@@ -665,8 +654,6 @@ function makeFictionalSvgDataUri(label: string): string {
   </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
-
-// --- Safety audit & isolated execution of the REAL repo build entrypoints ---
 
 function auditBuildSafety(buildDir: string): { safe: boolean; reasons: string[] } {
   const reasons: string[] = [];
@@ -755,7 +742,6 @@ function copyBuildInputs(repoRoot: string, buildDir: string, trackedJunctions: s
     recursive: true,
     filter: (p) => !p.includes('__tests__'),
   });
-  // Native build script and bunfig.toml preload obsidian-mock.ts via bun-preload.ts
   mkdirSync(join(buildDir, 'src/__tests__'), { recursive: true });
   for (const testHelper of ['obsidian-mock.ts', 'bun-preload.ts']) {
     const srcHelper = join(repoRoot, 'src/__tests__', testHelper);
@@ -764,7 +750,7 @@ function copyBuildInputs(repoRoot: string, buildDir: string, trackedJunctions: s
     }
   }
   cpSync(join(repoRoot, 'scripts'), join(buildDir, 'scripts'), { recursive: true });
-  for (const file of ['styles.css.base', 'styles.css', 'esbuild.config.mjs', 'package.json', 'tsconfig.json', 'manifest.json', 'bunfig.toml']) {
+  for (const file of ['styles.css.base', 'esbuild.config.mjs', 'package.json', 'tsconfig.json', 'manifest.json', 'bunfig.toml']) {
     cpSync(join(repoRoot, file), join(buildDir, file));
   }
   const nmLink = join(buildDir, 'node_modules');
@@ -875,8 +861,6 @@ function runRealBuildInTemp(
   };
 }
 
-// --- Real ExportPipeline inside offline loopback-only headless Chromium ---
-
 async function runRealExportPipeline(
   repoRoot: string,
   harnessDir: string,
@@ -898,7 +882,6 @@ async function runRealExportPipeline(
   writeFileSync(
     entryPath,
     `
-// Minimal Obsidian host DOM helpers (outside-host boundary shim only; ExportPipeline & TemplateRenderer are real product code)
 const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
 if (!proto.setCssStyles) {
   proto.setCssStyles = function (this: HTMLElement, styles: Record<string, string>) {
@@ -1080,10 +1063,12 @@ run()
     { stdio: 'pipe', env }
   );
 
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    const timer = new Promise<void>((_, reject) =>
-      setTimeout(() => reject(new Error('ExportPipeline browser harness timed out after 25s')), 25000)
-    );
+    const timer = new Promise<void>((_, reject) => {
+      timeout = setTimeout(() => reject(new Error('ExportPipeline browser harness timed out after 25s')), 25000);
+      child.once('error', reject);
+    });
     await Promise.race([donePromise, timer]);
   } catch (err) {
     return {
@@ -1097,16 +1082,13 @@ run()
       detail: String(err),
     };
   } finally {
+    clearTimeout(timeout);
     try {
-      if (child.exitCode === null) child.kill();
-    } catch {
-      // ignore if already exited
-    }
-    await new Promise<void>((r) => server.close(() => r()));
-    try {
-      rmSync(profileDir, { recursive: true, force: true });
-    } catch {
-      // checked by sandboxRoot cleanup
+      await stopBrowser(child);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((r) => server.close(() => r()));
+      removeBrowserProfile(profileDir);
     }
   }
 
@@ -1170,8 +1152,6 @@ run()
     detail: `png=${pngStats.width}x${pngStats.height}/${pngStats.byteLength}B/colors=${pngStats.distinctColors}/nonBlank=${pngStats.nonBlank} zip=${zipEntries.join(',')}(valid=${allZipValid})`,
   };
 }
-
-// --- Strict TypeScript execution & baseline-diff helpers ---
 
 function loadTscBaseline(): TscBaselineFile {
   return JSON.parse(readFileSync(resolve('.claude/skills/verify/tsc-prod-baseline.json'), 'utf-8')) as TscBaselineFile;
@@ -1305,7 +1285,6 @@ function runProdTypecheck(
   });
   const evaluated = evaluateTscRun(res, targetRoot);
 
-  // Strict multiset diff against baseline
   const remaining = new Map<string, number>();
   for (const entry of baseline.diagnostics) {
     remaining.set(entry.key, (remaining.get(entry.key) ?? 0) + entry.count);
@@ -1329,8 +1308,6 @@ function runProdTypecheck(
     resolved,
   };
 }
-
-// --- Modes ---
 
 async function runDoctor(env: NodeJS.ProcessEnv): Promise<CheckResult[]> {
   const checks: CheckResult[] = [];
@@ -1417,7 +1394,6 @@ async function runTypecheck(
         : `NEW TYPE ERRORS (${prod.added.length}): ${prod.added.map((d) => d.raw).join(' || ')}`
   );
 
-  // Full-repo tsc --noEmit disclosure: fails if tsc fails to run, crashes, or emits non-TS errors
   const tscBin = join(repoRoot, 'node_modules/typescript/bin/tsc');
   let fullEval: TscEvalResult;
   if (!existsSync(tscBin)) {
@@ -1486,6 +1462,11 @@ async function runTests(env: NodeJS.ProcessEnv): Promise<CheckResult[]> {
   const combined = `${res.stdout || ''}\n${res.stderr || ''}`;
   const docs = combined.match(/^SMART_RED_DOCS_PASS [1-9]\d* files$/m);
   record(checks, 'documentation-contract', res.status === 0 && !!docs, docs?.[0] ?? 'Missing docs proof');
+  const proof = combined.match(/^SMART_RED_COMMENTS_PASS (\d+)\/(\d+) comments (\d+)\/(\d+) lines (\d+) files$/m);
+  const [count, maxCount, lines, maxLines, scanned] = proof?.slice(1).map(Number) ?? [];
+  record(checks, 'comment-ratchet', res.status === 0 && !!proof &&
+    maxCount === limits.count && maxLines === limits.lines && count <= maxCount && lines <= maxLines &&
+    scanned > 0 && scanned === [...sources(resolve('.'))].length, proof?.[0] ?? 'Missing comment proof');
   const passM = combined.match(/\b(\d+)\s+pass\b/);
   const failM = combined.match(/\b(\d+)\s+fail\b/);
   const skipM = combined.match(/\b(\d+)\s+skip\b/);
@@ -1742,7 +1723,6 @@ async function runDrive(
   );
   if (cardStats && cardStats.validSignature && cardStats.nonBlank) cardPngPath = outCardPng;
 
-  // Drive the REAL ExportPipeline.renderToBlob & exportAllPages inside offline loopback Chromium
   exportResult = await runRealExportPipeline(
     repoRoot,
     join(sandboxRoot, 'export-harness'),
@@ -1772,7 +1752,6 @@ async function runFaultTests(
   const faultDir = join(sandboxRoot, 'fault-injection');
   mkdirSync(faultDir, { recursive: true });
 
-  // Fault 1: Corrupted WeChat HTML hygiene
   const corruptedHtml = `${cleanWeChatHtml}<style>.leak{}</style><div class="bad" style="color:var(--x)">file:///secret.png</div>`;
   const fault1Issues = validateWeChatHtmlHygiene(corruptedHtml);
   const recover1Issues = validateWeChatHtmlHygiene(cleanWeChatHtml);
@@ -1783,7 +1762,6 @@ async function runFaultTests(
     `corruptedCaught=${fault1Issues.length} | cleanIssues=${recover1Issues.length}`
   );
 
-  // Fault 2: Blank & truncated PNG MUST fail; recovery REQUIRES a real verified PNG (NEVER defaults true)
   const blankPngPath = join(faultDir, 'blank-64x64.png');
   const brokenPngPath = join(faultDir, 'truncated.png');
   writeFileSync(blankPngPath, makeSolidPng(64, 64, 255, 255, 255));
@@ -1801,14 +1779,12 @@ async function runFaultTests(
       : `blankNonBlank=${blankStats.nonBlank} | brokenSig=${brokenStats.validSignature} | realRecovered=false (missing real card PNG)`
   );
 
-  // Fault 3: CSS drift detection
   const trackedCss = readFileSync(join(repoRoot, 'styles.css'), 'utf-8');
   const driftedCss = buildRes.cssGenerated.replace('.sr-card {', '.sr-card-broken {');
   const driftDetected = !!buildRes.cssGenerated && normalizeLf(driftedCss) !== normalizeLf(trackedCss);
   const recoveredCssMatch = !!buildRes.cssGenerated && normalizeLf(buildRes.cssGenerated) === normalizeLf(trackedCss);
   record(checks, 'fault-css-drift-detection', driftDetected && recoveredCssMatch, `driftDetected=${driftDetected} | recoveredMatch=${recoveredCssMatch}`);
 
-  // Fault 4: Broken real esbuild.config.mjs in temp copy MUST fail real build; restored copy MUST pass
   const faultBuildDir = join(faultDir, 'real-build-fault');
   copyBuildInputs(repoRoot, faultBuildDir, trackedJunctions);
   const faultEsbuildCfg = join(faultBuildDir, 'esbuild.config.mjs');
@@ -1824,7 +1800,6 @@ async function runFaultTests(
     `badEsbuildExit=${badBuild.esbuildExit} badOk=${badBuild.ok} | recoveredOk=${goodBuild.ok} size=${goodBuild.bundleSize}B`
   );
 
-  // Fault 4b: Mutated package.json scripts.build (missing script or missing --preload) MUST be blocked
   const faultPkgPath = join(faultBuildDir, 'package.json');
   const origPkgText = readFileSync(faultPkgPath, 'utf-8');
   const origPkgJson = JSON.parse(origPkgText) as { scripts: Record<string, string> };
@@ -1844,7 +1819,6 @@ async function runFaultTests(
     `missingScriptBlocked=${badMissingScript.blocked} missingPreloadBlocked=${badMissingPreload.blocked} | recoveredOk=${restoredPkgBuild.ok}`
   );
 
-  // Fault 5: Injected TS2322 in temp copy of src/main.ts caught; restored copy recovers
   const baseline = loadTscBaseline();
   const tscFaultRoot = join(faultDir, 'tsc-fault');
   const tscFaultSrc = join(tscFaultRoot, 'src');
@@ -1863,7 +1837,6 @@ async function runFaultTests(
     `injectedAdded=${badTsc.added.length} | recoveredAdded=${cleanTsc.added.length} total=${cleanTsc.totalErrors}/${cleanTsc.baselineTotal}`
   );
 
-  // Fault 6: Missing tsc binary & abnormal exit code 1 with non-TS output MUST be caught (never 0 new errors)
   const fakeTscPath = join(faultDir, 'fake-tsc-crash.cjs');
   writeFileSync(fakeTscPath, 'console.error("FATAL: simulated tsc crash"); process.exit(1);\n');
   const missingTsc = runProdTypecheck(repoRoot, join(faultDir, 'tsc-missing-cfg'), baseline, env, false, join(faultDir, 'no-such-tsc'));
@@ -1878,7 +1851,6 @@ async function runFaultTests(
     `missingCaught=${!!missingTsc.execError} crashCaught=${!!crashingTsc.execError} exit2EmptyCaught=${!!exit2EmptyTsc.execError}`
   );
 
-  // Fault 7: Real ExportPipeline throwing inside temp copy MUST fail Chromium harness; unmodified real pipeline recovers
   const browser = findHeadlessBrowser();
   if (!browser) {
     record(checks, 'fault-real-export-pipeline', false, 'REQUIRED browser missing; cannot verify ExportPipeline fault/recovery');
@@ -1966,7 +1938,6 @@ async function main() {
         buildRes = b.buildRes;
       }
       if (!cleanWeChatHtml || !cardPngPath || !exportResult) {
-        // fault-test MUST NEVER fake realRecovered=true; require real browser drive when missing
         const d = await runDrive(evidenceDir, sandboxRoot, env, opts.skipBrowser, true);
         cleanWeChatHtml = d.cleanWeChatHtml;
         cardPngPath = d.cardPngPath;
