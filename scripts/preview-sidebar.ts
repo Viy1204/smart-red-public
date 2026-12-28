@@ -1,7 +1,7 @@
 import '../src/__tests__/dom-setup';
 import { removeBrowserProfile } from './browser-cleanup';
 import { tmpdir } from 'node:os';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'path';
 import { spawnSync } from 'child_process';
 import { App, TFile, WorkspaceLeaf } from '../src/__tests__/obsidian-mock';

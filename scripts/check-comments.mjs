@@ -68,16 +68,32 @@ function scanShellComments(source) {
   const substitutions = [];
   for (let i = 0; i < source.length; i++) {
     const ch = source[i];
+    const frame = substitutions.at(-1);
     if (ch === '\\') {
       i++;
     } else if (ch === '"') {
       quoted = !quoted;
+    } else if (ch === '`') {
+      const end = quotedEnd(source, i);
+      const nested = scanShellComments(source.slice(i + 1, end - 1));
+      for (const comment of nested) comments.push({ start: i + 1 + comment.start, end: i + 1 + comment.end });
+      i = end - 1;
+    } else if (source.startsWith('${', i)) {
+      substitutions.push({ quoted, end: '}' });
+      quoted = false;
+      i++;
     } else if (source.startsWith('$(', i) && source[i + 2] !== '(') {
-      substitutions.push({ quoted, depth: 1 });
+      substitutions.push({ quoted, end: ')', depth: 1 });
       quoted = false;
       i++;
     } else if (quoted) {
       continue;
+    } else if (source.startsWith("$'", i)) {
+      i = quotedEnd(source, i + 1) - 1;
+    } else if (ch === "'") {
+      i = blockEnd(source, i + 1, "'") - 1;
+    } else if (frame?.end === '}') {
+      if (ch === '}') quoted = substitutions.pop().quoted;
     } else if (ch === '\n' && heredocs.length) {
       for (const { delimiter, tabs } of heredocs) {
         for (;;) {
@@ -89,8 +105,6 @@ function scanShellComments(source) {
         }
       }
       heredocs.length = 0;
-    } else if (ch === "'") {
-      i = blockEnd(source, i + 1, "'") - 1;
     } else if (ch === '#' && (!i || /[\s;()|&<>]/.test(source[i - 1]))) {
       const end = lineEnd(source, i);
       comments.push({ start: i, end });
@@ -101,10 +115,10 @@ function scanShellComments(source) {
     } else if (arithmetic) {
       if (ch === '(') arithmetic++;
       if (ch === ')') arithmetic--;
-    } else if (substitutions.length && ch === '(') {
-      substitutions.at(-1).depth++;
-    } else if (substitutions.length && ch === ')') {
-      if (--substitutions.at(-1).depth === 0) quoted = substitutions.pop().quoted;
+    } else if (frame && ch === '(') {
+      frame.depth++;
+    } else if (frame && ch === ')') {
+      if (--frame.depth === 0) quoted = substitutions.pop().quoted;
     } else if (source.startsWith('<<<', i)) {
       i += 2;
     } else if (source.startsWith('<<', i)) {
@@ -125,10 +139,20 @@ function workflowComments(source, base, comments) {
   const quote = source[0];
   let shell = '';
   for (let i = 1; i < source.length; i++) {
+    if (quote === '"' && source[i] === '\\' && /[\r\n]/.test(source[i + 1] ?? '')) {
+      i += source[i + 1] === '\r' && source[i + 2] === '\n' ? 2 : 1;
+      while (/[ \t]/.test(source[i + 1] ?? '')) i++;
+      continue;
+    }
     offsets.push(base + i);
     if (quote === "'" && source.startsWith("''", i)) i++;
     else if (source[i] === quote) break;
-    else if (quote === '"' && source[i] === '\\') {
+    else if (source[i] === '\n' || source[i] === '\r') {
+      if (source[i] === '\r' && source[i + 1] === '\n') i++;
+      while (/[ \t]/.test(source[i + 1] ?? '')) i++;
+      shell += ' ';
+      continue;
+    } else if (quote === '"' && source[i] === '\\') {
       const escape = source.slice(i).match(/^\\(?:x[\da-f]{2}|u[\da-f]{4}|U[\da-f]{8}|.)/i)?.[0];
       if (!escape) throw Error('Incomplete workflow escape');
       i += escape.length - 1;
@@ -146,6 +170,7 @@ function workflowComments(source, base, comments) {
 function scanYamlComments(source, workflow) {
   const comments = [];
   let quote = '';
+  let pendingRun = null;
   let block = null;
   let offset = 0;
   function finishBlock() {
@@ -172,11 +197,19 @@ function scanYamlComments(source, workflow) {
       block = null;
     }
     if (indent < 0) continue;
-    const run = workflow && !quote && /^\s*(?:-\s+)?(?:run|"run"|'run'):\s*/.exec(line);
+    if (pendingRun !== null && indent <= pendingRun && line[indent] !== '#') pendingRun = null;
     let atStart = true;
     let parentIndent = indent;
     for (let i = indent; i < line.length; i++) {
       const ch = line[i];
+      const key = workflow && !quote && atStart && /^(?:run|"run"|'run')\s*:/.exec(line.slice(i));
+      if (key) {
+        pendingRun = parentIndent;
+        i += key[0].length - 1;
+        continue;
+      }
+      const run = pendingRun !== null && !/\s|#/.test(ch);
+      if (run) pendingRun = null;
       if (quote) {
         if (quote === '"' && ch === '\\') i++;
         else if (quote === "'" && line.startsWith("''", i)) i++;
@@ -188,13 +221,13 @@ function scanYamlComments(source, workflow) {
         comments.push({ start: base + i, end: base + line.length });
         break;
       } else if (atStart && (ch === "'" || ch === '"')) {
-        if (run && i === run[0].length) workflowComments(line.slice(i), base + i, comments);
+        if (run) workflowComments(source.slice(base + i), base + i, comments);
         quote = ch;
       } else if (atStart && /^[|>](?:[+-]?[1-9]?|[1-9][+-])(?:\s+#.*|\s*)$/.test(line.slice(i))) {
         const width = line.slice(i).split(/\s/, 1)[0].match(/[1-9]/);
         block = {
           parentIndent: indent, contentIndent: width ? parentIndent + Number(width[0]) : null,
-          run: run && i === run[0].length, lines: [],
+          run, lines: [],
         };
         atStart = false;
       } else if (!/\s/.test(ch)) {
@@ -210,6 +243,16 @@ function scanYamlComments(source, workflow) {
   return comments;
 }
 
+function skipCssTrivia(source, i, comments) {
+  for (;;) {
+    while (/\s/.test(source[i] ?? '')) i++;
+    if (!source.startsWith('/*', i)) return i;
+    const end = blockEnd(source, i + 2, '*/');
+    comments.push({ start: i, end });
+    i = end;
+  }
+}
+
 function scanCssComments(source) {
   const comments = [];
   for (let i = 0; i < source.length; i++) {
@@ -222,50 +265,89 @@ function scanCssComments(source) {
     } else if (source[i] === '"' || source[i] === "'") {
       i = quotedEnd(source, i) - 1;
     } else if (source.slice(i, i + 4).toLowerCase() === 'url(' && !/[\w-]/.test(source[i - 1] ?? '')) {
-      i += 4;
-      for (;;) {
-        while (/\s/.test(source[i] ?? '')) i++;
-        if (!source.startsWith('/*', i)) break;
-        const end = blockEnd(source, i + 2, '*/');
-        comments.push({ start: i, end });
-        i = end;
+      i = skipCssTrivia(source, i + 4, comments);
+      if (source[i] === '"' || source[i] === "'") {
+        i = quotedEnd(source, i);
+      } else {
+        while (i < source.length && !/[\s"'()]/.test(source[i])) i += source[i] === '\\' ? 2 : 1;
       }
-      if (source[i] === '"' || source[i] === "'") i = quotedEnd(source, i) - 1;
-      else while (i < source.length && source[i] !== ')') i += source[i] === '\\' ? 2 : 1;
+      i = skipCssTrivia(source, i, comments);
+      if (source[i] !== ')') throw Error('Unterminated CSS url at offset ' + i);
     }
   }
   return comments;
 }
 
-function scanHtmlComments(source) {
+function readTag(source, start) {
+  let i = start;
+  let type;
+  while (i < source.length) {
+    if (source[i] === '>') return { end: i + 1, type, selfClosing: false };
+    if (source.startsWith('/>', i)) return { end: i + 2, type, selfClosing: true };
+    if (/[ \t\r\n\f/]/.test(source[i])) {
+      i++;
+      continue;
+    }
+    const name = i++;
+    while (i < source.length && !/[ \t\r\n\f=/>]/.test(source[i])) i++;
+    const attr = source.slice(name, i).toLowerCase();
+    while (/[ \t\r\n\f]/.test(source[i] ?? '')) i++;
+    let value = '';
+    if (source[i] === '=') {
+      i++;
+      while (/[ \t\r\n\f]/.test(source[i] ?? '')) i++;
+      const quote = source[i];
+      if (quote === '"' || quote === "'") {
+        const end = blockEnd(source, i + 1, quote);
+        value = source.slice(i + 1, end - 1);
+        i = end;
+      } else {
+        const begin = i;
+        while (i < source.length && !/[ \t\r\n\f>]/.test(source[i])) i++;
+        value = source.slice(begin, i);
+      }
+    }
+    if (attr === 'type') type ??= value;
+  }
+  throw Error('Unterminated HTML tag at offset ' + start);
+}
+
+function isJavaScript(type = '') {
+  const mime = type.replace(/&#(x[\da-f]+|\d+);?/gi, (_, n) =>
+    String.fromCodePoint(/^x/i.test(n) ? parseInt(n.slice(1), 16) : Number(n)))
+    .replaceAll('&sol;', '/').trim().split(';', 1)[0].trim();
+  return !mime || /^(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/i.test(mime);
+}
+
+function scanHtmlComments(source, xml = false) {
   const comments = [];
   let i = 0;
+  let svgDepth = 0;
   while ((i = source.indexOf('<', i)) !== -1) {
     if (source.startsWith('<!--', i)) {
-      const end = blockEnd(source, i + 4, '-->');
+      const close = /--!?>/g;
+      close.lastIndex = i + 4;
+      if (!close.test(source)) throw Error('Unterminated HTML comment at offset ' + i);
+      const end = close.lastIndex;
       comments.push({ start: i, end });
       i = end;
       continue;
     }
-    const tagStart = i;
     const tag = /^<(\/?)([a-z][\w:-]*)\b/i.exec(source.slice(i));
     if (!tag) {
       i++;
       continue;
     }
-    i += tag[0].length;
-    while (i < source.length && source[i] !== '>') {
-      const ch = source[i++];
-      if (ch === '"' || ch === "'") i = blockEnd(source, i, ch);
-    }
-    i++;
+    const attrs = readTag(source, i + tag[0].length);
+    i = attrs.end;
     const name = tag[2].toLowerCase();
+    if (name === 'svg' && !attrs.selfClosing) svgDepth = Math.max(0, svgDepth + (tag[1] ? -1 : 1));
+    if ((xml || svgDepth) && attrs.selfClosing) continue;
     if (tag[1] || !['script', 'style', 'textarea', 'title'].includes(name)) continue;
     const close = new RegExp('</' + name + '\\s*>', 'ig');
     close.lastIndex = i;
     const end = close.exec(source)?.index ?? source.length;
-    const attrs = source.slice(tagStart, i);
-    if (name === 'textarea' || name === 'title' || (name === 'script' && /\stype\s*=\s*["']?application\/(?:ld\+)?json\b/i.test(attrs))) {
+    if (name === 'textarea' || name === 'title' || (name === 'script' && !isJavaScript(attrs.type))) {
       i = close.lastIndex || source.length;
       continue;
     }
@@ -282,7 +364,7 @@ export function scan(file, source) {
   const ext = path.extname(file).toLowerCase();
   if (/^\.[cm]?[jt]sx?$/.test(ext)) return scanJsComments(source, ext.endsWith('x'));
   if (ext === '.css' || file.toLowerCase().endsWith('.css.base')) return scanCssComments(source);
-  if (['.html', '.htm', '.svg'].includes(ext)) return scanHtmlComments(source);
+  if (['.html', '.htm', '.svg', '.xml'].includes(ext)) return scanHtmlComments(source, ext === '.svg' || ext === '.xml');
   if (['.sh', '.bash'].includes(ext)) return scanShellComments(source);
   if (['.yaml', '.yml'].includes(ext)) {
     const comments = scanYamlComments(source, file.startsWith('.github/workflows/'));
@@ -306,7 +388,7 @@ export function* sources(root, dir = '') {
         ['main.js', 'scripts/preview-cards.html', 'scripts/preview-sidebar.html', 'src/templates/brand-fonts.ts'].includes(file)) continue;
     if (entry.isSymbolicLink()) throw Error('Linked input: ' + file);
     if (entry.isDirectory()) yield* sources(root, file);
-    else if (/\.(?:[cm]?[jt]sx?|css(?:\.base)?|json|toml|html?|svg|sh|bash|ya?ml)$/i.test(file) || entry.name === 'Dockerfile') yield file;
+    else if (/\.(?:[cm]?[jt]sx?|css(?:\.base)?|json|toml|html?|svg|xml|sh|bash|ya?ml)$/i.test(file) || entry.name === 'Dockerfile') yield file;
   }
 }
 
@@ -326,42 +408,60 @@ function scanTomlComments(source) {
       }
       if (i >= source.length) throw Error('Unterminated TOML string');
       i += delim.length - 1;
+      if (delim.length === 3) {
+        if (source[i + 1] === c) i++;
+        if (source[i + 1] === c) i++;
+      }
     }
   }
   return comments;
 }
 
 function scanEmbedded(ts, tree, node, comments) {
-  const first = (node.head ?? node).text;
+  const pieces = node.head ? [node.head, ...node.templateSpans.map(s => s.literal)] : [node];
+  const text = pieces.map(piece => piece.text).join('x');
   const name = node.parent?.name?.getText(tree) ?? '';
   const tag = ts.isTaggedTemplateExpression(node.parent) ? node.parent.tag.getText(tree) : '';
-  const html = tag === 'html' || /^(?:html|markup)$/i.test(name) || /^\s*<(?:!doctype\b|html\b|style\b|script\b|!--)/i.test(first);
-  const css = tag === 'css' || /(?:css|styles|extras|vars)$/i.test(name) || /^\s*(?:[.:#@][\w-]+|\/\*)[^{}]*\{/i.test(first);
-  const script = ts.isCallExpression(node.parent) && node.parent.arguments[0]?.getText(tree) === 'entryPath';
+  const html = tag === 'html' || /^(?:html|markup)$/i.test(name) ||
+    /^\s*<(?:!doctype\b|!--|[a-z][\w:-]*(?:\s|\/?>))/i.test(text);
+  const css = tag === 'css' || (/\/\*|\burl\(/i.test(text) && (
+    /^\s*(?:[.:#@]?[\w-]+|\/\*|\*|\[)[^{}]*\{/.test(text) ||
+    (/(?:css|styles|extras|vars)$/i.test(name) && /^\s*(?:\/\*|[\w-]+\s*:|@)/.test(text))
+  ));
+  const script = ts.isCallExpression(node.parent) && (node.parent.arguments[0]?.getText(tree) === 'entryPath' ||
+    (node.parent.arguments[1] === node && /(?:^|\.)writeFileSync$/.test(node.parent.expression.getText(tree)) &&
+      /^\s*(?:\/\/|\/\*)/.test(text)));
   if (!html && !css && !script) return;
 
-  const pieces = node.head ? [node.head, ...node.templateSpans.map(s => s.literal)] : [node];
   const offsets = [];
-  let text = '';
+  const ends = [];
   for (const piece of pieces) {
     let pos = piece.getStart(tree) + 1;
     if (piece !== pieces[0]) {
       offsets.push(pos - 1);
-      text += 'x';
+      ends.push(pos);
     }
-    for (let i = 0; i < piece.text.length; i++) {
-      offsets.push(pos);
+    const stop = piece.end - (piece === pieces.at(-1) ? 1 : 2);
+    const before = offsets.length;
+    while (pos < stop) {
+      const start = pos;
+      let units = 1;
       if (tree.text[pos] === '\\') {
-        const escape = /^\\(?:u\{[\da-f]+\}|u[\da-f]{4}|x[\da-f]{2}|.)/i.exec(tree.text.slice(pos));
+        const escape = /^\\(?:\r\n|u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|.)/s.exec(tree.text.slice(pos));
         if (!escape) throw Error('Incomplete embedded escape');
         pos += escape[0].length;
-      } else pos++;
+        if (lineBreak.test(escape[0][1])) continue;
+        if (escape[0].startsWith('\\u{') && parseInt(escape[0].slice(3), 16) > 0xffff) units = 2;
+      } else pos += tree.text.startsWith('\r\n', pos) ? 2 : 1;
+      for (let n = 0; n < units; n++) {
+        offsets.push(start);
+        ends.push(pos);
+      }
     }
-    text += piece.text;
+    if (offsets.length - before !== piece.text.length) throw Error('Embedded template offset mismatch');
   }
-  offsets.push(node.end - 1);
   const scanInner = html ? scanHtmlComments : css ? scanCssComments : scanJsComments;
-  for (const { start, end } of scanInner(text)) comments.push({ start: offsets[start], end: offsets[end] });
+  for (const { start, end } of scanInner(text)) comments.push({ start: offsets[start], end: ends[end - 1] });
 }
 
 export const limits = { count: 21, lines: 21 };
@@ -442,22 +542,24 @@ export function check(root) {
   }
   let count = 0;
   let lines = 0;
-  let files = 0;
+  const paths = [];
   for (const file of sources(root)) {
     try {
       const result = checkSource(file, readFileSync(path.join(root, file), 'utf8'));
       count += result.count;
       lines += result.lines;
-      files++;
+      paths.push(file);
     } catch (error) {
       throw Error(file + ': ' + error.message, { cause: error });
     }
   }
-  assertBudget({ count, lines, files });
-  return { count, lines, files };
+  const totals = { count, lines, files: paths.length };
+  assertBudget(totals);
+  return { ...totals, paths };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const { count, lines, files } = check(process.cwd());
+  const { count, lines, files, paths } = check(process.cwd());
+  if (process.argv.includes('--files')) console.log(JSON.stringify(paths.sort()));
   console.log('SMART_RED_COMMENTS_PASS ' + count + '/' + limits.count + ' comments ' + lines + '/' + limits.lines + ' lines ' + files + ' files');
 }

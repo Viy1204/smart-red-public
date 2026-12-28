@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { EventEmitter } from 'node:events';
+import { spawn } from 'node:child_process';
+import { waitForBrowserResult } from '../../.claude/skills/verify/verify-offline';
 import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,7 +29,7 @@ test('a repeat build leaves identical CSS untouched and repairs drift', () => {
 
 test('browser cleanup waits for exit and surfaces kill failures', async () => {
   const child = Object.assign(new EventEmitter(), {
-    exitCode: null, signalCode: null,
+    pid: 123, exitCode: null, signalCode: null,
     kill() { queueMicrotask(() => child.emit('exit')); return true; },
   });
   await stopBrowser(child as any);
@@ -37,6 +39,27 @@ test('browser cleanup waits for exit and surfaces kill failures', async () => {
   child.kill = () => { throw Error('denied'); };
   await expect(stopBrowser(child as any)).rejects.toThrow('denied');
   await stopBrowser({ ...child, exitCode: 0 } as any);
+});
+
+test('cleanup never attempts to kill a browser that failed to spawn', async () => {
+  const child = Object.assign(new EventEmitter(), {
+    pid: undefined, exitCode: null, signalCode: null,
+    kill() { throw Error('unexpected kill'); },
+  });
+  await stopBrowser(child as any);
+  expect(child.listenerCount('error')).toBe(0);
+  expect(child.listenerCount('exit')).toBe(0);
+});
+
+test('browser harness preserves spawn ENOENT and removes the losing listener', async () => {
+  const child = spawn(join(tmpdir(), 'missing-browser-' + crypto.randomUUID() + '.exe'));
+  await expect(waitForBrowserResult(child, new Promise(() => {}))).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(child.pid).toBeUndefined();
+  await stopBrowser(child);
+  expect(child.listenerCount('error')).toBe(0);
+  const running = new EventEmitter();
+  await waitForBrowserResult(running as any, Promise.resolve());
+  expect(running.listenerCount('error')).toBe(0);
 });
 
 test('locked browser profiles get retries and persistent errors are visible', () => {

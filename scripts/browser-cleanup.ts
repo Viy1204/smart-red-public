@@ -6,7 +6,7 @@ export function removeBrowserProfile(profile: string, remove = rmSync): void {
 }
 
 export async function stopBrowser(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return;
+  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => finish(new Error('Browser did not exit')), 5000);
     const exited = () => finish();

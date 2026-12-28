@@ -57,15 +57,81 @@ test("font warm-up failure still captures, then falls back on a second failure",
   }
 });
 
-test("image errors during decode cannot strand listeners or delay export", async () => {
+test("image error followed by decode rejection cleans up once even when complete", async () => {
   const root = document.createElement("div");
   const img = root.appendChild(document.createElement("img"));
-  Object.defineProperty(img, "complete", { value: false });
+  Object.defineProperty(img, "complete", { value: false, writable: true });
   const remove = spyOn(img, "removeEventListener");
   img.decode = async () => {
+    Object.assign(img, { complete: true });
     img.dispatchEvent(new window.Event("error"));
     throw new Error("broken image");
   };
   await (new ExportPipeline() as any).waitForImages(root);
+  await Bun.sleep(0);
   expect(remove.mock.calls.map(([name]) => name)).toEqual(["load", "error"]);
+}, 1000);
+
+test("load cannot release an export while the bitmap is still decoding", async () => {
+  const root = document.createElement("div");
+  const img = root.appendChild(document.createElement("img"));
+  Object.defineProperty(img, "complete", { value: false, writable: true });
+  const decoded = Promise.withResolvers<void>();
+  img.decode = () => decoded.promise;
+  let returned = false;
+  const waiting = (new ExportPipeline() as any).waitForImages(root).then(() => { returned = true; });
+  await Promise.resolve();
+  Object.assign(img, { complete: true });
+  img.dispatchEvent(new window.Event("load"));
+  await Bun.sleep(0);
+  const returnedBeforeDecode = returned;
+  decoded.resolve();
+  await waiting;
+  expect(returnedBeforeDecode).toBe(false);
+  expect(returned).toBe(true);
+}, 1000);
+
+for (const mode of ["absent", "throws", "load-first", "reject-first"]) {
+  test("image load fallback with decode mode " + mode, async () => {
+    const root = document.createElement("div");
+    const img = root.appendChild(document.createElement("img"));
+    Object.defineProperty(img, "complete", { value: false });
+    const fail = () => { throw Error("cannot decode"); };
+    const decoded = Promise.withResolvers<void>();
+    Object.defineProperty(img, "decode", {
+      value: mode === "absent" ? undefined : mode === "throws" ? fail : () => decoded.promise,
+    });
+    const waiting = (new ExportPipeline() as any).waitForImages(root);
+    if (mode === "reject-first") decoded.reject(Error("decode failed"));
+    await Bun.sleep(0);
+    img.dispatchEvent(new window.Event("load"));
+    if (mode === "load-first") decoded.reject(Error("decode failed"));
+    await expect(waiting).resolves.toBeUndefined();
+  }, 1000);
+}
+
+test("timeout releases a stalled decode and late completion cannot clean up twice", async () => {
+  const root = document.createElement("div");
+  const img = root.appendChild(document.createElement("img"));
+  Object.defineProperty(img, "complete", { value: false });
+  const decoded = Promise.withResolvers<void>();
+  img.decode = () => decoded.promise;
+  const remove = spyOn(img, "removeEventListener");
+  let expire!: () => void;
+  const timer = spyOn(window, "setTimeout").mockImplementationOnce((fn: any) => {
+    expire = fn;
+    return 1;
+  });
+  try {
+    const waiting = (new ExportPipeline() as any).waitForImages(root);
+    await Promise.resolve();
+    expect(timer).toHaveBeenCalledWith(expect.any(Function), 2500);
+    expire();
+    await waiting;
+    decoded.resolve();
+    await Bun.sleep(0);
+    expect(remove.mock.calls.map(([name]) => name)).toEqual(["load", "error"]);
+  } finally {
+    timer.mockRestore();
+  }
 }, 1000);

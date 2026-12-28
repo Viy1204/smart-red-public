@@ -230,18 +230,28 @@ export class ExportPipeline {
 			images.map(async (img) => {
 				if (img.complete) return;
 				await new Promise<void>((resolve) => {
+					let settled = false;
+					let loaded = false;
+					let decoding = typeof img.decode === "function";
+					const onLoad = () => {
+						loaded = true;
+						if (!decoding) done();
+					};
 					const done = () => {
+						if (settled) return;
+						settled = true;
 						window.clearTimeout(timer);
-						img.removeEventListener("load", done);
+						img.removeEventListener("load", onLoad);
 						img.removeEventListener("error", done);
 						resolve();
 					};
 					const timer = window.setTimeout(done, 2500);
-					img.addEventListener("load", done);
+					img.addEventListener("load", onLoad);
 					img.addEventListener("error", done);
-					if (typeof img.decode === "function") {
+					if (decoding) {
 						Promise.resolve().then(() => img.decode()).then(done, () => {
-							if (img.complete) done();
+							decoding = false;
+							if (loaded || img.complete) done();
 						});
 					}
 				});

@@ -1,4 +1,3 @@
-import { limits, sources } from '../../../scripts/check-comments.mjs';
 import { removeBrowserProfile, stopBrowser } from '../../../scripts/browser-cleanup';
 import { createHash } from 'node:crypto';
 import {
@@ -19,7 +18,7 @@ import {
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, parse as parsePath, relative, resolve } from 'node:path';
-import { spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess, type SpawnSyncReturns } from 'node:child_process';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 
 type Mode = 'doctor' | 'build' | 'typecheck' | 'test' | 'drive' | 'fault-test' | 'all';
@@ -861,6 +860,18 @@ function runRealBuildInTemp(
   };
 }
 
+export async function waitForBrowserResult(child: ChildProcess, result: Promise<void>): Promise<void> {
+  const { promise, reject: onSpawnError } = Promise.withResolvers<void>();
+  const timeout = setTimeout(() => onSpawnError(new Error('ExportPipeline browser harness timed out after 25s')), 25000);
+  child.once('error', onSpawnError);
+  try {
+    await Promise.race([result, promise]);
+  } finally {
+    clearTimeout(timeout);
+    child.off('error', onSpawnError);
+  }
+}
+
 async function runRealExportPipeline(
   repoRoot: string,
   harnessDir: string,
@@ -1063,13 +1074,8 @@ run()
     { stdio: 'pipe', env }
   );
 
-  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    const timer = new Promise<void>((_, reject) => {
-      timeout = setTimeout(() => reject(new Error('ExportPipeline browser harness timed out after 25s')), 25000);
-      child.once('error', reject);
-    });
-    await Promise.race([donePromise, timer]);
+    await waitForBrowserResult(child, donePromise);
   } catch (err) {
     return {
       ok: false,
@@ -1082,7 +1088,6 @@ run()
       detail: String(err),
     };
   } finally {
-    clearTimeout(timeout);
     try {
       await stopBrowser(child);
     } finally {
@@ -1450,6 +1455,41 @@ async function runTypecheck(
   return checks;
 }
 
+function commentInputs(dir = '.'): string[] {
+  const inputs: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const file = fwd(join(dir, entry.name));
+    if (entry.isDirectory()) {
+      if (!/^(?:node_modules|vendor|\.git|\.obsidian|\.idea|\.vscode)$/.test(entry.name)) {
+        inputs.push(...commentInputs(file));
+      }
+      continue;
+    }
+    if (entry.name === 'data.json' || file === 'main.js' || file === 'src/templates/brand-fonts.ts' ||
+        /^scripts\/preview-(cards|sidebar)\.html$/.test(file)) continue;
+    const source = /\.(?:[cm]?[tj]sx?|css(?:\.base)?|json|toml|html?|svg|xml|sh|bash|ya?ml)$/i;
+    if (entry.name === 'Dockerfile' || source.test(file)) inputs.push(file);
+  }
+  return inputs;
+}
+
+export function verifyCommentProof(output: string) {
+  const proof = output.match(/^SMART_RED_COMMENTS_PASS (\d+)\/(\d+) comments (\d+)\/(\d+) lines (\d+) files$/m);
+  if (!proof) return { ok: false, detail: 'Missing comment proof' };
+  const [count, maxCount, lines, maxLines, scanned] = proof.slice(1).map(Number);
+  if (maxCount > 21 || maxLines > 21 || count > maxCount || lines > maxLines) {
+    return { ok: false, detail: 'Comment budget exceeds approved limits: ' + proof[0] };
+  }
+  const files = commentInputs().sort();
+  const digest = createHash('sha256').update(JSON.stringify(files)).digest('hex');
+  const scope = output.match(/^SMART_RED_COMMENTS_SCOPE ([a-f0-9]{64})$/m);
+  if (scanned !== files.length || scope?.[1] !== digest ||
+      !['src/main.ts', 'scripts/check-comments.mjs', 'styles.css', 'styles.css.base'].every(file => files.includes(file))) {
+    return { ok: false, detail: 'Comment scope mismatch, expected ' + files.length + ' files: ' + proof[0] };
+  }
+  return { ok: true, detail: proof[0] };
+}
+
 async function runTests(env: NodeJS.ProcessEnv): Promise<CheckResult[]> {
   const checks: CheckResult[] = [];
   const res = spawnSync('bun', ['--no-env-file', '--no-install', 'test'], {
@@ -1462,11 +1502,8 @@ async function runTests(env: NodeJS.ProcessEnv): Promise<CheckResult[]> {
   const combined = `${res.stdout || ''}\n${res.stderr || ''}`;
   const docs = combined.match(/^SMART_RED_DOCS_PASS [1-9]\d* files$/m);
   record(checks, 'documentation-contract', res.status === 0 && !!docs, docs?.[0] ?? 'Missing docs proof');
-  const proof = combined.match(/^SMART_RED_COMMENTS_PASS (\d+)\/(\d+) comments (\d+)\/(\d+) lines (\d+) files$/m);
-  const [count, maxCount, lines, maxLines, scanned] = proof?.slice(1).map(Number) ?? [];
-  record(checks, 'comment-ratchet', res.status === 0 && !!proof &&
-    maxCount === limits.count && maxLines === limits.lines && count <= maxCount && lines <= maxLines &&
-    scanned > 0 && scanned === [...sources(resolve('.'))].length, proof?.[0] ?? 'Missing comment proof');
+  const proof = verifyCommentProof(combined);
+  record(checks, 'comment-ratchet', res.status === 0 && proof.ok, proof.detail);
   const passM = combined.match(/\b(\d+)\s+pass\b/);
   const failM = combined.match(/\b(\d+)\s+fail\b/);
   const skipM = combined.match(/\b(\d+)\s+skip\b/);
@@ -1984,7 +2021,7 @@ async function main() {
   process.exit(exitCode);
 }
 
-main().catch((err) => {
+if (import.meta.main) main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
