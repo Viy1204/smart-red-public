@@ -93,11 +93,6 @@ function templateAccentHex(template: Template): string {
   return match ? match[1] : template.backgroundColor;
 }
 
-// Brand display fonts are loaded from styles.css so Obsidian can manage them.
-
-// Convert an absolute filesystem path (Windows drive, UNC, or POSIX) to a
-// file:// URL the renderer can load. Returns null for anything else (URLs,
-// vault-relative paths, wiki links) so the caller can keep its own resolution.
 export function absolutePathToFileUrl(raw: string): string | null {
   const winAbs = /^[a-zA-Z]:[\\/]/.test(raw);
   const uncAbs = raw.startsWith('\\\\');
@@ -108,9 +103,6 @@ export function absolutePathToFileUrl(raw: string): string | null {
   return winAbs ? `file:///${encoded}` : `file://${encoded}`;
 }
 
-// probe lists the aliases of the intended typeface (macOS/Windows names);
-// availability means any alias is installed, so e.g. 楷体 counts as available
-// on Windows via "KaiTi" even though "Kaiti SC" is macOS-only.
 const FONT_OPTIONS = [
   { label: 'Default', value: '', probe: [] as string[] },
   { label: '系统黑体', value: '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif', probe: ['PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC'] },
@@ -131,11 +123,7 @@ type PageModel =
   | { kind: 'cover' }
   | { kind: 'content'; decision: PaginationDecision };
 
-// The title H1 is what the cover renders as its headline, so leaving it in the
-// flow prints the title twice. It has to leave the block list *before*
-// pagination — hiding it in CSS would make measurement and rendering disagree,
-// which is exactly how stray whitespace and early page breaks creep back in.
-// Matches extractDocumentTitle: the first level-1 heading with real content.
+// Remove the cover H1 before measurement so pagination does not budget it twice.
 export function stripTitleHeading(blocks: SemanticBlock[]): SemanticBlock[] {
   const index = blocks.findIndex(
     (block) =>
@@ -210,8 +198,6 @@ export class RedView extends ItemView {
   private resolvedCoverImage = '';
   private renderSeq = 0;
   private lastRenderKey: string | null = null;
-  // Avatar source resolved against the active note and pre-validated to load;
-  // empty string when unset or the image failed (so we never ship a broken icon).
   private resolvedAvatar = '';
   private coverRawTitle = '';
   private lastWeChatResult: WeChatCompileResult | null = null;
@@ -267,7 +253,6 @@ export class RedView extends ItemView {
     this.wechatOnlyEls = [];
     this.openPopover = null;
 
-    // 1. Single-row Studio top bar
     const toolbar = container.createDiv({ cls: 'smart-red-toolbar' });
     const primaryRow = toolbar.createDiv({
       cls: 'smart-red-toolbar-row smart-red-toolbar-row-primary',
@@ -351,7 +336,6 @@ export class RedView extends ItemView {
     });
     this.wechatCopyBtn.addEventListener('click', () => { void this.copyWeChatHtml(); });
 
-    // 2. Floating Export Menu
     this.exportMenuEl = container.createDiv({
       cls: 'smart-red-popover smart-red-export-menu',
       attr: { hidden: '', role: 'menu', 'aria-label': '导出选项' },
@@ -378,13 +362,10 @@ export class RedView extends ItemView {
       void this.exportAllPages();
     });
 
-    // 3. Floating Brand Presets Popover
     this.buildPresetPopover(container);
 
-    // 4. Floating Unified Style Studio Popover
     this.buildStylePopover(container);
 
-    // 5. Stage, WeChat bar, preview canvas, floating arrows, and floating 3:4 tray dock
     this.stageEl = container.createDiv({ cls: 'smart-red-stage' });
     this.wechatBarEl = this.stageEl.createDiv({ cls: 'smart-red-wechat-bar' });
     this.wechatDarkBtn = this.wechatBarEl.createEl('button', {
@@ -600,9 +581,6 @@ export class RedView extends ItemView {
     };
   }
 
-  // The cover is presentation-only page composition: it has no blocks and
-  // never enters paginateMeasured, so content decisions keep their pageIndex
-  // and footer numbering untouched.
   private getPages(): PageModel[] {
     if (this.decisions.length === 0) return [];
     const pages: PageModel[] = this.decisions.map((decision) => ({
@@ -803,7 +781,6 @@ export class RedView extends ItemView {
       attr: { hidden: '', role: 'dialog', 'aria-label': '模板与样式工作台' },
     });
 
-    // Section 1: Flagship templates (both modes)
     const templateSection = this.stylePopoverEl.createDiv({ cls: 'smart-red-style-section' });
     const templateHead = templateSection.createDiv({ cls: 'smart-red-style-section-head' });
     templateHead.createSpan({ cls: 'smart-red-popover-section-label', text: '旗舰模板' });
@@ -818,7 +795,6 @@ export class RedView extends ItemView {
     });
     this.flagshipGridEl = templateSection.createDiv({ cls: 'smart-red-flagship-grid' });
 
-    // Section 2: Semantic palettes (both modes)
     const paletteSection = this.stylePopoverEl.createDiv({ cls: 'smart-red-style-section' });
     const paletteHead = paletteSection.createDiv({ cls: 'smart-red-style-section-head' });
     paletteHead.createSpan({ cls: 'smart-red-popover-section-label', text: '语义配色' });
@@ -838,7 +814,6 @@ export class RedView extends ItemView {
     });
     this.paletteGridEl = paletteSection.createDiv({ cls: 'smart-red-palette-grid' });
 
-    // Section 3: Cover layout (XHS ONLY)
     const coverSection = this.stylePopoverEl.createDiv({
       cls: 'smart-red-style-section smart-red-xhs-only',
     });
@@ -867,7 +842,6 @@ export class RedView extends ItemView {
       });
     }
 
-    // Section 4: XHS reading rhythm, typography sliders & header/footer switches (XHS ONLY)
     const xhsTypoSection = this.stylePopoverEl.createDiv({
       cls: 'smart-red-style-section smart-red-xhs-only',
     });
@@ -1007,7 +981,6 @@ export class RedView extends ItemView {
       void this.changeFontFamily(this.fontFamilySelect!.value);
     });
 
-    // Section 5: WeChat-only controls (WeChat ONLY)
     const wechatSection = this.stylePopoverEl.createDiv({
       cls: 'smart-red-style-section smart-red-wechat-only',
     });
@@ -1661,10 +1634,8 @@ export class RedView extends ItemView {
   }
 
   private updateCurrentFile(): void {
-    // 优先取活动文件，如果当前活动的是 Smart RED 视图本身，就从左侧编辑器取
     let activeFile = this.app.workspace.getActiveFile();
     if (!activeFile || !(activeFile instanceof TFile) || activeFile.extension !== 'md') {
-      // 尝试从左侧编辑器获取文件
       const markdownLeaves = this.app.workspace.getLeavesOfType('markdown');
       if (markdownLeaves.length > 0) {
         const leafFile = getMarkdownViewFile(markdownLeaves[0].view);
@@ -1706,8 +1677,7 @@ export class RedView extends ItemView {
 
   private async doRefresh(): Promise<void> {
     const seq = ++this.renderSeq;
-    // Frontmatter presets are render-only overrides. Start each refresh from
-    // the settings supplied by the plugin so switching notes cannot leak one.
+    // Reapply note overrides from plugin settings to prevent bleed between notes.
     this.pluginSettings = this.sourceSettings;
     this.effectiveSettings = null;
     this.frontmatterMatchedPreset = null;
@@ -1912,7 +1882,6 @@ export class RedView extends ItemView {
     const vault = this.app?.vault;
     const metadataCache = this.app?.metadataCache;
 
-    // Obsidian's own wiki-link resolution finds attachments in any folder.
     const linkDest = metadataCache?.getFirstLinkpathDest?.(
       decodeURIComponent(raw.replace(/\\/g, '/')),
       activeFile.path
@@ -1982,9 +1951,6 @@ export class RedView extends ItemView {
     return stripInlineMarkdown(activeFile.name.replace(/\.md$/i, '')) || 'Smart RED';
   }
 
-  // Renders candidate pages into one reused offscreen root and reports their
-  // real height; falls back to estimation when DOM measurement yields nothing
-  // (e.g. detached or headless environments).
   private createPageMeasurer(): {
     measure: (blocks: SemanticBlock[]) => number;
     dispose: () => void;
@@ -2060,8 +2026,6 @@ export class RedView extends ItemView {
     const template = getTemplate(active.template);
     const fontSize = getActiveTypography(active).fontSize || template.baseFontSize;
     const contentWidth = CARD_WIDTH - 2 * this.effectiveSidePadding(template);
-    // One CJK char is 1em wide (2 width units); no widening fudge so estimated
-    // lines track rendered lines and splits can fill the page bottom tightly.
     return Math.max(16, Math.floor(contentWidth / fontSize) * 2);
   }
 
@@ -2124,7 +2088,6 @@ export class RedView extends ItemView {
           const headingLineHeight = fontSize * headingScale * (scaled ? 1.28 : level <= 2 ? 1.14 : 1.22);
           const headingChars = Math.max(6, Math.floor(charsPerLine / headingScale));
           measuredLines = this.estimateLines(block.content, headingChars);
-          // Include the same heading margins used by the active template.
           height = Math.ceil(measuredLines * headingLineHeight + (scaled ? (level <= 2 ? 72 : 56) : level <= 2 ? 50 : 32));
           break;
         }
@@ -2482,7 +2445,7 @@ export class RedView extends ItemView {
     page: PageModel,
     template: Template
   ): HTMLElement {
-    // Capture this card, not the opacity: 0 root that hides it from the workspace.
+    // Capture the card itself. Its offscreen parent has zero opacity.
     const wrapper = createDiv();
     wrapper.className = 'smart-red-export-card';
     exportRoot.appendChild(wrapper);

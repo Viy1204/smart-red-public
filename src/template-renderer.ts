@@ -11,13 +11,37 @@ import { scaledHeadingSizes } from "./typography";
 import { deriveSemanticTokens, ensureContrast, resolveTemplateSemanticTokens } from "./palettes";
 import { isQuoteCardPage } from "./templates/blocks";
 
+export function cardColorProperties(tokens: ReturnType<typeof deriveSemanticTokens>) {
+  return {
+    "--paper": tokens.paper,
+    "--cover-paper": tokens.coverPaper,
+    "--body": tokens.body,
+    "--heading": tokens.heading,
+    "--quote": tokens.body,
+    "--accent": tokens.accent,
+    "--accent-soft": tokens.accentSoft,
+    "--strong-color": tokens.bold,
+    "--highlight-color": tokens.highlight,
+    "--h1-color": tokens.h1,
+    "--h2-color": tokens.h2,
+    "--h3-color": tokens.h3,
+    "--chrome": tokens.chrome,
+    "--muted": tokens.muted,
+    "--quote-bg": tokens.surface,
+    "--inline-code-bg": tokens.surface,
+    "--table-head": tokens.surface,
+    "--image-bg": tokens.imageBg,
+    "--rule": tokens.rule,
+    "--hairline": tokens.hairline,
+    "--code-bg": tokens.codeBg,
+    "--code": tokens.codeText,
+  };
+}
+
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1440;
 
-// Single source of truth for the chrome height the content budget reserves.
-// Both the template CSS (gallery.ts padding) and the pagination budget
-// (view.ts getAvailableContentHeight) must agree — the CSS uses these as the
-// var() fallbacks and the renderer/view compute the exact value below.
+// Pagination and CSS padding must reserve the same chrome height.
 export const HEADER_RESERVE_BASE_PX = 36;
 export const FOOTER_CONTENT_RESERVE_PX = 42;
 
@@ -27,12 +51,6 @@ type ProfileUser = Partial<
 
 const has = (v: string | undefined) => !!(v && v.trim());
 
-// The profile header height scales with the chrome font size (avatar = 2.9x,
-// text lines ± a few px) and with how many of nickname/handle/subtitle are set.
-// A fixed reserve either overlaps the body (too small) or strands whitespace
-// (too big, shrinking the page budget), so compute the real height + breathing.
-// templateMinPx lets templates with a custom top chrome (memo's nav bar)
-// declare their own floor; the max keeps oversized profiles from clipping.
 export function computeHeaderReserve(
   user: ProfileUser | undefined,
   chromeFontSize = 22,
@@ -61,7 +79,6 @@ export function footerReservePx(showFooter: boolean): number {
 type ConstructableStyleSheet = CSSStyleSheet & { replaceSync(text: string): void };
 type AdoptedShadowRoot = ShadowRoot & { adoptedStyleSheets: CSSStyleSheet[] };
 
-// Cache constructable stylesheets per template so we don't rebuild them.
 const stylesheetCache = new Map<string, CSSStyleSheet>();
 
 function getStylesheet(template: Template): CSSStyleSheet {
@@ -171,30 +188,7 @@ export class TemplateRenderer {
       : undefined;
     if (tokens) {
       cardEl.setCssStyles({ backgroundColor: tokens.paper });
-      cardEl.setCssProps({
-        "--paper": tokens.paper,
-        "--cover-paper": tokens.coverPaper,
-        "--body": tokens.body,
-        "--heading": tokens.heading,
-        "--quote": tokens.body,
-        "--accent": tokens.accent,
-        "--accent-soft": tokens.accentSoft,
-        "--strong-color": tokens.bold,
-        "--highlight-color": tokens.highlight,
-        "--h1-color": tokens.h1,
-        "--h2-color": tokens.h2,
-        "--h3-color": tokens.h3,
-        "--chrome": tokens.chrome,
-        "--muted": tokens.muted,
-        "--quote-bg": tokens.surface,
-        "--inline-code-bg": tokens.surface,
-        "--table-head": tokens.surface,
-        "--image-bg": tokens.imageBg,
-        "--rule": tokens.rule,
-        "--hairline": tokens.hairline,
-        "--code-bg": tokens.codeBg,
-        "--code": tokens.codeText,
-      });
+      cardEl.setCssProps(cardColorProperties(tokens));
     }
     if (typeof theme?.spacing === "number" && theme.spacing > 0) {
       cardEl.setCssProps({ "--para-gap": `${theme.spacing}px` });
@@ -213,10 +207,6 @@ export class TemplateRenderer {
     return tokens;
   }
 
-  /**
-   * Render a single card inside a container element using Shadow DOM.
-   * Returns the ShadowRoot for further manipulation or export.
-   */
   renderCard(
     container: HTMLElement,
     blocks: SemanticBlock[],
@@ -232,10 +222,7 @@ export class TemplateRenderer {
     return shadow;
   }
 
-  /**
-   * Render a single card into ordinary light DOM for export/copy.
-   * html-to-image and html2canvas do not reliably serialize Shadow DOM hosts.
-   */
+  // Rasterizers cannot reliably serialize shadow roots. Capture the light DOM card.
   renderExportCard(
     container: HTMLElement,
     blocks: SemanticBlock[],
@@ -271,8 +258,6 @@ export class TemplateRenderer {
       backgroundColor: template.backgroundColor,
     });
     const palette = this.applyContextStyles(cardEl, template, context);
-    // The cover has no chrome rows; repurpose the reserves as breathing room
-    // at the top and as the safe zone under Xiaohongshu's bottom overlays.
     cardEl.setCssProps({
       "--header-reserve": "24px",
       "--footer-reserve": "110px",
@@ -297,8 +282,6 @@ export class TemplateRenderer {
     return cardEl;
   }
 
-  // Tighten the formula-sized title against real DOM metrics; no-op when the
-  // card is detached or measurement is unavailable (headless tests).
   private fitCoverCard(cardEl: HTMLElement): void {
     const titleEl = cardEl.querySelector<HTMLElement>(".cover-title");
     const boxEl = cardEl.querySelector<HTMLElement>(".cover-title-box");
@@ -307,7 +290,6 @@ export class TemplateRenderer {
     }
   }
 
-  /** Render the cover card inside a container using Shadow DOM (preview). */
   renderCoverCard(
     container: HTMLElement,
     template: Template,
@@ -321,7 +303,6 @@ export class TemplateRenderer {
     return shadow;
   }
 
-  /** Render the cover card into light DOM for export/copy. */
   renderExportCoverCard(
     container: HTMLElement,
     template: Template,
@@ -344,11 +325,6 @@ export class TemplateRenderer {
     return cardEl;
   }
 
-  /**
-   * Render all pagination decisions as separate cards.
-   * Each card gets its own container with Shadow DOM isolation.
-   * Returns an array of ShadowRoots.
-   */
   renderAllCards(
     parent: HTMLElement,
     decisions: PaginationDecision[],

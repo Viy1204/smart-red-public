@@ -8,7 +8,6 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-// Input must already be HTML-escaped; applies emphasis markers without re-escaping.
 function applyEmphasis(escaped: string): string {
   return escaped
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
@@ -35,7 +34,6 @@ export function renderInlineMarkdown(text: string): string {
     return stash(`<span class="wikilink">${escapeHtml(display.replace("#", " / "))}</span>`);
   });
   safe = safe.replace(/\[([^\]]*)\]\((https?:\/\/[^)\s]+|[^)\s]+)\)/g, (_m, label: string, url: string) => {
-    // label and url come from `safe`, so they are escaped already.
     const cleanLabel = label.trim() || url.replace(/^https?:\/\//, "").replace(/\/$/, "");
     return stash(`<a href="${url}">${applyEmphasis(cleanLabel)}</a>`);
   });
@@ -197,10 +195,6 @@ export function renderBlock(block: SemanticBlock): string {
       const naturalHeight = block.metadata?.naturalHeight;
       let imgAttrs = "";
       if (typeof naturalWidth === "number" && typeof naturalHeight === "number") {
-        // Intrinsic dimensions keep layout (and height measurement) correct
-        // even before the image finishes decoding; the width cap scales tall
-        // images down to the height limit while preserving aspect ratio, so
-        // the full image is always visible.
         const widthAtMaxHeight = Math.round((960 * naturalWidth) / naturalHeight);
         imgAttrs =
           ` width="${Math.round(naturalWidth)}" height="${Math.round(naturalHeight)}"` +

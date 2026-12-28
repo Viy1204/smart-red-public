@@ -35,7 +35,6 @@ describe("Flagship templates registration and metadata", () => {
       expect(getTemplate(template.name)).toBe(template);
     }
 
-    // Default and removed/unknown IDs safely fall back to swiss-gallery.
     expect(getTemplate(undefined)).toBe(swissGalleryTemplate);
     expect(getTemplate("")).toBe(swissGalleryTemplate);
     expect(getTemplate("fresh-editorial")).toBe(swissGalleryTemplate);

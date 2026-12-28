@@ -130,9 +130,7 @@ describe("palettes", () => {
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5);
     expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 5);
     expect(contrastRatio('#336699', '#336699')).toBe(1);
-    // 3-digit hex and uppercase normalization
     expect(contrastRatio('#000', '#FFF')).toBeCloseTo(21, 5);
-    // Known reference: #767676 on #ffffff is the WCAG AA 4.54:1 boundary
     expect(contrastRatio('#767676', '#ffffff')).toBeCloseTo(4.54, 2);
   });
 
@@ -142,7 +140,6 @@ describe("palettes", () => {
     expect(curated.filter((p) => p.tone === 'light')).toHaveLength(5);
     expect(curated.filter((p) => p.tone === 'dark')).toHaveLength(4);
 
-    // Curated palettes come before classic presets within each tone
     for (const tone of ['light', 'dark'] as const) {
       const ofTone = THEME_PRESETS.filter((p) => p.tone === tone);
       const firstClassic = ofTone.findIndex((p) => p.group === 'classic');
@@ -185,15 +182,12 @@ describe("palettes", () => {
         expect(value).toMatch(CONCRETE_COLOR_RE);
       }
 
-      // Never overwrite accentSoft with full-strength accent
       expect(tokens.accentSoft).not.toBe(tokens.accent);
       expect(tokens.accentSoft).not.toBe(tokens.paper);
 
-      // Muted and chrome must remain readable on paper
       expect(contrastRatio(tokens.muted, tokens.paper)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(tokens.chrome, tokens.paper)).toBeGreaterThanOrEqual(4.5);
 
-      // Surface and codeBg follow light/dark polarity without flipping tone
       expect(templateTone(tokens.surface)).toBe(preset.tone);
       expect(templateTone(tokens.codeBg)).toBe(preset.tone);
       expect(contrastRatio(tokens.codeText, tokens.codeBg)).toBeGreaterThanOrEqual(4.5);
@@ -201,19 +195,16 @@ describe("palettes", () => {
   });
 
   test("deriveSemanticTokens handles partial overrides and empty strings without dark-on-dark or light-on-light breakage", () => {
-    // Dark background only
     const darkOnly = deriveSemanticTokens({ backgroundColor: '#0e1726', textColor: '' });
     expect(templateTone(darkOnly.paper)).toBe('dark');
     expect(contrastRatio(darkOnly.body, darkOnly.paper)).toBeGreaterThanOrEqual(7.0);
     expect(contrastRatio(darkOnly.muted, darkOnly.paper)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(darkOnly.chrome, darkOnly.paper)).toBeGreaterThanOrEqual(4.5);
 
-    // Light text only without fallbackPaper infers dark paper
     const lightInkOnly = deriveSemanticTokens({ textColor: '#f2ebe3' });
     expect(templateTone(lightInkOnly.paper)).toBe('dark');
     expect(contrastRatio(lightInkOnly.body, lightInkOnly.paper)).toBeGreaterThanOrEqual(7.0);
 
-    // Empty theme uses fallbackPaper polarity
     const fallbackDark = deriveSemanticTokens({}, '#171311');
     expect(fallbackDark.paper).toBe('#171311');
     expect(contrastRatio(fallbackDark.body, fallbackDark.paper)).toBeGreaterThanOrEqual(7.0);
@@ -222,7 +213,6 @@ describe("palettes", () => {
     expect(fallbackLight.paper).toBe('#fafbfd');
     expect(contrastRatio(fallbackLight.body, fallbackLight.paper)).toBeGreaterThanOrEqual(7.0);
 
-    // Accent equal to paper still produces a distinct accentSoft
     const sameAccent = deriveSemanticTokens({
       backgroundColor: '#fafbfd',
       textColor: '#171a1f',

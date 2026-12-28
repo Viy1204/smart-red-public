@@ -45,9 +45,6 @@ describe("paragraph splitting", () => {
   });
 
   test("splits fill the page bottom even when only one line carries over", () => {
-    // paraA has 11 lines while a page holds 10: the page is filled with 10
-    // lines and the single leftover line carries to the next page. Filling
-    // the bottom beats widow avoidance.
     const paraA = paragraph(cjkLines(11, "首"), { sourceBlockId: "a" });
     const paraB = paragraph(cjkLines(9, "次"), { sourceBlockId: "b" });
     const pages = paginateMeasured([paraA, paraB], makeContext(100));
@@ -100,9 +97,6 @@ describe("normalizeParagraphFragments", () => {
   });
 
   test("merges fragments that land on the same page during pagination", () => {
-    // The first fragment ends a page and balancing pulls the rest back next to
-    // it; pages coming out of paginateMeasured never hold two adjacent
-    // fragments of the same paragraph.
     const pages = paginateMeasured(
       [paragraph(cjkLines(14), { sourceBlockId: "m" })],
       makeContext(100)
@@ -124,18 +118,13 @@ describe("normalizeParagraphFragments", () => {
 
 describe("split granularity vs real rendering", () => {
   test("page bottom stays filled even when estimated lines render taller than expected", () => {
-    // breakWidthFor hands out lines twice as wide as the measurer's: each
-    // "estimated line" renders as two real lines. The binary search must still
-    // land within one real line of the page bottom instead of pushing the
-    // whole paragraph away.
     const ctx = {
       availableHeight: 100,
       measure: (blocks: SemanticBlock[]) =>
         blocks.reduce((sum, block) => sum + blockHeight(block), 0),
-      breakWidthFor: () => BREAK_WIDTH * 2, // estimated lines = 10 CJK chars
+      breakWidthFor: () => BREAK_WIDTH * 2,
     };
     const lead = paragraph(cjkLines(7, "前"), { sourceBlockId: "lead" });
-    // tail is large enough that the last page stays above the balance threshold.
     const tail = paragraph(cjkLines(12, "后"), { sourceBlockId: "tail" });
     const pages = paginateMeasured([lead, tail], ctx);
 

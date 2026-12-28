@@ -5,11 +5,6 @@ import { BlockType, type SemanticBlock } from "../types";
 import type { PaginateContext } from "../pagination-engine";
 import { LINE_HEIGHT, BREAK_WIDTH, blockHeight, paragraph } from "./pagination-helpers";
 
-// The real defect: `breakWidthFor` estimates floor(column / fontSize) characters
-// per line, but the browser fits more once a line carries Latin words or narrow
-// punctuation. makeContext hides this by measuring with the very width it
-// reports, so model the drift explicitly: the splitter is told BREAK_WIDTH while
-// measurement lays the text out at `realWidth`.
 function driftingContext(availableHeight: number, realWidth: number): PaginateContext {
   return {
     availableHeight,
@@ -23,21 +18,18 @@ function driftingContext(availableHeight: number, realWidth: number): PaginateCo
   };
 }
 
-// BREAK_WIDTH 10 = 5 CJK per estimated line; realWidth 14 = 7 CJK per real line.
 const REAL_WIDTH = 14;
 const REAL_CHARS_PER_LINE = 7;
 
 describe("跨页切分不留孤字", () => {
   const content = "字".repeat(40);
-  const available = 4 * LINE_HEIGHT; // 4 real lines = 28 real chars
+  const available = 4 * LINE_HEIGHT;
 
   test("切点推进到真实行边界，而不是停在估算行边界", () => {
     const ctx = driftingContext(available, REAL_WIDTH);
     const pages = paginateMeasured([paragraph(content)], ctx);
     const first = pages[0].blocks[0];
 
-    // 估算行边界会停在 25 字（5 行 × 5 字），渲染出来只占 4 行的前 25 字，
-    // 末行只有 4 个字。真实行边界是 28。
     expect(first.content.length).toBe(28);
   });
 
@@ -82,14 +74,12 @@ describe("跨页切分不留孤字", () => {
   test("估算与实际一致时切点不动，保持原有行为", () => {
     const ctx = driftingContext(available, BREAK_WIDTH);
     const pages = paginateMeasured([paragraph(content)], ctx);
-    // 每行 5 字、预算 4 行 → 20 字，正好落在估算行边界上
     expect(pages[0].blocks[0].content.length).toBe(20);
   });
 });
 
 describe("推进切点时不破坏行内 markdown", () => {
   test("窗口里有 ** 就放弃推进，宁可留孤字也不劈开标记", () => {
-    // 前 25 字是纯 CJK，推进窗口（25–30）落在 **重点** 里。
     const content = `${"字".repeat(25)}**重点标记**${"字".repeat(20)}`;
     const ctx = driftingContext(4 * LINE_HEIGHT, REAL_WIDTH);
     const pages = paginateMeasured([paragraph(content)], ctx);

@@ -52,13 +52,8 @@ export const DEFAULT_PALETTE: ThemePreset = {
   theme: {},
 };
 
-// Palettes are grouped by tone so the picker can recommend a matching set:
-// dark templates open with the dark palettes first, light templates with light.
-// Curated palettes come first; classic presets (including the ntr-* entries
-// ported from note-to-red) remain below with identical ids, labels, and hexes.
 export const THEME_PRESETS: ThemePreset[] = [
   DEFAULT_PALETTE,
-  // --- Curated high-craft light palettes ---
   {
     id: 'swiss-vermilion',
     label: '瑞士朱红',
@@ -139,7 +134,6 @@ export const THEME_PRESETS: ThemePreset[] = [
       h3Color: '#2b2320',
     },
   },
-  // --- Curated high-craft dark palettes ---
   {
     id: 'espresso-ink',
     label: '深焙黑咖',
@@ -204,7 +198,6 @@ export const THEME_PRESETS: ThemePreset[] = [
       h3Color: '#eceae4',
     },
   },
-  // --- Classic palettes (backward compatible) ---
   {
     id: 'fresh-cool',
     label: '清爽青灰',
@@ -559,7 +552,6 @@ function mixHex(hexA: string, hexB: string, weightB: number): string {
   );
 }
 
-// WCAG 2.1 relative luminance in [0, 1] using concrete sRGB linearization.
 export function relativeLuminance(hex: string): number {
   const rgb = parseColorToRgb(hex);
   if (!rgb) return 0;
@@ -574,7 +566,6 @@ export function relativeLuminance(hex: string): number {
   );
 }
 
-// WCAG 2.1 contrast ratio in [1, 21].
 export function contrastRatio(fgHex: string, bgHex: string): number {
   const l1 = relativeLuminance(fgHex);
   const l2 = relativeLuminance(bgHex);
@@ -625,9 +616,7 @@ const DEFAULT_DARK_PAPER = '#16181d';
 const DEFAULT_LIGHT_INK = '#171a1f';
 const DEFAULT_DARK_INK = '#eceae4';
 
-// Deterministically derive every card surface and ink token as concrete
-// #rrggbb strings (no CSS color-mix()) so Shadow DOM preview, html-to-image,
-// and html2canvas render identically across light and dark palettes.
+// Both rasterizers need concrete colors to match the Shadow DOM preview.
 export function deriveSemanticTokens(
   theme: Partial<TemplateThemeOverrides>,
   fallbackPaper?: string
@@ -652,8 +641,6 @@ export function deriveSemanticTokens(
   const accent = normalizeHex(theme.accentColor) ?? body;
   const bold = normalizeHex(theme.boldColor) ?? accent;
 
-  // Never output full-strength accent for accentSoft: softly tint paper
-  // (16% light / 18% dark), falling back to ink tint if accent equals paper.
   const accentSoft =
     accent === paper
       ? mixHex(paper, body, isDark ? 0.16 : 0.14)
@@ -737,8 +724,6 @@ export function resolveTemplateSemanticTokens(template: { styles: string; backgr
   return deriveSemanticTokens({ backgroundColor: parsed.paper || template.backgroundColor, textColor: parsed.body, h1Color: parsed.heading, accentColor: parsed.accent, boldColor: parsed['strong-color'], highlightColor: parsed['highlight-color'], ...filteredTheme });
 }
 
-// Background luminance is enough to separate the light card designs from the
-// dark ones; labels and chrome do not change the recommendation.
 export function templateTone(background: string): PaletteTone {
   const rgb = parseColorToRgb(background);
   if (!rgb) return 'light';

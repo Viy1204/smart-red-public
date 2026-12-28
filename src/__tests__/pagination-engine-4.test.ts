@@ -25,8 +25,6 @@ describe("horizontal rule placement", () => {
   });
 
   test("last-page balancing never pulls content across an explicit break", () => {
-    // The author put a `---` before a deliberately short final section; it must
-    // stay short instead of stealing lines from the previous page.
     const pages = paginateMeasured(
       [paragraph(cjkLines(8, "前"), { sourceBlockId: "a" }), hr, paragraph(cjkLines(1, "尾"), { sourceBlockId: "b" })],
       makeContext(100)
@@ -94,7 +92,6 @@ describe("heading orphan control", () => {
     const pages = paginateMeasured([lead, heading, body], makeContext(100));
 
     expect(pages[0].blocks.some((b) => b.type === BlockType.Heading)).toBe(true);
-    // Balancing never strands the heading: it keeps at least one body line.
     expect(pages[0].blocks[pages[0].blocks.length - 1].type).toBe(BlockType.Paragraph);
     const last = pages[pages.length - 1];
     expect(last.blocks.every((b) => b.type === BlockType.Paragraph)).toBe(true);

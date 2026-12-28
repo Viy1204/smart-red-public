@@ -25,15 +25,20 @@ export async function copyPngBlobToClipboard(blob: Blob): Promise<void> {
 
 export async function copyRichHtmlToClipboard(html: string, plainText: string): Promise<void> {
   const win = window as ExtendedWindow;
+  let nativeFailed = false;
   try {
     const electron = win.require?.("electron") as ElectronClipboardLike | undefined;
     if (electron?.clipboard?.write) {
       electron.clipboard.write({ html, text: plainText });
       return;
     }
-  } catch { /* browser / non-electron runtime */ }
+  } catch {
+    nativeFailed = true;
+  }
   const ClipboardItemCtor = win.ClipboardItem;
-  if (!navigator.clipboard?.write || !ClipboardItemCtor) throw new Error("Rich clipboard writing is not available");
+  if (!navigator.clipboard?.write || !ClipboardItemCtor) {
+    throw new Error(nativeFailed ? "Native clipboard failed and browser clipboard is unavailable" : "Rich clipboard writing is not available");
+  }
   await navigator.clipboard.write([new ClipboardItemCtor({
     "text/html": new Blob([html], { type: "text/html" }),
     "text/plain": new Blob([plainText], { type: "text/plain" }),

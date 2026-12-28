@@ -76,7 +76,6 @@ describe('view exports', () => {
     }
     captures = [];
     bodyChildCount = document.body.children.length;
-    // Exercise the real DOM-to-SVG capture; happy-dom cannot rasterize it to PNG.
     render = spyOn((view as any).exporter, 'renderToBlob').mockImplementation(async (element: HTMLElement) => {
       const svg = await toSvg(element, { width: 1080, height: 1440, skipFonts: true });
       const doc = new (window as any).DOMParser().parseFromString(

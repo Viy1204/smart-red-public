@@ -28,8 +28,6 @@ export { BASE_STYLES, swissGalleryTemplate, chromaticPosterTemplate, inkEditoria
 const SYSTEM_SANS = `-apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
 const SYSTEM_SERIF = `"Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif`;
 const SYSTEM_MONO = `"SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace`;
-// Free Google Fonts substitutes for proprietary brand faces (loaded by the view).
-// Latin display carries the brand voice; CJK still falls back to the system serif/sans.
 const INTER = `"Inter", ${SYSTEM_SANS}`;
 const HANKEN = `"Hanken Grotesk", ${SYSTEM_SANS}`;
 const PLAYFAIR = `"Playfair Display", "Songti SC", "STSong", Georgia, serif`;
@@ -1327,8 +1325,7 @@ export const wiredTemplate = makeTemplate({
 `,
 });
 
-// 暖阳文艺 — ported from note-to-red's "warm" theme: cream paper with a
-// saddle-brown / copper palette and a CJK serif voice.
+// Warm Sun adapts the warm theme from note-to-red.
 export const warmSunTemplate = makeTemplate({
   name: "warm-sun",
   displayName: "暖阳文艺",
@@ -1364,17 +1361,12 @@ export const warmSunTemplate = makeTemplate({
     --display: var(--serif);
     --body-font: var(--serif);
     --caption: var(--serif);
-    /* 66px 下 20 字上下的中英混排标题会挤成三行（拉丁词不能断开），balance
-       把三行都压到六成宽，观感很差。60px 让同一批标题落回两行、末行填到 95%。 */
     --h1: 60px;
     --h2: 50px;
     --h3: 40px;
     --h4: 34px;
     --quote-size: 35px;
     --para-gap: 24px;
-    /* 对标 note-to-red：去掉报刊味的全大写与上下分隔线，并把 section title
-       从 --chrome-size 解耦，好让名片头单独放大而标题不跟着涨（见
-       docs/warm-sun-layout-spec.md）。 */
     --chrome-transform: none;
     --chrome-rule: 0;
     --chrome-title-size: 26px;
@@ -1405,9 +1397,6 @@ export const warmSunTemplate = makeTemplate({
 `,
 });
 
-// 备忘录 — iOS Notes skeuomorph in its light colorway (the dark original reads
-// poorly in Xiaohongshu's two-column feed). The nav bar replaces the profile
-// header via chromeTop, so headerReserveMinPx must cover its height.
 const MEMO_NAV_SVG = {
   back: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5 L7.5 12 L14.5 19.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   share: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2v11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8.4 6.6 L12 3 L15.6 6.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10.4 H6.2 V20.4 H17.8 V10.4 H16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -1419,9 +1408,6 @@ const memoChromeTop: ChromeTopRenderer = () => `
   <span class="memo-nav-actions">${MEMO_NAV_SVG.share}${MEMO_NAV_SVG.more}</span>
 `;
 
-// Colorway = notes chrome × warm theme, matching how the reference posts pair
-// them: cream paper, golden nav, a brown ladder for heading levels and the
-// warm theme's orange bold (#d2691e) / copper italic (#b87333).
 export const memoTemplate = makeTemplate({
   name: "memo",
   displayName: "备忘录",

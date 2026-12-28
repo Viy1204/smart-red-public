@@ -1,7 +1,3 @@
-// Regenerates src/templates/brand-fonts.ts: downloads the Latin (U+0000-00FF)
-// woff2 subsets of the brand substitute fonts from Google Fonts and inlines
-// them as base64 @font-face rules so the brand templates render offline.
-// Run: bun scripts/gen-brand-fonts.mjs
 import { writeFileSync } from "fs";
 
 const UA =
@@ -16,7 +12,7 @@ const faces = [];
 let total = 0;
 for (const b of blocks) {
   const ur = (b.match(/unicode-range:\s*([^;]+);/) || [])[1] || "";
-  if (!ur.includes("U+0000-00FF")) continue; // Latin block only; CJK falls back
+  if (!ur.includes("U+0000-00FF")) continue;
   const fam = (b.match(/font-family:\s*'([^']+)'/) || [])[1];
   const style = (b.match(/font-style:\s*([^;]+);/) || [])[1].trim();
   const weight = (b.match(/font-weight:\s*([^;]+);/) || [])[1].trim();

@@ -1,5 +1,3 @@
-// Shared CSS for the 3 cover layout modes: classic, poster, split.
-// Uses only concrete template custom properties (no color-mix, no transition: all).
 export const COVER_LAYOUT_STYLES = `
 .cover-title-line {
   display: block;
@@ -36,7 +34,6 @@ export const COVER_LAYOUT_STYLES = `
 }
 
 /* CARD_MODIFIER_STYLES */
-/* --- classic (经典居中) --- */
 .sr-card.cover-layout-classic .cover-series {
   text-align: center;
   padding-bottom: 20px;
@@ -67,7 +64,6 @@ export const COVER_LAYOUT_STYLES = `
   padding-top: 24px;
 }
 
-/* --- poster (满幅海报大字) --- */
 .sr-card.is-cover.cover-layout-poster {
   padding: 76px 72px 88px;
 }
@@ -108,7 +104,6 @@ export const COVER_LAYOUT_STYLES = `
   justify-content: flex-start;
 }
 
-/* --- split (上下色块分割) --- */
 .sr-card.is-cover.cover-layout-split {
   padding: 0;
 }

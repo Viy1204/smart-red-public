@@ -2,9 +2,6 @@ import type { SmartRedSettings } from './settings';
 import type { TemplateThemeOverrides } from './templates/types';
 import { THEME_COLOR_KEYS } from './palettes';
 
-// These templates carry a complete palette and type pairing. The global
-// custom theme is ignored for them so the design stays recognizable; font
-// size, chrome size and paragraph spacing still follow the shared controls.
 const OWN_PALETTE_TEMPLATES = new Set([
   'swiss-gallery',
   'chromatic-poster',
@@ -35,9 +32,9 @@ export interface ReadingRhythmPreset {
   desc: string;
   fontSize: number;
   lineHeight: number;
-  letterSpacing: number; // em
-  paragraphGap: number;  // px
-  sidePadding: number;   // px
+  letterSpacing: number;
+  paragraphGap: number;
+  sidePadding: number;
 }
 
 export const READING_RHYTHMS: ReadingRhythmPreset[] = [

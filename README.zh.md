@@ -1,6 +1,6 @@
 # Smart RED
 
-![Obsidian](https://img.shields.io/badge/Obsidian-%3E%3D0.15.0-7C3AED?style=flat-square) ![version](https://img.shields.io/badge/version-0.5.0-blue?style=flat-square) ![release](https://img.shields.io/github/v/release/Viy1204/smart-red-public?style=flat-square) ![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
+![Obsidian](https://img.shields.io/badge/Obsidian-%3E%3D1.7.2-7C3AED?style=flat-square) ![release](https://img.shields.io/github/v/release/Viy1204/smart-red-public?style=flat-square) ![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 
 将 Obsidian Markdown 笔记直接转换为 **1080 × 1440 像素（3:4）小红书图文卡片**与**微信公众号内联富文本 HTML**。一稿双端、实时预览、零外置依赖。
 
@@ -8,11 +8,11 @@
 
 Smart RED 面向桌面版 Obsidian（`isDesktopOnly`），不负责自动上传或发布内容。
 
-![Smart RED 0.5.0 深色宿主六联实测界面](docs/images/studio-sidebar-dark.png)
+![Smart RED 深色宿主六联示例界面](docs/images/studio-sidebar-dark.png)
 
-*0.5.0 工作室单行顶栏与双模式悬浮面板（深色 Obsidian 宿主实测，演示篇目为公版经典散文朱自清《荷塘月色》，1927）：上排小红书模式依次为「品牌预设」「模板与样式工作台」「底部 3:4 缩略图托盘」，下排公众号模式为 414px 移动端预览、零无效按钮的样式面板与「暗色模拟」开关。*
+*工作室单行顶栏与双模式悬浮面板（模拟深色侧栏，演示篇目为公版经典散文朱自清《荷塘月色》，1927）：上排小红书模式依次为「品牌预设」「模板与样式工作台」「底部 3:4 缩略图托盘」，下排公众号模式为 414px 移动端预览、零无效按钮的样式面板与「暗色模拟」开关。*
 
-## 定位与核心亮点（0.5.0）
+## 核心功能
 
 - **一鱼两吃**：同一篇 Markdown 笔记可在 **小红书**（3:4 分页图片卡片，默认 2 倍导出 `2160 × 2880` PNG / ZIP）与 **公众号**（零 `<style>` 内联富文本 HTML）之间一键切换。
 - **单行工作室悬浮面板**：顶栏收拢为单行，包含模式切换、品牌预设、模板与样式工作台、锁定与主操作按钮；「小红书」与「公众号」各自只展示当前模式生效的控件，零无效按钮。
@@ -23,9 +23,9 @@ Smart RED 面向桌面版 Obsidian（`isDesktopOnly`），不负责自动上传�
 - **3 档中文阅读节奏与页眉/页脚开关**：提供「长文精读」「观点海报」「极简留白」三档经校准的 CJK 阅读节奏，并在样式弹窗内提供正向命名的「显示页眉」「显示页脚」开关；旗舰模板隐藏页脚时自动释放 `60px` 纵向高度给正文。
 - **底部 3:4 浮层缩略图托盘与检查提醒**：小红书模式右下/底部常驻页码胶囊（`第 X / Y 页 · 展开缩略图`），展开后可浏览 3:4 微缩预览并点击跳页；内容溢出时弹出「第 N 页溢出」跳转提示，总页数超过小红书上限时提示「超出 18 图上限」。
 
-![Smart RED 0.5.0 浅色宿主六联实测界面](docs/images/studio-sidebar-light.png)
+![Smart RED 浅色宿主六联示例界面](docs/images/studio-sidebar-light.png)
 
-*同一套工作室面板在浅色 Obsidian 宿主下的表现（同样以朱自清《荷塘月色》1927 公版散文为例）；面板自动跟随宿主语义变量，并同步适配窄/宽侧栏。*
+*同一篇《荷塘月色》在模拟的浅色 Obsidian 侧栏中的预览。*
 
 ## 安装与更新
 
@@ -45,8 +45,8 @@ Smart RED 面向桌面版 Obsidian（`isDesktopOnly`），不负责自动上传�
 ### 从 0.3.x 升级说明
 
 - 插件 ID 保持 `smart-red`，已有 `data.json` 中的头像、昵称、自定义颜色与导出倍率继续保留。
-- 0.5.0 移除了旧版 `fresh-editorial`（清爽编辑版）模板及旧版两档阅读预设。此前选用 `fresh-editorial` 的用户，升级后会自动平滑迁移至新默认模板 **瑞士画廊**（`swiss-gallery`），无需手动修改配置。
-- 首次启用 0.5.0 时若尚未保存品牌预设，会自动载入 3 套内置起手预设（「AI 深度专栏」「森绿周刊」「深墨随笔」）。
+- 已移除旧版 `fresh-editorial`（清爽编辑版）模板及旧版两档阅读预设。此前选用 `fresh-editorial` 的用户，升级后会自动平滑迁移至新默认模板 **瑞士画廊**（`swiss-gallery`），无需手动修改配置。
+- 载入设置时若没有有效品牌预设，会自动载入 3 套内置起手预设（「AI 深度专栏」「森绿周刊」「深墨随笔」）。
 
 ## 小红书与公众号双模式工作流
 
@@ -67,7 +67,7 @@ Smart RED 面向桌面版 Obsidian（`isDesktopOnly`），不负责自动上传�
 
 - **左右悬浮翻页箭头**：画布两侧显示 `‹` / `›` 翻页箭头（单页或公众号模式自动隐藏）。
 - **底部 3:4 缩略图托盘**：点击底部页码胶囊展开横向 3:4 缩略图带，支持快速预览与跳页；若某页高度溢出或总页数超过 18 页，胶囊旁会显示对应提醒标签。
-- **封面布局与标题高亮**：在样式工作台开关「显示封面」并切换「经典居中」「满幅海报」「上下分割」。正文首个 H1 中的 `==关键词==` 语法会自动渲染为封面高亮色块。
+- **封面布局与标题高亮**：在样式工作台开关「显示封面」（`settings.cover.enabled`）并切换「经典居中」「满幅海报」「上下分割」。正文首个 H1 中的 `==关键词==` 语法会自动渲染为封面高亮色块。
 - **独立金句卡**：用 `---` 单独切出仅包含一个引用块、且去标记后不超过 180 字的页面时，自动切换为居中大字金句卡（`.is-quote-card`）。
 - **Obsidian Callout**：原生解析 `> [!tip]`、`> [!warning]`、`> [!quote]`、`> [!note]` 等常见提示框并套用对应语义色系；`hint`/`important` 归入提示（`tip`），`caution`/`attention`/`danger`/`error`/`bug` 归入注意（`warning`），`cite` 归入引用（`quote`），其余归入备忘（`note`）。
 - **分页与防孤行**：单独一行 `---` 强制换页；连续空行增加垂直留白；设置页默认开启「避免孤行」，可按需关闭以提高单页密度。
@@ -76,13 +76,13 @@ Smart RED 面向桌面版 Obsidian（`isDesktopOnly`），不负责自动上传�
 
 切换至「公众号」后，预览区变为 **414px 移动端视口模拟**，并显示简洁子工具栏（`暗色模拟`、`分页符 · 忽略 / 细线`、`发布自检`）。编译规则由 `src/wechat-compiler.ts` 统一执行：
 
-- **纯净内联 HTML**：输出严格保证 `0 <style>`、`0 class=`、`0 var(--`、`0` 失效本地协议路径（`app://` / `file://`），全部样式内联写入标签。
+- **纯净内联 HTML**：发布自检会检查 `0 <style>`、`0 class=`、`0 var(--`、`0` 失效本地协议路径（`app://` / `file://`），全部样式内联写入标签。
 - **代码块缩进保护**：制表符转为 4 个空格，行首空格与连续 2 个及以上空格转为 `&nbsp;`，防止公众号后台吞掉代码缩进。
 - **加粗末位中文标点外移**：`**核心结论。**` 在编译时会将末尾中文标点（`，。！？；：、`）移至 `</strong>` 外侧，避免部分微信客户端截断加粗渲染。
 - **外链去重转文末参考链接**：开启「文末自动附『参考链接』」时，正文外链自动去重并转为 `[1]` 上标角标，文末汇总参考列表；`mp.weixin.qq.com` 域名保留可点击 `<a>`；Obsidian 双链 `[[...]]` 转为带虚线下划线的纯文本。
-- **本地图片诚实占位与补传提示**：网络图片直接保留 `<img>`；本地图片在预览中照常显示并标注「本地图片 · 复制后需补传」，但在复制的 HTML 中会替换为 `[本地图片待补传：文件名]` 占位区块，同时在预览底部状态条、复制完成通知与发布自检中列出全部待补传文件名。
+- **本地图片诚实占位与补传提示**：网络图片直接保留 `<img>`；本地图片在路径可解析时显示在预览中并标注「本地图片 · 复制后需补传」，但在复制的 HTML 中会替换为 `[本地图片待补传：文件名]` 占位区块，同时在预览底部状态条、复制完成通知与发布自检中列出全部待补传文件名。
 - **分页符处理**：支持「忽略分页符」（默认）或「转为细分割线」。
-- **深色适配与暗色模拟**：正文与标题中的纯黑 `#000000` 自动软化为 `#2c2c2c`；浅色模板根背景保持 `transparent` 以兼容微信夜间模式。当前使用深色纸面模板时，子工具栏自动隐藏「暗色模拟」按钮，避免双重反色。
+- **深色适配与暗色模拟**：正文默认色为纯黑 `#000000` 时自动软化为 `#2c2c2c`；浅色模板根背景保持 `transparent` 以兼容微信夜间模式。当前使用深色纸面模板时，子工具栏自动隐藏「暗色模拟」按钮，避免双重反色。
 - **发布自检弹窗**：点击「发布自检」打开 `WeChatInspectorModal`，集中核查卫生项、代码块空格保护次数、分页符处理数、参考链接列表、本地图片清单及完整 HTML 源码。
 
 ## Frontmatter 写法参考
@@ -150,9 +150,9 @@ preset: 深墨随笔
 | 观点海报 | 23 字/行 · 推荐默认 | `38px` | `1.62` | `0.015em` | `34px` | `92px` |
 | 极简留白 | 高行距 · 刊物呼吸感 | `36px` | `1.8` | `0.025em` | `40px` | `112px` |
 
-![0.5.0 阅读节奏与无页脚高度回收对比](docs/images/editorial-rhythm-compare.png)
+![阅读节奏与无页脚高度回收对比](docs/images/editorial-rhythm-compare.png)
 
-*以公版经典散文朱自清《荷塘月色》（1927）为例：左侧为旧版含页脚效果；右侧为 0.5.0 关闭「显示页脚」并切换至「观点海报」节奏（38px / 1.62 / 0.015em / 段距 34px / 左右边距 92px）后的实图对比：底部回收 60px 纵向空间，多行高亮改为柔和底部色带，图片去边框，认证徽章随强调色统一。*
+*以公版经典散文朱自清《荷塘月色》（1927）为例：左侧为旧版含页脚效果；右侧为关闭「显示页脚」并切换至「观点海报」节奏（38px / 1.62 / 0.015em / 段距 34px / 左右边距 92px）后的实图对比：底部回收 60px 纵向空间，多行高亮改为柔和底部色带，图片去边框，认证徽章随强调色统一。*
 
 其他排版范围：
 
@@ -164,9 +164,9 @@ preset: 深墨随笔
 
 ## 配套 AI 排版 Skill（`smart-red-typeset`）
 
-纯文字草稿往往很难充分发挥 Smart RED 0.5.0 的视觉能力（封面 `==关键词==` 高亮、Obsidian Callout、紧凑对比表格、代码块流程、独立金句卡与公众号文末参考链接）。仓库内置了官方配套 Skill，可让 Claude Code、Codex、Antigravity、Cursor、OpenClaw 等 AI Agent 在**不改写观点与个人语气**的前提下，自动把 Markdown 草稿整理成双端都耐看的排版成品。
+纯文字草稿往往很难充分发挥 Smart RED 的视觉能力（封面 `==关键词==` 高亮、Obsidian Callout、紧凑对比表格、代码块流程、独立金句卡与公众号文末参考链接）。仓库内置了官方配套 Skill，可让 Claude Code、Codex、Antigravity、Cursor、OpenClaw 等 AI Agent 在**不改写观点与个人语气**的前提下，自动把 Markdown 草稿整理成双端都耐看的排版成品。
 
-通过 `npx skills` 一键安装：
+通过 npx skills 一键安装：
 
 ```bash
 npx skills add Viy1204/smart-red-public
@@ -174,19 +174,18 @@ npx skills add Viy1204/smart-red-public
 
 也可以直接将 [`skills/smart-red-typeset/`](./skills/smart-red-typeset/SKILL.md)（含 [`references/syntax-playbook.md`](./skills/smart-red-typeset/references/syntax-playbook.md) 与 [`references/example-article.md`](./skills/smart-red-typeset/references/example-article.md)）复制到对应 Agent 的 skills 目录中使用。
 
-## 本地开发与真宿主视觉回归
+## 本地开发与离线验收
+
+准备好 Bun 和 Node.js，首次安装依赖用 `bun install --frozen-lockfile`。之后在仓库根目录运行以下命令。
 
 ```bash
-bun install --frozen-lockfile
-bun test
-bun run build
-bun run preview:sidebar:shot
+npm test
+npm run build
 ```
 
-- `bun test`：运行单元测试（涵盖 Markdown 解析、Callout 与 Frontmatter、语义配色、封面布局、公众号编译器、排版节奏与视图交互）。
-- `bun run build`：先运行 `scripts/build-template-css.mjs` 生成去重样式，再通过 esbuild 产出 `main.js` 与 `styles.css`。
-- `bun run preview:sidebar`：启动真宿主侧栏视觉对比工作台（基于真实 `RedView` 与构建后的 `styles.css`）。
-- `bun run preview:sidebar:shot`：通过 `scripts/preview-sidebar.ts --screenshot` 生成深/浅色 Obsidian 宿主侧栏六联截图，用于回归检查隐藏控件泄漏、工具栏溢出与按钮重叠。
+- `npm run dev` 监听 JS 构建。修改 `styles.css.base` 或模板样式后重新构建，随源码提交生成的 `styles.css`。Git 忽略 `main.js`。
+- `npm run preview:sidebar` 用 RedView 模拟侧栏，`npm run preview:sidebar:shot` 使用本机无头 Edge 或 Chrome 截图。
+- 按[离线验收指南](.claude/skills/verify/SKILL.md)运行隔离构建、测试、真实 PNG/ZIP 导出和故障注入。
 
 ## 许可
 

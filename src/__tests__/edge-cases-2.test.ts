@@ -44,7 +44,6 @@ describe("oversized unsplittable blocks", () => {
   });
 
   test("a single-line paragraph too wide for the page is emitted clipped", () => {
-    // One unbreakable line: cannot split, so it owns the page even if too tall.
     const pages = paginateMeasured([paragraph(cjkLines(1))], makeContext(5));
 
     expect(pages).toHaveLength(1);

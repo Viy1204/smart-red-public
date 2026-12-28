@@ -36,10 +36,8 @@ export interface TemplateRenderContext {
   user?: Partial<TemplateUserInfo>;
   theme?: Partial<TemplateThemeOverrides>;
   sectionTitle?: string;
-  // Blank reserve at the very top of every card so Xiaohongshu's AI-content
-  // banner overlays empty space instead of the header/first line.
+  // Reserve room for the platform overlay above the header.
   topSafeArea?: number;
-  // 0 or undefined keeps the template's designed left/right padding.
   sidePadding?: number;
 }
 
@@ -78,9 +76,6 @@ export interface Template {
   lineHeightRatio: number;
   backgroundColor: string;
   styles: string;
-  // Templates with a custom top chrome (e.g. memo's nav bar) declare the
-  // minimum header reserve here; computeHeaderReserve takes the max of this
-  // and the profile-derived value so the pagination budget stays in sync.
   headerReserveMinPx?: number;
   layout(
     el: HTMLElement,

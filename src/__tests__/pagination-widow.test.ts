@@ -13,7 +13,6 @@ describe("avoidWidows", () => {
 
     expect(pages).toHaveLength(2);
     expect(pages[0].blocks[0].content.length).toBeLessThanOrEqual(10 * 5);
-    // The tail must be more than one rendered line, not a lone line on a card.
     expect(pages[1].blocks[0].content.length).toBeGreaterThan(5);
     expect(pages[0].blocks[0].content + pages[1].blocks[0].content).toBe(
       cjkLines(11, "首")

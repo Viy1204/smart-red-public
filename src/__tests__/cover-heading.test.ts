@@ -21,8 +21,6 @@ describe("stripTitleHeading", () => {
     expect(stripTitleHeading(blocks).map((b) => b.content)).toEqual(["正文一", "正文二"]);
   });
 
-  // extractDocumentTitle 用 find 而不是看 blocks[0]，所以摘除也必须按命中位置来，
-  // 否则会把前置段落误删。
   test("drops the H1 wherever it sits, not blocks[0]", () => {
     const blocks = [p("引子"), h1("标题"), p("正文")];
     expect(stripTitleHeading(blocks).map((b) => b.content)).toEqual(["引子", "正文"]);
