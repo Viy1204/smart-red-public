@@ -1,6 +1,6 @@
 ---
 series: 经典重读 · 1927
-subtitle: 以朱自清《荷塘月色》为例，展示 Smart RED 0.5.0 在双端排版中的全部结构信号
+subtitle: 以朱自清《荷塘月色》为例，展示 Smart RED 在双端排版中的全部结构信号
 preset: 深墨随笔
 ---
 

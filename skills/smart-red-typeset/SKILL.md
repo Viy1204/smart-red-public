@@ -1,12 +1,12 @@
 ---
 name: smart-red-typeset
-description: Format Markdown drafts to unlock Smart RED 0.5+ visual rendering for both Xiaohongshu (3:4 cards) and WeChat Official Account rich HTML. Adds frontmatter metadata, cover ==keyword== highlight, Obsidian Callouts, structured tables/code blocks, standalone pull-quote cards, and WeChat-safe links without rewriting the author's viewpoints or voice. Use when preparing an Obsidian note or Markdown article for Smart RED export.
+description: Format Markdown drafts to unlock Smart RED visual rendering for both Xiaohongshu (3:4 cards) and WeChat Official Account rich HTML. Adds frontmatter metadata, cover ==keyword== highlight, Obsidian Callouts, structured tables/code blocks, standalone pull-quote cards, and WeChat-safe links without rewriting the author's viewpoints or voice. Use when preparing an Obsidian note or Markdown article for Smart RED export.
 ---
 
 # Smart RED Typeset (`smart-red-typeset`)
 
-Format Obsidian Markdown drafts so **Smart RED 0.5+** renders them cleanly across **both** outputs:
-- **Xiaohongshu (小红书)**: 1080 × 1440 px (3:4) editorial card deck (`<= 18` cards)
+Format Obsidian Markdown drafts so **Smart RED** renders them cleanly across **both** outputs:
+- **Xiaohongshu (小红书)**: 1080 × 1440 px (3:4) editorial card deck (aim for `<= 18` cards, including the cover)
 - **WeChat Official Account (公众号)**: paste-ready, zero-`<style>` inline rich HTML
 
 > **Strict Rule — Zero Ghostwriting:** Do **not** rewrite the author's arguments, tone, facts, examples, or personal voice. Only upgrade Markdown structure, visual hierarchy, emphasis markers, frontmatter metadata, and dual-output safety.
@@ -61,7 +61,7 @@ Apply formatting upgrades strictly **without** altering the author's meaning or 
     - `> [!warning] 避坑提醒` (also matches `caution`, `attention`, `danger`, `error`, `bug`)
     - `> [!quote] 引言` (also matches `cite`)
     - `> [!note] 备忘` (default fallback for other callout types)
-  - Keep each Callout body to **1 short paragraph** (in WeChat 0.5.0, custom Callout titles fall back to the default kind label—`提示` / `注意` / `引用` / `备忘`—and single newlines inside a Callout body are not expanded to `<br />`).
+  - Keep each Callout body to **1 short paragraph** (in WeChat, custom Callout titles fall back to the default kind label—`提示` / `注意` / `引用` / `备忘`—and single newlines inside a Callout body are not expanded to `<br />`).
 - **Standalone Pull-Quote Cards (`.is-quote-card`)**:
   - Promote 0–2 killer lines (`<= 180` stripped characters) into their own page by placing `---` on both sides of a single `>` blockquote:
 
@@ -93,7 +93,7 @@ Before delivering, run this checklist against the formatted draft:
   - `mp.weixin.qq.com` links stay directly clickable `<a>` links.
   - Note that `[[wikilinks]]` render as non-clickable dashed text in WeChat and XHS.
 - **Local images & unsupported blocks**:
-  - Flag any local Vault images (`![[photo.png]]` or relative paths)—they preview normally in the sidebar, but WeChat clipboard copy emits `[本地图片待补传：<fileName>]` placeholders for manual upload.
+  - Flag any local Vault images (`![[photo.png]]` or relative paths)—when resolved they preview in the sidebar, but WeChat clipboard copy emits `[本地图片待补传：<fileName>]` placeholders for manual upload.
   - Warn the author if the draft contains `mermaid` fences, `$$math$$` blocks, or non-image `![[embeds]]`, because Smart RED strips them before rendering.
 
 ### 5. Deliver & Recommend Smart RED Recipe
@@ -103,10 +103,7 @@ Return the formatted Markdown draft, then include a brief **Recommended Studio S
    - `AI 深度专栏` — `swiss-gallery` + `swiss-vermilion` + `classic` cover (tech, methodology, structured analysis)
    - `森绿周刊` — `chromatic-poster` + template default palette + `poster` cover (weekly digests, frameworks, punchy takes)
    - `深墨随笔` — `ink-editorial` + `charcoal-amber` + `split` cover (essays, night-reading narratives, visual cover hero)
-2. **Reading Rhythm** (calibrated CJK presets):
-   - `长文精读` (`35px` / `1.65` / `0.01em` / `26px` gap / `84px` pad) — dense guides, tables, checklists
-   - `观点海报` (`38px` / `1.62` / `0.015em` / `34px` gap / `92px` pad) — recommended default for opinion decks
-   - `极简留白` (`36px` / `1.80` / `0.025em` / `40px` gap / `112px` pad) — reflective essays, airy magazine pacing
+2. **Reading Rhythm** — choose `长文精读` for guides, `观点海报` for opinions, or `极简留白` for essays.
 3. **Footer & WeChat toggles**:
    - Recommend toggling **`显示页脚` off** for cleaner visual cards (reclaims bottom vertical space on flagship templates).
    - For WeChat export, mention whether `分页符 · 忽略` (recommended when `---` is used only for XHS card breaks) or `分页符 · 细线` fits the piece better, and remind the author to check `发布自检` before pasting.

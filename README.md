@@ -1,6 +1,6 @@
 # Smart RED
 
-![Obsidian](https://img.shields.io/badge/Obsidian-%3E%3D0.15.0-7C3AED?style=flat-square) ![version](https://img.shields.io/badge/version-0.5.0-blue?style=flat-square) ![release](https://img.shields.io/github/v/release/Viy1204/smart-red-public?style=flat-square) ![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
+![Obsidian](https://img.shields.io/badge/Obsidian-%3E%3D1.7.2-7C3AED?style=flat-square) ![release](https://img.shields.io/github/v/release/Viy1204/smart-red-public?style=flat-square) ![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 
 **Smart RED** converts Obsidian Markdown notes into **Xiaohongshu (RED) 3:4 cards** (1080 × 1440 px) and **WeChat Official Account inline rich HTML** from a single side-by-side Studio workspace.
 
@@ -8,15 +8,15 @@
 
 Smart RED is **desktop-only**. All parsing, pagination, rendering, WeChat HTML compilation, and image export run locally inside Obsidian—notes are never uploaded or published automatically.
 
-![Smart RED 0.5.0 Studio sidebar in Obsidian dark theme](docs/images/studio-sidebar-dark.png)
+![Smart RED Studio sidebar in Obsidian dark theme](docs/images/studio-sidebar-dark.png)
 
-*Six live Studio states captured inside Obsidian dark mode using Zhu Ziqing's classic public-domain essay* Moonlight over the Lotus Pond *(朱自清《荷塘月色》, 1927): XHS Brand Presets popover, unified Style Studio popover, expanded 3:4 thumbnail tray, WeChat dark-paper preview, WeChat-scoped Style Studio popover, and WeChat hairline-divider preview.*
+*Six live Studio states shown in a simulated dark sidebar using Zhu Ziqing's classic public-domain essay* Moonlight over the Lotus Pond *(朱自清《荷塘月色》, 1927): XHS Brand Presets popover, unified Style Studio popover, expanded 3:4 thumbnail tray, WeChat dark-paper preview, WeChat-scoped Style Studio popover, and WeChat hairline-divider preview.*
 
 ![Smart RED before and after editorial reading rhythm comparison](docs/images/editorial-rhythm-compare.png)
 
 *Before-and-after editorial reading rhythm comparison showcasing Zhu Ziqing's* Moonlight over the Lotus Pond *(朱自清《荷塘月色》, 1927, public domain): calibrated `观点海报` rhythm (38 px / 1.62 line height / 0.015 em letter spacing / 34 px paragraph gap / 92 px side padding) with `显示页脚` toggled off to reclaim bottom breathing room.*
 
-## What's New in 0.5.0
+## Features
 
 - **Dual-output publishing**: Switch between **小红书** (3:4 image cards) and **公众号** (paste-ready WeChat Official Account inline rich HTML) from the top Studio bar.
 - **Single-row Studio toolbar & popovers**: Replaced cluttered button rows with a compact mode switch, Brand Presets popover, unified Style Studio popover, and split export button—zero dead controls in either mode.
@@ -67,9 +67,9 @@ Open any Markdown note, then click the Smart RED ribbon icon or run **Smart RED:
 | `复制` / `▾` (`PNG`, `ZIP`) | XHS | Copy the current card as PNG to the clipboard, or open the menu to export current `PNG` or full `ZIP`. |
 | `复制富文本` | WeChat | Copy compiled inline HTML (plus plain-text fallback) ready to paste directly into the WeChat Official Account editor. |
 
-![Smart RED 0.5.0 Studio sidebar in Obsidian light theme](docs/images/studio-sidebar-light.png)
+![Smart RED Studio sidebar in Obsidian light theme](docs/images/studio-sidebar-light.png)
 
-*The same six Studio states in Obsidian light mode, previewing Zhu Ziqing's* Moonlight over the Lotus Pond *(朱自清《荷塘月色》, 1927).*
+*The same six Studio states in a simulated light sidebar, previewing Zhu Ziqing's* Moonlight over the Lotus Pond *(朱自清《荷塘月色》, 1927).*
 
 ### Xiaohongshu (3:4 Cards)
 
@@ -77,18 +77,18 @@ Open any Markdown note, then click the Smart RED ribbon icon or run **Smart RED:
 - **Manual & automatic pagination**: A standalone `---` line forces a page break and is not drawn as a rule. Extra blank lines become vertical spacers dropped at page edges. Long paragraphs and code blocks can split across cards.
 - **Widow guard (`避免孤行`)**: Enabled by default so a split paragraph does not strand its final line on the next card. Disable in Settings if you prefer denser bottom fill.
 - **Soft line breaks (`保留单行换行`)**: Enabled by default to match Obsidian when "Strict line breaks" is off.
-- **Cover & pull-quote pages**: Enable `显示封面` to prepend a cover page exported as `<title>-00.png` (`封面下不重复标题` removes the duplicate first H1 from pagination). A content page containing only a single blockquote (`≤ 180` characters after stripping inline Markdown) automatically styles as a standalone pull-quote card.
+- **Cover & pull-quote pages**: Enable `显示封面` to prepend a cover page exported as `<title>-00.png` (`coverFileName()`), followed by `<title>-01.png` (`pageFileName()`) (`封面下不重复标题` removes the duplicate first H1 from pagination). A content page containing only a single blockquote (`≤ 180` characters after stripping inline Markdown) automatically styles as a standalone pull-quote card.
 - **Navigation & filmstrip guards**: Floating `‹` / `›` canvas arrows step through cards. The bottom pill (`第 X / Y 页 · 展开缩略图`) toggles a 3:4 thumbnail tray with active highlight, overflow dot/jump chip when a single indivisible block exceeds card height, and a `超出 18 图上限` warning when total pages exceed Xiaohongshu's 18-image cap.
 
 ### WeChat Official Account (Rich HTML)
 
 The inline compiler (`src/wechat-compiler.ts`) produces clean, paste-safe HTML directly from your note:
 
-- **Zero unsafe markup**: Clipboard HTML guarantees `0 <style>`, `0 class=`, `0 var(--`, `0 <mark>`, and `0 #fn` anchor links. Inline highlights (`==text==`) compile to `<span style="background-color:...">`.
+- **Publishing checks**: The compiler targets `0 <style>`, `0 class=`, `0 var(--`, `0 <mark>`, and `0 #fn` anchor links. Inline highlights (`==text==`) compile to `<span style="background-color:...">`.
 - **Code-block indentation protection**: Tabs expand to 4 spaces; leading spaces and consecutive multi-space runs convert to `&nbsp;` so indentation survives WeChat editor pasting.
 - **CJK punctuation & bolding polish**: Trailing full-width CJK punctuation (`，。！？；：、`) inside `**bold**` shifts outside `</strong>` for cleaner emphasis boundaries.
 - **Automatic external reference list**: Links on `mp.weixin.qq.com` (and its subdomains) stay clickable `<a>` links. All other `http(s)` links are converted to inline superscript `[n]` markers and collected into a deduplicated bottom `参考链接` list (toggleable via `文末自动附「参考链接」`).
-- **Honest local-image handling**: Vault-local images render normally inside the preview pane with a reminder banner, while clipboard HTML emits dashed placeholders (`[本地图片待补传：<fileName>]`)—zero `app://` or `file://` URL leaks. Remote `https://` / `http://` images pass through as `<img>` tags.
+- **Honest local-image handling**: Resolvable vault images render inside the preview pane with a reminder banner, while clipboard HTML emits dashed placeholders (`[本地图片待补传：<fileName>]`)—zero `app://` or `file://` URL leaks. Remote `https://` / `http://` images pass through as `<img>` tags.
 - **414 px preview & dark-mode simulation**: Renders inside a mobile-width (`min(414px, 100%)`) frame. Toggle `暗色模拟` to preview WeChat dark mode on light templates; the toggle auto-hides on already-dark templates.
 - **Divider control**: `分页符 · 忽略` drops `---` rules; `分页符 · 细线` renders them as subtle `1px` hairline rules.
 - **Pre-flight Inspector (`发布自检`)**: Opens a modal summarizing HTML hygiene checks, divider count, deduplicated external references, protected code spaces, and local images awaiting upload—with one-click copy inside.
@@ -160,9 +160,9 @@ Sizes apply to the 1080 × 1440 px canvas. Fine-tune `正文字号` (24–42 px)
 
 ## AI Companion Skill (`smart-red-typeset`)
 
-Plain prose notes leave many of Smart RED 0.5.0's visual features unused—such as cover `==keyword==` highlights, Obsidian Callouts, compact comparison tables, fenced workflow blocks, standalone pull-quote cards, and clean WeChat reference links. The official companion skill lets AI coding/writing agents (Claude Code, Codex, Antigravity, Cursor, OpenClaw) structure any Markdown draft for both Xiaohongshu cards and WeChat rich HTML **without rewriting your arguments or voice**.
+Plain prose notes leave many of Smart RED's visual features unused—such as cover `==keyword==` highlights, Obsidian Callouts, compact comparison tables, fenced workflow blocks, standalone pull-quote cards, and clean WeChat reference links. The official companion skill lets AI coding/writing agents (Claude Code, Codex, Antigravity, Cursor, OpenClaw) structure any Markdown draft for both Xiaohongshu cards and WeChat rich HTML **without rewriting your arguments or voice**.
 
-Install via `npx skills`:
+Install via npx skills:
 
 ```bash
 npx skills add Viy1204/smart-red-public
@@ -170,27 +170,20 @@ npx skills add Viy1204/smart-red-public
 
 Or copy [`skills/smart-red-typeset/`](./skills/smart-red-typeset/SKILL.md) (including its [`references/syntax-playbook.md`](./skills/smart-red-typeset/references/syntax-playbook.md) and [`references/example-article.md`](./skills/smart-red-typeset/references/example-article.md)) directly into your agent's skills directory.
 
-## Development & Visual Verification
+## Development and offline verification
+
+Install Bun and Node.js. Run `bun install --frozen-lockfile` once during setup. From the repository root with dependencies present:
 
 ```bash
-git clone https://github.com/Viy1204/smart-red-public
-cd smart-red-public
-bun install --frozen-lockfile
-bun test
-bun run build
+npm test
+npm run build
 ```
 
-| Command | Purpose |
-| --- | --- |
-| `bun run dev` | Run esbuild in watch mode. |
-| `bun test` | Run the Bun + `happy-dom` unit test suite. |
-| `bun run build` | Compile template CSS (`scripts/build-template-css.mjs`) and production `main.js` + `styles.css`. |
-| `bun run preview:sidebar` | Launch the real Obsidian-host sidebar harness (`scripts/preview-sidebar.ts`). |
-| `bun run preview:sidebar:shot` | Capture dark/light sidebar verification screenshots via Playwright. |
+- `npm run dev` watches the JS bundle. Run the build after changing `styles.css.base` or template CSS. Commit regenerated `styles.css` with its sources. Git ignores `main.js`.
+- `npm run preview:sidebar` creates a mock sidebar with RedView. `npm run preview:sidebar:shot` captures it in local headless Edge or Chrome.
+- Follow the [offline verification guide](.claude/skills/verify/SKILL.md) for isolated builds, tests, real PNG/ZIP and fault checks.
 
-Edit `styles.css.base` and template sources under `src/templates/` rather than the generated `styles.css`. Preview cards isolate styles inside Shadow DOM; image export renders into an off-screen light DOM container.
-
-When cutting a release, bump `manifest.json`, `package.json`, and `versions.json`, update docs and [CHANGELOG.md](./CHANGELOG.md), verify `bun test` and `bun run build`, tag the commit with the bare version number (e.g., `0.5.0`, without a `v` prefix), and publish a GitHub Release attaching `main.js`, `manifest.json`, and `styles.css`.
+For releases, align `manifest.json`, `package.json` and `versions.json`, update the [changelog](./CHANGELOG.md), verify offline, tag the bare version and attach `main.js`, `manifest.json` and `styles.css` to the release.
 
 ## Privacy & License
 

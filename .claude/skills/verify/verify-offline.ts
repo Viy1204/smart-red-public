@@ -718,7 +718,7 @@ function auditBuildSafety(buildDir: string): { safe: boolean; reasons: string[] 
   }
   const buildScript = pkg.scripts?.build || '';
   const EXPECTED_BUILD_STEPS = [
-    'bun --preload ./src/__tests__/bun-preload.ts scripts/build-template-css.mjs',
+    'bun --no-env-file --no-install --preload ./src/__tests__/bun-preload.ts scripts/build-template-css.mjs',
     'node esbuild.config.mjs production',
   ];
   if (!buildScript) {
@@ -1484,6 +1484,8 @@ async function runTests(env: NodeJS.ProcessEnv): Promise<CheckResult[]> {
     timeout: 60000,
   });
   const combined = `${res.stdout || ''}\n${res.stderr || ''}`;
+  const docs = combined.match(/^SMART_RED_DOCS_PASS [1-9]\d* files$/m);
+  record(checks, 'documentation-contract', res.status === 0 && !!docs, docs?.[0] ?? 'Missing docs proof');
   const passM = combined.match(/\b(\d+)\s+pass\b/);
   const failM = combined.match(/\b(\d+)\s+fail\b/);
   const skipM = combined.match(/\b(\d+)\s+skip\b/);
@@ -1495,7 +1497,7 @@ async function runTests(env: NodeJS.ProcessEnv): Promise<CheckResult[]> {
   record(
     checks,
     'bun-test-suite',
-    res.status === 0 && failed === 0 && passed > 0,
+    res.status === 0 && failed === 0 && skipped === 0 && passed > 0 && files > 0,
     `exit=${res.status} pass=${passed} fail=${failed} skip=${skipped} files=${files} (invoked with --no-env-file --no-install)`
   );
   return checks;
