@@ -41,6 +41,7 @@ describe("DEFAULT_EXPORT_CONFIG", () => {
 		expect(DEFAULT_EXPORT_CONFIG.pixelRatio).toBe(2);
 		expect(DEFAULT_EXPORT_CONFIG.skipFonts).toBe(false);
 		expect(DEFAULT_EXPORT_CONFIG.cacheBust).toBe(true);
+		expect(DEFAULT_EXPORT_CONFIG.concurrency).toBe(3);
 	});
 });
 

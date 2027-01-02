@@ -12,6 +12,7 @@ export interface ExportConfig {
 	pixelRatio: number;
 	skipFonts: boolean;
 	cacheBust: boolean;
+	concurrency: number;
 	includeStyleProperties: (prop: string) => boolean;
 }
 
@@ -20,6 +21,7 @@ export const DEFAULT_EXPORT_CONFIG: ExportConfig = {
 	pixelRatio: 2,
 	skipFonts: false,
 	cacheBust: true,
+	concurrency: 3,
 	includeStyleProperties,
 };
 
@@ -84,6 +86,8 @@ export function isLikelyBlankImageData(
 
 export class ExportPipeline {
 	private config: ExportConfig;
+	private fontsWarmedUp = false;
+	private fontWarmUpPromise: Promise<void> | null = null;
 
 	constructor(config?: Partial<ExportConfig>) {
 		this.config = { ...DEFAULT_EXPORT_CONFIG, ...config };
@@ -119,21 +123,59 @@ export class ExportPipeline {
 		title?: string,
 		hasCover = false,
 	): Promise<Blob> {
-		const files: Record<string, Uint8Array> = {};
+		if (containers.length > 0) {
+			if (document.fonts) {
+				await document.fonts.ready;
+			}
+			await this.warmUpFonts(containers[0]);
+		}
 
-		for (let i = 0; i < containers.length; i++) {
-			const blob = await this.renderToBlob(containers[i], i);
-			const array = new Uint8Array(await blob.arrayBuffer());
-			const name = hasCover
-				? i === 0
-					? coverFileName(title)
-					: pageFileName(i - 1, title)
-				: pageFileName(i, title);
-			files[name] = array;
+		const results: Array<{ name: string; data: Uint8Array }> = new Array(containers.length);
+		const rawConcurrency = this.config.concurrency;
+		const concurrency = Number.isFinite(rawConcurrency)
+			? Math.max(1, Math.floor(rawConcurrency))
+			: DEFAULT_EXPORT_CONFIG.concurrency;
+		const workerCount = Math.min(concurrency, containers.length);
+
+		let nextIndex = 0;
+		let hasError = false;
+		let firstError: unknown;
+
+		const worker = async (): Promise<void> => {
+			while (!hasError) {
+				const index = nextIndex++;
+				if (index >= containers.length) return;
+				try {
+					const blob = await this.renderToBlob(containers[index], index);
+					const data = new Uint8Array(await blob.arrayBuffer());
+					const name = hasCover
+						? index === 0
+							? coverFileName(title)
+							: pageFileName(index - 1, title)
+						: pageFileName(index, title);
+					results[index] = { name, data };
+				} catch (err) {
+					if (!hasError) {
+						hasError = true;
+						firstError = err;
+					}
+					return;
+				}
+			}
+		};
+
+		await Promise.all(Array.from({ length: workerCount }, () => worker()));
+		if (hasError) {
+			throw firstError;
+		}
+
+		const files: Record<string, Uint8Array> = {};
+		for (const entry of results) {
+			files[entry.name] = entry.data;
 		}
 
 		return new Promise((resolve, reject) => {
-			zip(files, (err, data) => {
+			zip(files, { level: 0 }, (err, data) => {
 				if (err) {
 					reject(err);
 				} else {
@@ -141,6 +183,34 @@ export class ExportPipeline {
 				}
 			});
 		});
+	}
+
+	private getHtmlToImageOptions() {
+		return {
+			quality: this.config.quality,
+			pixelRatio: this.config.pixelRatio,
+			skipFonts: this.config.skipFonts,
+			cacheBust: this.config.cacheBust,
+			includeStyleProperties: this.config.includeStyleProperties,
+		};
+	}
+
+	private async warmUpFonts(element: HTMLElement): Promise<void> {
+		if (this.fontsWarmedUp) return;
+		if (this.config.skipFonts) {
+			this.fontsWarmedUp = true;
+			return;
+		}
+		if (!this.fontWarmUpPromise) {
+			const opts = this.getHtmlToImageOptions();
+			this.fontWarmUpPromise = Promise.resolve()
+				.then(() => toBlob(element, opts))
+				.catch(() => null)
+				.then(() => {
+					this.fontsWarmedUp = true;
+				});
+		}
+		await this.fontWarmUpPromise;
 	}
 
 	private async renderToImage(element: HTMLElement): Promise<Blob | null> {
@@ -152,17 +222,9 @@ export class ExportPipeline {
 	private async renderWithHtmlToImage(
 		element: HTMLElement,
 	): Promise<Blob | null> {
-		const opts = {
-			quality: this.config.quality,
-			pixelRatio: this.config.pixelRatio,
-			skipFonts: this.config.skipFonts,
-			cacheBust: this.config.cacheBust,
-			includeStyleProperties: this.config.includeStyleProperties,
-		};
-
-		const capture = () => Promise.resolve().then(() => toBlob(element, opts)).catch(() => null);
-		await capture();
-		return capture();
+		await this.warmUpFonts(element);
+		const opts = this.getHtmlToImageOptions();
+		return Promise.resolve().then(() => toBlob(element, opts)).catch(() => null);
 	}
 
 	private async renderWithHtml2Canvas(

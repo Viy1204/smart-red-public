@@ -1,5 +1,6 @@
 import "./dom-setup";
 import * as images from "html-to-image";
+import * as fflate from "fflate";
 import { describe, test, expect, beforeEach, spyOn } from "bun:test";
 import { ExportPipeline } from "../export-pipeline";
 
@@ -49,7 +50,7 @@ test("font warm-up failure still captures, then falls back on a second failure",
     expect(await pipeline.renderToImage(card)).toBe(blob);
     expect(backup).not.toHaveBeenCalled();
     expect(await pipeline.renderToImage(card)).toBe(blob);
-    expect(capture).toHaveBeenCalledTimes(4);
+    expect(capture).toHaveBeenCalledTimes(3);
     expect(backup).toHaveBeenCalledTimes(1);
   } finally {
     capture.mockRestore();
@@ -135,3 +136,176 @@ test("timeout releases a stalled decode and late completion cannot clean up twic
     timer.mockRestore();
   }
 }, 1000);
+
+describe("ExportPipeline batch optimizations", () => {
+  test("exportAllPages warms up fonts once per instance before capturing N cards", async () => {
+    const pipeline = new ExportPipeline();
+    const cards = Array.from({ length: 5 }, () => document.createElement("div"));
+    const cardIndex = new Map(cards.map((el, i) => [el, i]));
+    const capture = spyOn(images, "toBlob").mockImplementation(async (el: any) => {
+      const idx = cardIndex.get(el) ?? 0;
+      return new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, idx])], { type: "image/png" });
+    });
+    try {
+      await pipeline.exportAllPages(cards, "deck", false);
+      expect(capture).toHaveBeenCalledTimes(6);
+
+      capture.mockClear();
+      await pipeline.exportAllPages(cards, "deck", false);
+      expect(capture).toHaveBeenCalledTimes(5);
+    } finally {
+      capture.mockRestore();
+    }
+  });
+
+  test("exportAllPages bounds concurrency and runs faster than sequential", async () => {
+    const cards = Array.from({ length: 6 }, () => document.createElement("div"));
+    const cardIndex = new Map(cards.map((el, i) => [el, i]));
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const capture = spyOn(images, "toBlob").mockImplementation(async (el: any) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await Bun.sleep(20);
+      inFlight--;
+      const idx = cardIndex.get(el) ?? 0;
+      return new Blob([new Uint8Array([1, 2, 3, idx])], { type: "image/png" });
+    });
+    try {
+      const defaultPipeline = new ExportPipeline();
+      const tConcurrent = performance.now();
+      await defaultPipeline.exportAllPages(cards, "deck", false);
+      const concurrentMs = performance.now() - tConcurrent;
+      expect(maxInFlight).toBe(3);
+
+      inFlight = 0;
+      maxInFlight = 0;
+      const customPipeline = new ExportPipeline({ concurrency: 2 });
+      await customPipeline.exportAllPages(cards, "deck", false);
+      expect(maxInFlight).toBe(2);
+
+      const sequentialPipeline = new ExportPipeline({ concurrency: 1 });
+      const tSequential = performance.now();
+      await sequentialPipeline.exportAllPages(cards, "deck", false);
+      const sequentialMs = performance.now() - tSequential;
+      expect(concurrentMs).toBeLessThan(sequentialMs);
+    } finally {
+      capture.mockRestore();
+    }
+  });
+
+  test("exportAllPages preserves deterministic ZIP entry order and bytes when workers finish out of order", async () => {
+    const cards = Array.from({ length: 4 }, () => document.createElement("div"));
+    const cardIndex = new Map(cards.map((el, i) => [el, i]));
+    const delays = [45, 30, 15, 2];
+    let warmUpDone = false;
+    const capture = spyOn(images, "toBlob").mockImplementation(async (el: any) => {
+      const idx = cardIndex.get(el) ?? 0;
+      if (!warmUpDone) {
+        warmUpDone = true;
+        return new Blob([new Uint8Array([0])], { type: "image/png" });
+      }
+      await Bun.sleep(delays[idx]);
+      return new Blob([new Uint8Array([10 + idx, 20 + idx, 30 + idx])], { type: "image/png" });
+    });
+    try {
+      const pipeline = new ExportPipeline({ concurrency: 4 });
+      const zipWithCover = await pipeline.exportAllPages(cards, "报告", true);
+      const coverFiles = fflate.unzipSync(new Uint8Array(await zipWithCover.arrayBuffer()));
+      expect(Object.keys(coverFiles)).toEqual([
+        "报告-00.png",
+        "报告-01.png",
+        "报告-02.png",
+        "报告-03.png",
+      ]);
+      expect(Array.from(coverFiles["报告-00.png"])).toEqual([10, 20, 30]);
+      expect(Array.from(coverFiles["报告-01.png"])).toEqual([11, 21, 31]);
+      expect(Array.from(coverFiles["报告-02.png"])).toEqual([12, 22, 32]);
+      expect(Array.from(coverFiles["报告-03.png"])).toEqual([13, 23, 33]);
+
+      const zipWithoutCover = await pipeline.exportAllPages(cards, "报告", false);
+      const pageFiles = fflate.unzipSync(new Uint8Array(await zipWithoutCover.arrayBuffer()));
+      expect(Object.keys(pageFiles)).toEqual([
+        "报告-01.png",
+        "报告-02.png",
+        "报告-03.png",
+        "报告-04.png",
+      ]);
+      expect(Array.from(pageFiles["报告-04.png"])).toEqual([13, 23, 33]);
+    } finally {
+      capture.mockRestore();
+    }
+  });
+
+  test("exportAllPages packages ZIP with store-only level 0", async () => {
+    const pipeline = new ExportPipeline();
+    const cards = Array.from({ length: 2 }, () => document.createElement("div"));
+    const capture = spyOn(images, "toBlob").mockResolvedValue(
+      new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])], { type: "image/png" }),
+    );
+    const zipSpy = spyOn(fflate, "zip");
+    try {
+      const archive = await pipeline.exportAllPages(cards, "store-test", false);
+      expect(zipSpy).toHaveBeenCalledTimes(1);
+      expect(zipSpy.mock.calls[0][1]).toEqual({ level: 0 });
+
+      const bytes = new Uint8Array(await archive.arrayBuffer());
+      const compressionMethod = bytes[8] | (bytes[9] << 8);
+      expect(compressionMethod).toBe(0);
+
+      const files = fflate.unzipSync(bytes);
+      expect(Object.keys(files)).toEqual(["store-test-01.png", "store-test-02.png"]);
+      expect(Array.from(files["store-test-01.png"])).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
+    } finally {
+      capture.mockRestore();
+      zipSpy.mockRestore();
+    }
+  });
+
+  test("exportAllPages rejects with failing page index and leaves no unhandled rejections", async () => {
+    const pipeline = new ExportPipeline({ concurrency: 3 });
+    const cards = Array.from({ length: 6 }, () => document.createElement("div"));
+    const cardIndex = new Map(cards.map((el, i) => [el, i]));
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+
+    const startedPages: number[] = [];
+    let warmUpDone = false;
+    const capture = spyOn(images, "toBlob").mockImplementation(async (el: any) => {
+      if (!warmUpDone) {
+        warmUpDone = true;
+        return new Blob([new Uint8Array([1])], { type: "image/png" });
+      }
+      const idx = cardIndex.get(el) ?? 0;
+      startedPages.push(idx);
+      if (idx === 1) {
+        await Bun.sleep(5);
+        return null;
+      }
+      if (idx === 2) {
+        await Bun.sleep(15);
+        return null;
+      }
+      await Bun.sleep(20);
+      return new Blob([new Uint8Array([idx + 1])], { type: "image/png" });
+    });
+    const backup = spyOn(pipeline as any, "renderWithHtml2Canvas").mockResolvedValue(null);
+
+    try {
+      await expect(pipeline.exportAllPages(cards, "fail-test", false)).rejects.toThrow(
+        "Export failed for page 1",
+      );
+      await Bun.sleep(30);
+      expect(unhandled).toEqual([]);
+      expect(startedPages).not.toContain(4);
+      expect(startedPages).not.toContain(5);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+      capture.mockRestore();
+      backup.mockRestore();
+    }
+  });
+});
