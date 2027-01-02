@@ -17,7 +17,9 @@ function makeAppWithFile(content: string) {
   return app;
 }
 
-function makeFreshSettings(overrides: Partial<SmartRedSettings> = {}): SmartRedSettings {
+function makeFreshSettings(
+  overrides: Partial<SmartRedSettings> = {},
+): SmartRedSettings {
   return {
     ...DEFAULT_SETTINGS,
     brandPresets: DEFAULT_BRAND_PRESETS.map((preset) => ({
@@ -40,7 +42,9 @@ function dispatchInputEvent(el: HTMLElement, type: 'input' | 'change'): void {
 
 function dispatchKeyEvent(target: EventTarget, key: string): void {
   const KeyboardEventCtor = (document.defaultView as any).KeyboardEvent;
-  target.dispatchEvent(new KeyboardEventCtor('keydown', { key, bubbles: true }));
+  target.dispatchEvent(
+    new KeyboardEventCtor('keydown', { key, bubbles: true }),
+  );
 }
 
 function dispatchMouseDown(target: EventTarget): void {
@@ -81,25 +85,51 @@ describe('RedView', () => {
   test('single-row studio top bar renders exact contract structure and export split menu', async () => {
     await view.onOpen();
 
-    expect(view.containerEl.querySelectorAll('.smart-red-toolbar-row-primary')).toHaveLength(1);
-    expect(view.containerEl.querySelectorAll('.smart-red-toolbar-row-secondary')).toHaveLength(0);
-    expect(view.containerEl.querySelector('.smart-red-mode-switch [data-mode="xhs"]')?.classList.contains('is-active')).toBe(true);
-    expect(view.containerEl.querySelector('.smart-red-preset-label')?.textContent).toBe('自定义组合');
-    expect(view.containerEl.querySelector('.smart-red-lock-btn')?.textContent).toBe('锁定');
+    expect(
+      view.containerEl.querySelectorAll('.smart-red-toolbar-row-primary'),
+    ).toHaveLength(1);
+    expect(
+      view.containerEl.querySelectorAll('.smart-red-toolbar-row-secondary'),
+    ).toHaveLength(0);
+    expect(
+      view.containerEl
+        .querySelector('.smart-red-mode-switch [data-mode="xhs"]')
+        ?.classList.contains('is-active'),
+    ).toBe(true);
+    expect(
+      view.containerEl.querySelector('.smart-red-preset-label')?.textContent,
+    ).toBe('自定义组合');
+    expect(
+      view.containerEl.querySelector('.smart-red-lock-btn')?.textContent,
+    ).toBe('锁定');
 
-    const exportSplit = view.containerEl.querySelector('.smart-red-export-split') as HTMLElement;
+    const exportSplit = view.containerEl.querySelector(
+      '.smart-red-export-split',
+    ) as HTMLElement;
     expect(exportSplit.hidden).toBe(false);
-    expect(view.containerEl.querySelector('.smart-red-wechat-copy-btn')?.hasAttribute('hidden')).toBe(true);
+    expect(
+      view.containerEl
+        .querySelector('.smart-red-wechat-copy-btn')
+        ?.hasAttribute('hidden'),
+    ).toBe(true);
 
-    const exportMenu = view.containerEl.querySelector('.smart-red-export-menu') as HTMLElement;
+    const exportMenu = view.containerEl.querySelector(
+      '.smart-red-export-menu',
+    ) as HTMLElement;
     expect(exportMenu.hidden).toBe(true);
 
     const exportTitles = Array.from(
-      view.containerEl.querySelectorAll('.smart-red-export-btn')
-    ).map((btn) => btn.querySelector('.smart-red-menu-item-title')?.textContent ?? btn.textContent);
+      view.containerEl.querySelectorAll('.smart-red-export-btn'),
+    ).map(
+      (btn) =>
+        btn.querySelector('.smart-red-menu-item-title')?.textContent ??
+        btn.textContent,
+    );
     expect(exportTitles).toEqual(['复制', 'PNG', 'ZIP']);
 
-    const caret = view.containerEl.querySelector('.smart-red-split-caret') as HTMLButtonElement;
+    const caret = view.containerEl.querySelector(
+      '.smart-red-split-caret',
+    ) as HTMLButtonElement;
     caret.click();
     expect(exportMenu.hidden).toBe(false);
     expect(caret.classList.contains('is-open')).toBe(true);
@@ -120,24 +150,30 @@ describe('RedView', () => {
     (view as any).app = app;
     await view.onOpen();
 
-    const presetBtn = view.containerEl.querySelector('.smart-red-preset-btn') as HTMLButtonElement;
-    const popover = view.containerEl.querySelector('.smart-red-preset-popover') as HTMLElement;
+    const presetBtn = view.containerEl.querySelector(
+      '.smart-red-preset-btn',
+    ) as HTMLButtonElement;
+    const popover = view.containerEl.querySelector(
+      '.smart-red-preset-popover',
+    ) as HTMLElement;
     expect(popover.hidden).toBe(true);
 
     presetBtn.click();
     expect(popover.hidden).toBe(false);
     expect(presetBtn.classList.contains('is-open')).toBe(true);
 
-    const cards = Array.from(popover.querySelectorAll('.smart-red-preset-card')) as HTMLElement[];
+    const cards = Array.from(
+      popover.querySelectorAll('.smart-red-preset-card'),
+    ) as HTMLElement[];
     expect(cards).toHaveLength(3);
-    expect(cards.map((c) => c.querySelector('.smart-red-preset-card-name')?.textContent)).toEqual([
-      'AI 深度专栏',
-      '森绿周刊',
-      '深墨随笔',
-    ]);
-    expect(cards[0].querySelector('.smart-red-preset-card-recipe')?.textContent).toBe(
-      formatPresetRecipe(DEFAULT_BRAND_PRESETS[0])
-    );
+    expect(
+      cards.map(
+        (c) => c.querySelector('.smart-red-preset-card-name')?.textContent,
+      ),
+    ).toEqual(['AI 深度专栏', '森绿周刊', '深墨随笔']);
+    expect(
+      cards[0].querySelector('.smart-red-preset-card-recipe')?.textContent,
+    ).toBe(formatPresetRecipe(DEFAULT_BRAND_PRESETS[0]));
 
     cards[1].click();
     await new Promise((r) => setTimeout(r, 0));
@@ -146,30 +182,44 @@ describe('RedView', () => {
     expect((view as any).pluginSettings.activePresetId).toBe('forest-weekly');
     expect((view as any).pluginSettings.template).toBe('chromatic-poster');
     expect(savedSettings.activePresetId).toBe('forest-weekly');
-    expect(presetBtn.querySelector('.smart-red-preset-label')?.textContent).toBe('森绿周刊');
-    expect((presetBtn.querySelector('.smart-red-preset-dot') as HTMLElement).hidden).toBe(false);
+    expect(
+      presetBtn.querySelector('.smart-red-preset-label')?.textContent,
+    ).toBe('森绿周刊');
+    expect(
+      (presetBtn.querySelector('.smart-red-preset-dot') as HTMLElement).hidden,
+    ).toBe(false);
 
     presetBtn.click();
-    expect(popover.querySelector('[data-preset-id="forest-weekly"]')?.classList.contains('is-active')).toBe(true);
+    expect(
+      popover
+        .querySelector('[data-preset-id="forest-weekly"]')
+        ?.classList.contains('is-active'),
+    ).toBe(true);
 
-    const input = popover.querySelector('.smart-red-preset-input') as HTMLInputElement;
+    const input = popover.querySelector(
+      '.smart-red-preset-input',
+    ) as HTMLInputElement;
     input.value = 'HR 周刊';
     dispatchKeyEvent(input, 'Enter');
     await new Promise((r) => setTimeout(r, 0));
 
     expect(savedSettings.brandPresets).toHaveLength(4);
-    expect(presetBtn.querySelector('.smart-red-preset-label')?.textContent).toBe('HR 周刊');
+    expect(
+      presetBtn.querySelector('.smart-red-preset-label')?.textContent,
+    ).toBe('HR 周刊');
     const createdId = savedSettings.activePresetId!;
 
     const delBtn = popover.querySelector(
-      `[data-preset-id="${createdId}"] .smart-red-preset-card-del`
+      `[data-preset-id="${createdId}"] .smart-red-preset-card-del`,
     ) as HTMLButtonElement;
     delBtn.click();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(savedSettings.brandPresets).toHaveLength(3);
     expect(savedSettings.activePresetId).toBeUndefined();
-    expect(presetBtn.querySelector('.smart-red-preset-label')?.textContent).toBe('自定义组合');
+    expect(
+      presetBtn.querySelector('.smart-red-preset-label')?.textContent,
+    ).toBe('自定义组合');
   });
 
   test('style popover renders flagship templates, sorted curated palettes, opens TemplateModal, and clears activePresetId on manual edit', async () => {
@@ -181,17 +231,30 @@ describe('RedView', () => {
     (view as any).app = app;
     await view.onOpen();
 
-    const styleBtn = view.containerEl.querySelector('.smart-red-template-btn') as HTMLButtonElement;
-    const stylePopover = view.containerEl.querySelector('.smart-red-style-popover') as HTMLElement;
+    const styleBtn = view.containerEl.querySelector(
+      '.smart-red-template-btn',
+    ) as HTMLButtonElement;
+    const stylePopover = view.containerEl.querySelector(
+      '.smart-red-style-popover',
+    ) as HTMLElement;
     const initialTemplate = getTemplate(DEFAULT_SETTINGS.template);
-    const initialTokens = resolveTemplateSemanticTokens(initialTemplate, DEFAULT_SETTINGS.theme);
+    const initialTokens = resolveTemplateSemanticTokens(
+      initialTemplate,
+      DEFAULT_SETTINGS.theme,
+    );
 
     expect(styleBtn.getAttribute('aria-label')).toBe('选择模板');
-    expect(styleBtn.querySelector('.smart-red-template-label')?.textContent).toBe(
-      `${initialTemplate.displayName} · 默认配色`
+    expect(
+      styleBtn.querySelector('.smart-red-template-label')?.textContent,
+    ).toBe(`${initialTemplate.displayName} · 默认配色`);
+    expect(styleBtn.style.getPropertyValue('--smart-red-template-dot')).toBe(
+      initialTokens.accent,
     );
-    expect(styleBtn.style.getPropertyValue('--smart-red-template-dot')).toBe(initialTokens.accent);
-    expect(styleBtn.querySelector('.smart-red-template-caret')?.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      styleBtn
+        .querySelector('.smart-red-template-caret')
+        ?.getAttribute('aria-hidden'),
+    ).toBe('true');
     expect(stylePopover.hidden).toBe(true);
 
     styleBtn.click();
@@ -199,7 +262,7 @@ describe('RedView', () => {
     expect(styleBtn.classList.contains('is-open')).toBe(true);
 
     const flagshipCards = Array.from(
-      stylePopover.querySelectorAll('.smart-red-flagship-card')
+      stylePopover.querySelectorAll('.smart-red-flagship-card'),
     ) as HTMLButtonElement[];
     expect(flagshipCards.map((c) => c.dataset.templateId)).toEqual([
       'swiss-gallery',
@@ -209,9 +272,11 @@ describe('RedView', () => {
     expect(stylePopover.textContent).toContain('全部 27 套 ▸');
 
     const palettePills = Array.from(
-      stylePopover.querySelectorAll('.smart-red-palette-pill')
+      stylePopover.querySelectorAll('.smart-red-palette-pill'),
     ) as HTMLButtonElement[];
-    const curatedCount = THEME_PRESETS.filter((p) => p.group === 'curated').length;
+    const curatedCount = THEME_PRESETS.filter(
+      (p) => p.group === 'curated',
+    ).length;
     expect(palettePills).toHaveLength(1 + curatedCount);
     expect(palettePills[0].dataset.paletteId).toBe('template');
     expect(stylePopover.textContent).toContain('推荐浅色系');
@@ -224,7 +289,7 @@ describe('RedView', () => {
     });
 
     const presetCard = view.containerEl.querySelector(
-      '[data-preset-id="ai-deep-column"]'
+      '[data-preset-id="ai-deep-column"]',
     ) as HTMLElement;
     presetCard.click();
     await new Promise((r) => setTimeout(r, 0));
@@ -232,30 +297,37 @@ describe('RedView', () => {
 
     styleBtn.click();
     const inkCard = stylePopover.querySelector(
-      '.smart-red-flagship-card[data-template-id="ink-editorial"]'
+      '.smart-red-flagship-card[data-template-id="ink-editorial"]',
     ) as HTMLButtonElement;
     inkCard.click();
     await new Promise((r) => setTimeout(r, 0));
 
     expect((view as any).pluginSettings.template).toBe('ink-editorial');
     expect((view as any).pluginSettings.activePresetId).toBeUndefined();
-    expect(view.containerEl.querySelector('.smart-red-preset-label')?.textContent).toBe('自定义组合');
+    expect(
+      view.containerEl.querySelector('.smart-red-preset-label')?.textContent,
+    ).toBe('自定义组合');
     expect(stylePopover.textContent).toContain('推荐深色系');
-    const firstCuratedId = (stylePopover.querySelectorAll('.smart-red-palette-pill')[1] as HTMLButtonElement)
-      .dataset.paletteId;
+    const firstCuratedId = (
+      stylePopover.querySelectorAll(
+        '.smart-red-palette-pill',
+      )[1] as HTMLButtonElement
+    ).dataset.paletteId;
     const firstCurated = THEME_PRESETS.find((p) => p.id === firstCuratedId);
     expect(firstCurated?.tone).toBe('dark');
 
     const allTemplatesLink = Array.from(
-      stylePopover.querySelectorAll('.smart-red-popover-link')
+      stylePopover.querySelectorAll('.smart-red-popover-link'),
     ).find((el) => el.textContent?.includes('全部 27 套')) as HTMLButtonElement;
 
     let openedModal: TemplateModal | null = null;
     const originalOpen = TemplateModal.prototype.open;
-    const openSpy = spyOn(TemplateModal.prototype, 'open').mockImplementation(function (this: TemplateModal) {
-      openedModal = this;
-      return originalOpen.call(this);
-    });
+    const openSpy = spyOn(TemplateModal.prototype, 'open').mockImplementation(
+      function (this: TemplateModal) {
+        openedModal = this;
+        return originalOpen.call(this);
+      },
+    );
 
     try {
       allTemplatesLink.click();
@@ -263,15 +335,15 @@ describe('RedView', () => {
       expect(openedModal).not.toBeNull();
 
       let targetCard = openedModal!.contentEl.querySelector(
-        '[data-template-id="warm-zine"]'
+        '[data-template-id="warm-zine"]',
       ) as HTMLButtonElement | null;
       if (!targetCard) {
         const allTab = openedModal!.contentEl.querySelector(
-          '.smart-red-template-segments button[data-category="all"]'
+          '.smart-red-template-segments button[data-category="all"]',
         ) as HTMLButtonElement | null;
         allTab?.click();
         targetCard = openedModal!.contentEl.querySelector(
-          '[data-template-id="warm-zine"]'
+          '[data-template-id="warm-zine"]',
         ) as HTMLButtonElement | null;
       }
       expect(targetCard).not.toBeNull();
@@ -279,12 +351,17 @@ describe('RedView', () => {
       await new Promise((r) => setTimeout(r, 0));
 
       const nextTemplate = getTemplate('warm-zine');
-      const nextTokens = resolveTemplateSemanticTokens(nextTemplate, savedSettings.theme);
-      expect(savedSettings.template).toBe('warm-zine');
-      expect(styleBtn.querySelector('.smart-red-template-label')?.textContent).toBe(
-        `${nextTemplate.displayName} · 默认配色`
+      const nextTokens = resolveTemplateSemanticTokens(
+        nextTemplate,
+        savedSettings.theme,
       );
-      expect(styleBtn.style.getPropertyValue('--smart-red-template-dot')).toBe(nextTokens.accent);
+      expect(savedSettings.template).toBe('warm-zine');
+      expect(
+        styleBtn.querySelector('.smart-red-template-label')?.textContent,
+      ).toBe(`${nextTemplate.displayName} · 默认配色`);
+      expect(styleBtn.style.getPropertyValue('--smart-red-template-dot')).toBe(
+        nextTokens.accent,
+      );
     } finally {
       openSpy.mockRestore();
     }
@@ -299,19 +376,28 @@ describe('RedView', () => {
     (view as any).app = app;
     await view.onOpen();
 
-    const styleBtn = view.containerEl.querySelector('.smart-red-template-btn') as HTMLButtonElement;
+    const styleBtn = view.containerEl.querySelector(
+      '.smart-red-template-btn',
+    ) as HTMLButtonElement;
     styleBtn.click();
-    const stylePopover = view.containerEl.querySelector('.smart-red-style-popover') as HTMLElement;
+    const stylePopover = view.containerEl.querySelector(
+      '.smart-red-style-popover',
+    ) as HTMLElement;
 
-    const segRow = stylePopover.querySelector('[data-cover-layout="poster"]')?.parentElement as HTMLElement;
+    const segRow = stylePopover.querySelector('[data-cover-layout="poster"]')
+      ?.parentElement as HTMLElement;
     expect(segRow.hidden).toBe(false);
-    (stylePopover.querySelector('[data-cover-layout="poster"]') as HTMLButtonElement).click();
+    (
+      stylePopover.querySelector(
+        '[data-cover-layout="poster"]',
+      ) as HTMLButtonElement
+    ).click();
     await new Promise((r) => setTimeout(r, 0));
     expect(savedSettings.cover.layout).toBe('poster');
     expect(savedSettings.activePresetId).toBeUndefined();
 
     const coverSwitch = stylePopover.querySelector(
-      '.smart-red-inline-switch-wrap .smart-red-switch'
+      '.smart-red-inline-switch-wrap .smart-red-switch',
     ) as HTMLButtonElement;
     coverSwitch.click();
     await new Promise((r) => setTimeout(r, 0));
@@ -319,12 +405,18 @@ describe('RedView', () => {
     expect(coverSwitch.getAttribute('aria-checked')).toBe('false');
     expect(segRow.hidden).toBe(true);
 
-    const rhythmSeg = stylePopover.querySelector('.smart-red-rhythm-seg') as HTMLElement;
+    const rhythmSeg = stylePopover.querySelector(
+      '.smart-red-rhythm-seg',
+    ) as HTMLElement;
     expect(rhythmSeg).not.toBeNull();
     expect(
-      Array.from(rhythmSeg.querySelectorAll('[data-rhythm-id]')).map((el) => (el as HTMLElement).dataset.rhythmId)
+      Array.from(rhythmSeg.querySelectorAll('[data-rhythm-id]')).map(
+        (el) => (el as HTMLElement).dataset.rhythmId,
+      ),
     ).toEqual(['longform', 'editorial', 'airy']);
-    const editorialBtn = rhythmSeg.querySelector('[data-rhythm-id="editorial"]') as HTMLButtonElement;
+    const editorialBtn = rhythmSeg.querySelector(
+      '[data-rhythm-id="editorial"]',
+    ) as HTMLButtonElement;
     editorialBtn.click();
     await new Promise((r) => setTimeout(r, 0));
     expect(savedSettings.fontSize).toBe(38);
@@ -335,33 +427,45 @@ describe('RedView', () => {
     expect(savedSettings.activePresetId).toBeUndefined();
     expect(editorialBtn.classList.contains('is-active')).toBe(true);
 
-    const fontSlider = stylePopover.querySelector('.smart-red-font-slider') as HTMLInputElement;
+    const fontSlider = stylePopover.querySelector(
+      '.smart-red-font-slider',
+    ) as HTMLInputElement;
     expect(fontSlider.min).toBe('24');
     expect(fontSlider.max).toBe('42');
     fontSlider.value = '35';
     dispatchInputEvent(fontSlider, 'input');
     await new Promise((r) => setTimeout(r, 0));
     expect(savedSettings.fontSize).toBe(35);
-    expect(stylePopover.querySelector('.smart-red-font-size-label')?.textContent).toBe('35px');
+    expect(
+      stylePopover.querySelector('.smart-red-font-size-label')?.textContent,
+    ).toBe('35px');
     expect(editorialBtn.classList.contains('is-active')).toBe(false);
 
-    const sideSlider = stylePopover.querySelector('.smart-red-side-slider') as HTMLInputElement;
+    const sideSlider = stylePopover.querySelector(
+      '.smart-red-side-slider',
+    ) as HTMLInputElement;
     expect(sideSlider.min).toBe('40');
     expect(sideSlider.max).toBe('140');
     sideSlider.value = '92';
     dispatchInputEvent(sideSlider, 'change');
     await new Promise((r) => setTimeout(r, 0));
     expect(savedSettings.sidePadding).toBe(92);
-    expect(stylePopover.querySelector('.smart-red-side-size-label')?.textContent).toBe('92px');
+    expect(
+      stylePopover.querySelector('.smart-red-side-size-label')?.textContent,
+    ).toBe('92px');
 
-    const showHeaderSwitch = stylePopover.querySelector('.smart-red-show-header-switch') as HTMLButtonElement;
+    const showHeaderSwitch = stylePopover.querySelector(
+      '.smart-red-show-header-switch',
+    ) as HTMLButtonElement;
     expect(showHeaderSwitch.getAttribute('aria-checked')).toBe('true');
     showHeaderSwitch.click();
     await new Promise((r) => setTimeout(r, 0));
     expect(savedSettings.user.showHeader).toBe(false);
     expect(showHeaderSwitch.getAttribute('aria-checked')).toBe('false');
 
-    const showFooterSwitch = stylePopover.querySelector('.smart-red-show-footer-switch') as HTMLButtonElement;
+    const showFooterSwitch = stylePopover.querySelector(
+      '.smart-red-show-footer-switch',
+    ) as HTMLButtonElement;
     expect(showFooterSwitch.getAttribute('aria-checked')).toBe('true');
     showFooterSwitch.click();
     await new Promise((r) => setTimeout(r, 0));
@@ -369,16 +473,24 @@ describe('RedView', () => {
     expect(showFooterSwitch.getAttribute('aria-checked')).toBe('false');
 
     const chromeButtons = Array.from(
-      stylePopover.querySelectorAll('.smart-red-chrome-step-btn')
+      stylePopover.querySelectorAll('.smart-red-chrome-step-btn'),
     ) as HTMLButtonElement[];
     chromeButtons[1].click();
     await new Promise((r) => setTimeout(r, 0));
-    expect(savedSettings.chromeFontSize).toBe(DEFAULT_SETTINGS.chromeFontSize + 1);
-    expect(stylePopover.querySelector('.smart-red-chrome-size-label')?.textContent).toBe('23px');
+    expect(savedSettings.chromeFontSize).toBe(
+      DEFAULT_SETTINGS.chromeFontSize + 1,
+    );
+    expect(
+      stylePopover.querySelector('.smart-red-chrome-size-label')?.textContent,
+    ).toBe('23px');
 
-    const select = stylePopover.querySelector('.smart-red-font-select') as HTMLSelectElement;
+    const select = stylePopover.querySelector(
+      '.smart-red-font-select',
+    ) as HTMLSelectElement;
     expect(select.options.length).toBeGreaterThanOrEqual(9);
-    expect(Array.from(select.options).map((option) => option.textContent)).toContain('霞鹜文楷');
+    expect(
+      Array.from(select.options).map((option) => option.textContent),
+    ).toContain('霞鹜文楷');
     select.value = select.options[1].value;
     dispatchInputEvent(select, 'change');
     await new Promise((r) => setTimeout(r, 0));
@@ -386,7 +498,9 @@ describe('RedView', () => {
 
     document.body.appendChild(view.containerEl);
     try {
-      const stage = view.containerEl.querySelector('.smart-red-preview-container') as HTMLElement;
+      const stage = view.containerEl.querySelector(
+        '.smart-red-preview-container',
+      ) as HTMLElement;
       dispatchMouseDown(stage);
       expect(stylePopover.hidden).toBe(true);
     } finally {
@@ -398,58 +512,147 @@ describe('RedView', () => {
     await view.onOpen();
 
     const wechatModeBtn = view.containerEl.querySelector(
-      '.smart-red-mode-switch [data-mode="wechat"]'
+      '.smart-red-mode-switch [data-mode="wechat"]',
     ) as HTMLButtonElement;
     wechatModeBtn.click();
     await new Promise((r) => setTimeout(r, 0));
 
-    expect(view.containerEl.querySelector('.smart-red-view')?.classList.contains('is-wechat-mode')).toBe(true);
-    expect((view.containerEl.querySelector('.smart-red-export-split') as HTMLElement).hidden).toBe(true);
-    expect((view.containerEl.querySelector('.smart-red-wechat-copy-btn') as HTMLElement).hidden).toBe(false);
-    expect((view.containerEl.querySelector('.smart-red-wechat-bar') as HTMLElement).hidden).toBe(false);
-    expect((view.containerEl.querySelector('.smart-red-canvas-arrow.is-prev') as HTMLElement).hidden).toBe(true);
-    expect((view.containerEl.querySelector('.smart-red-canvas-arrow.is-next') as HTMLElement).hidden).toBe(true);
-    expect((view.containerEl.querySelector('.smart-red-filmstrip-dock') as HTMLElement).hidden).toBe(true);
+    expect(
+      view.containerEl
+        .querySelector('.smart-red-view')
+        ?.classList.contains('is-wechat-mode'),
+    ).toBe(true);
+    expect(
+      (view.containerEl.querySelector('.smart-red-export-split') as HTMLElement)
+        .hidden,
+    ).toBe(true);
+    expect(
+      (
+        view.containerEl.querySelector(
+          '.smart-red-wechat-copy-btn',
+        ) as HTMLElement
+      ).hidden,
+    ).toBe(false);
+    expect(
+      (view.containerEl.querySelector('.smart-red-wechat-bar') as HTMLElement)
+        .hidden,
+    ).toBe(false);
+    expect(
+      (
+        view.containerEl.querySelector(
+          '.smart-red-canvas-arrow.is-prev',
+        ) as HTMLElement
+      ).hidden,
+    ).toBe(true);
+    expect(
+      (
+        view.containerEl.querySelector(
+          '.smart-red-canvas-arrow.is-next',
+        ) as HTMLElement
+      ).hidden,
+    ).toBe(true);
+    expect(
+      (
+        view.containerEl.querySelector(
+          '.smart-red-filmstrip-dock',
+        ) as HTMLElement
+      ).hidden,
+    ).toBe(true);
 
-    const darkBtn = view.containerEl.querySelector('.smart-red-wechat-dark-btn') as HTMLButtonElement;
+    const darkBtn = view.containerEl.querySelector(
+      '.smart-red-wechat-dark-btn',
+    ) as HTMLButtonElement;
     expect(darkBtn.hidden).toBe(false);
 
-    (view.containerEl.querySelector('.smart-red-template-btn') as HTMLButtonElement).click();
-    const stylePopover = view.containerEl.querySelector('.smart-red-style-popover') as HTMLElement;
+    (
+      view.containerEl.querySelector(
+        '.smart-red-template-btn',
+      ) as HTMLButtonElement
+    ).click();
+    const stylePopover = view.containerEl.querySelector(
+      '.smart-red-style-popover',
+    ) as HTMLElement;
     stylePopover.querySelectorAll('.smart-red-xhs-only').forEach((el) => {
       expect((el as HTMLElement).hidden).toBe(true);
     });
-    expect(stylePopover.querySelector('.smart-red-rhythm-seg')?.closest('.smart-red-xhs-only')).not.toBeNull();
-    expect(stylePopover.querySelector('.smart-red-show-header-switch')?.closest('.smart-red-xhs-only')).not.toBeNull();
-    expect(stylePopover.querySelector('.smart-red-show-footer-switch')?.closest('.smart-red-xhs-only')).not.toBeNull();
-    expect((stylePopover.querySelector('.smart-red-rhythm-seg')?.closest('.smart-red-xhs-only') as HTMLElement).hidden).toBe(true);
-    expect((stylePopover.querySelector('.smart-red-show-header-switch')?.closest('.smart-red-xhs-only') as HTMLElement).hidden).toBe(true);
-    expect((stylePopover.querySelector('.smart-red-show-footer-switch')?.closest('.smart-red-xhs-only') as HTMLElement).hidden).toBe(true);
+    expect(
+      stylePopover
+        .querySelector('.smart-red-rhythm-seg')
+        ?.closest('.smart-red-xhs-only'),
+    ).not.toBeNull();
+    expect(
+      stylePopover
+        .querySelector('.smart-red-show-header-switch')
+        ?.closest('.smart-red-xhs-only'),
+    ).not.toBeNull();
+    expect(
+      stylePopover
+        .querySelector('.smart-red-show-footer-switch')
+        ?.closest('.smart-red-xhs-only'),
+    ).not.toBeNull();
+    expect(
+      (
+        stylePopover
+          .querySelector('.smart-red-rhythm-seg')
+          ?.closest('.smart-red-xhs-only') as HTMLElement
+      ).hidden,
+    ).toBe(true);
+    expect(
+      (
+        stylePopover
+          .querySelector('.smart-red-show-header-switch')
+          ?.closest('.smart-red-xhs-only') as HTMLElement
+      ).hidden,
+    ).toBe(true);
+    expect(
+      (
+        stylePopover
+          .querySelector('.smart-red-show-footer-switch')
+          ?.closest('.smart-red-xhs-only') as HTMLElement
+      ).hidden,
+    ).toBe(true);
     stylePopover.querySelectorAll('.smart-red-wechat-only').forEach((el) => {
       expect((el as HTMLElement).hidden).toBe(false);
     });
 
-    const wechatFsSlider = stylePopover.querySelector('.smart-red-wechat-fs-slider') as HTMLInputElement;
+    const wechatFsSlider = stylePopover.querySelector(
+      '.smart-red-wechat-fs-slider',
+    ) as HTMLInputElement;
     expect(wechatFsSlider.min).toBe('14');
     expect(wechatFsSlider.max).toBe('18');
     wechatFsSlider.value = '17';
     dispatchInputEvent(wechatFsSlider, 'input');
     await new Promise((r) => setTimeout(r, 0));
     expect((view as any).pluginSettings.wechat.baseFontSize).toBe(17);
-    expect(stylePopover.querySelector('.smart-red-wechat-fs-label')?.textContent).toBe('17px');
+    expect(
+      stylePopover.querySelector('.smart-red-wechat-fs-label')?.textContent,
+    ).toBe('17px');
 
-    (stylePopover.querySelector('[data-divider-mode="hairline"]') as HTMLButtonElement).click();
+    (
+      stylePopover.querySelector(
+        '[data-divider-mode="hairline"]',
+      ) as HTMLButtonElement
+    ).click();
     await new Promise((r) => setTimeout(r, 0));
     expect((view as any).pluginSettings.wechat.dividerMode).toBe('hairline');
-    expect(view.containerEl.querySelector('.smart-red-wechat-divider-btn')?.textContent).toBe('分页符 · 细线');
+    expect(
+      view.containerEl.querySelector('.smart-red-wechat-divider-btn')
+        ?.textContent,
+    ).toBe('分页符 · 细线');
 
-    const refsSwitch = stylePopover.querySelector('.smart-red-wechat-refs-switch') as HTMLButtonElement;
+    const refsSwitch = stylePopover.querySelector(
+      '.smart-red-wechat-refs-switch',
+    ) as HTMLButtonElement;
     refsSwitch.click();
     await new Promise((r) => setTimeout(r, 0));
     expect((view as any).pluginSettings.wechat.appendReferences).toBe(false);
     expect(refsSwitch.getAttribute('aria-checked')).toBe('false');
 
-    (stylePopover.querySelector('.smart-red-flagship-card[data-template-id="ink-editorial"]') as HTMLButtonElement).click();
+    (
+      stylePopover.querySelector(
+        '.smart-red-flagship-card[data-template-id="ink-editorial"]',
+      ) as HTMLButtonElement
+    ).click();
     await new Promise((r) => setTimeout(r, 0));
     expect(darkBtn.hidden).toBe(true);
   });
@@ -461,7 +664,13 @@ describe('RedView', () => {
     (view as any).decisions = [
       {
         pageIndex: 0,
-        blocks: [{ type: BlockType.Heading, content: '荷塘月色节选', metadata: { level: 2 } }],
+        blocks: [
+          {
+            type: BlockType.Heading,
+            content: '荷塘月色节选',
+            metadata: { level: 2 },
+          },
+        ],
         hasContinuation: true,
       },
       {
@@ -473,27 +682,47 @@ describe('RedView', () => {
     ];
     (view as any).renderCurrentPage();
 
-    const prevArrow = view.containerEl.querySelector('.smart-red-canvas-arrow.is-prev') as HTMLButtonElement;
-    const nextArrow = view.containerEl.querySelector('.smart-red-canvas-arrow.is-next') as HTMLButtonElement;
+    const prevArrow = view.containerEl.querySelector(
+      '.smart-red-canvas-arrow.is-prev',
+    ) as HTMLButtonElement;
+    const nextArrow = view.containerEl.querySelector(
+      '.smart-red-canvas-arrow.is-next',
+    ) as HTMLButtonElement;
     expect(prevArrow.hidden).toBe(false);
     expect(nextArrow.hidden).toBe(false);
     expect(prevArrow.disabled).toBe(true);
     expect(nextArrow.disabled).toBe(false);
 
-    const dock = view.containerEl.querySelector('.smart-red-filmstrip-dock') as HTMLElement;
+    const dock = view.containerEl.querySelector(
+      '.smart-red-filmstrip-dock',
+    ) as HTMLElement;
     expect(dock.hidden).toBe(false);
-    expect(dock.querySelector('.smart-red-page-indicator')?.textContent).toBe('第 1 / 3 页');
-    expect((dock.querySelector('.smart-red-pill-dot') as HTMLElement).hidden).toBe(false);
-    expect(dock.querySelector('.smart-red-filmstrip-overflow')?.textContent).toBe('第 3 页溢出');
+    expect(dock.querySelector('.smart-red-page-indicator')?.textContent).toBe(
+      '第 1 / 3 页',
+    );
+    expect(
+      (dock.querySelector('.smart-red-pill-dot') as HTMLElement).hidden,
+    ).toBe(false);
+    expect(
+      dock.querySelector('.smart-red-filmstrip-overflow')?.textContent,
+    ).toBe('第 3 页溢出');
     expect(dock.querySelector('.smart-red-filmstrip-tray')).toBeNull();
 
-    (dock.querySelector('.smart-red-filmstrip-pill') as HTMLButtonElement).click();
+    (
+      dock.querySelector('.smart-red-filmstrip-pill') as HTMLButtonElement
+    ).click();
     const tray = dock.querySelector('.smart-red-filmstrip-tray') as HTMLElement;
     expect(tray).not.toBeNull();
-    const items = Array.from(tray.querySelectorAll('.smart-red-thumb-item')) as HTMLButtonElement[];
+    const items = Array.from(
+      tray.querySelectorAll('.smart-red-thumb-item'),
+    ) as HTMLButtonElement[];
     expect(items).toHaveLength(3);
-    expect(items[0].querySelector('.smart-red-thumb-caption')?.textContent).toBe('1 · 封面');
-    expect(items[1].querySelector('.smart-red-thumb-caption')?.textContent).toBe('2 · 荷塘月色节选');
+    expect(
+      items[0].querySelector('.smart-red-thumb-caption')?.textContent,
+    ).toBe('1 · 封面');
+    expect(
+      items[1].querySelector('.smart-red-thumb-caption')?.textContent,
+    ).toBe('2 · 荷塘月色节选');
     expect(items[2].classList.contains('is-overflow')).toBe(true);
 
     items[1].click();
@@ -505,14 +734,18 @@ describe('RedView', () => {
   test('extracts H1 as document title and falls back to file name', () => {
     const h1Title = (view as any).extractDocumentTitle(
       [
-        { type: 'heading', content: '**真正的文章标题**', metadata: { level: 1 } },
+        {
+          type: 'heading',
+          content: '**真正的文章标题**',
+          metadata: { level: 1 },
+        },
         { type: 'paragraph', content: '正文' },
       ],
-      new TFile('fallback.md', 'fallback.md', 'md')
+      new TFile('fallback.md', 'fallback.md', 'md'),
     );
     const fallbackTitle = (view as any).extractDocumentTitle(
       [{ type: 'paragraph', content: '正文' }],
-      new TFile('fallback.md', 'fallback.md', 'md')
+      new TFile('fallback.md', 'fallback.md', 'md'),
     );
 
     expect(h1Title).toBe('真正的文章标题');
@@ -552,10 +785,14 @@ describe('RedView', () => {
     const blocks = await (view as any).prepareBlocksForRender(
       [
         { type: BlockType.Paragraph, content: '前文' },
-        { type: BlockType.Image, content: 'missing.png', metadata: { alt: '图片' } },
+        {
+          type: BlockType.Image,
+          content: 'missing.png',
+          metadata: { alt: '图片' },
+        },
         { type: BlockType.Paragraph, content: '后文' },
       ],
-      new TFile('folder/test.md', 'test.md', 'md')
+      new TFile('folder/test.md', 'test.md', 'md'),
     );
 
     expect(blocks.map((block: any) => block.type)).toEqual([
@@ -582,8 +819,14 @@ describe('RedView', () => {
     app.vault.getResourcePath = (file: any) => `app://resource/${file.path}`;
 
     const blocks = await (view as any).prepareBlocksForRender(
-      [{ type: BlockType.Image, content: './image.png', metadata: { alt: '图片' } }],
-      new TFile('folder/test.md', 'test.md', 'md')
+      [
+        {
+          type: BlockType.Image,
+          content: './image.png',
+          metadata: { alt: '图片' },
+        },
+      ],
+      new TFile('folder/test.md', 'test.md', 'md'),
     );
 
     expect(blocks).toHaveLength(1);
@@ -599,7 +842,7 @@ describe('RedView', () => {
         content: 'ok.png',
         metadata: { naturalWidth: 1200, naturalHeight: 600 },
       },
-      900
+      900,
     );
 
     expect(height).toBe(504);
@@ -609,7 +852,8 @@ describe('RedView', () => {
     const template = getTemplate('editorial');
     const cardPadding = template.cardPadding;
     const available = (view as any).getAvailableContentHeight(template);
-    const oldConservativeAvailable = 1440 - (cardPadding + 36) - (cardPadding + 96) - 12;
+    const oldConservativeAvailable =
+      1440 - (cardPadding + 36) - (cardPadding + 96) - 12;
     const withoutFooterAvailable = 1440 - (cardPadding + 36) - cardPadding;
 
     expect(available).toBeGreaterThan(oldConservativeAvailable);
@@ -617,13 +861,35 @@ describe('RedView', () => {
   });
 
   test('flagship available content height uses vertical padding and chrome gaps and reclaims 60px without footer', () => {
-    for (const id of ['swiss-gallery', 'chromatic-poster', 'ink-editorial'] as const) {
+    for (const id of [
+      'swiss-gallery',
+      'chromatic-poster',
+      'ink-editorial',
+    ] as const) {
       const template = getTemplate(id);
-      view.setSettings(makeFreshSettings({ template: id, user: { ...DEFAULT_SETTINGS.user, showHeader: true, showFooter: true } }));
+      view.setSettings(
+        makeFreshSettings({
+          template: id,
+          user: {
+            ...DEFAULT_SETTINGS.user,
+            showHeader: true,
+            showFooter: true,
+          },
+        }),
+      );
       const withFooter = (view as any).getAvailableContentHeight(template);
       expect(withFooter).toBe(1160);
 
-      view.setSettings(makeFreshSettings({ template: id, user: { ...DEFAULT_SETTINGS.user, showHeader: true, showFooter: false } }));
+      view.setSettings(
+        makeFreshSettings({
+          template: id,
+          user: {
+            ...DEFAULT_SETTINGS.user,
+            showHeader: true,
+            showFooter: false,
+          },
+        }),
+      );
       const withoutFooter = (view as any).getAvailableContentHeight(template);
       expect(withoutFooter).toBe(1220);
       expect(withoutFooter - withFooter).toBe(60);
@@ -675,7 +941,10 @@ describe('RedView', () => {
     const child = document.createElement('p');
     child.style.marginBottom = '24px';
     (root as any).getBoundingClientRect = () => ({ height: 1222 });
-    Object.defineProperty(root, 'scrollHeight', { configurable: true, value: 1222 });
+    Object.defineProperty(root, 'scrollHeight', {
+      configurable: true,
+      value: 1222,
+    });
     (child as any).getBoundingClientRect = () => ({ height: 120 });
     root.appendChild(child);
     document.body.appendChild(root);
@@ -712,11 +981,14 @@ describe('RedView', () => {
     await view.onOpen();
     const container = (view as any).previewContainer;
     expect(container).not.toBeNull();
-    expect(container.classList.contains('smart-red-preview-container')).toBe(true);
+    expect(container.classList.contains('smart-red-preview-container')).toBe(
+      true,
+    );
   });
 
   test('shows empty state for non-markdown file', async () => {
-    app.workspace.getActiveFile = () => new TFile('test.txt', 'test.txt', 'txt');
+    app.workspace.getActiveFile = () =>
+      new TFile('test.txt', 'test.txt', 'txt');
     await view.onOpen();
     expect((view as any).decisions.length).toBe(0);
   });

@@ -1,0 +1,5 @@
+pre-commit:
+  parallel: true
+  commands:
+    biome:
+      run: bun run biome check --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}

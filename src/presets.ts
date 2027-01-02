@@ -112,13 +112,19 @@ export function getPresetAccentColor(preset: BrandPreset): string {
 export function formatPresetRecipe(preset: BrandPreset): string {
   const tpl = getTemplate(preset.snapshot.template);
   const palette = getPalette(preset.snapshot.paletteId);
-  const paletteLabel = palette && palette.id !== 'template' ? palette.label : '默认配色';
-  const layoutLabel = COVER_LAYOUT_LABELS[preset.snapshot.coverLayout || 'auto'] || '居中';
+  const paletteLabel =
+    palette && palette.id !== 'template' ? palette.label : '默认配色';
+  const layoutLabel =
+    COVER_LAYOUT_LABELS[preset.snapshot.coverLayout || 'auto'] || '居中';
   const size = preset.snapshot.fontSize || 30;
   return `${tpl.displayName} · ${paletteLabel} · ${layoutLabel} · ${size}px`;
 }
 
-export function captureBrandPreset(name: string, settings: SmartRedSettings, id?: string): BrandPreset {
+export function captureBrandPreset(
+  name: string,
+  settings: SmartRedSettings,
+  id?: string,
+): BrandPreset {
   const snapshot: BrandPresetSnapshot = {
     template: settings.template,
     paletteId: settings.paletteId,
@@ -131,13 +137,22 @@ export function captureBrandPreset(name: string, settings: SmartRedSettings, id?
     showHeader: settings.user.showHeader,
     showFooter: settings.user.showFooter,
   };
-  if (typeof settings.theme.spacing === 'number' && Number.isFinite(settings.theme.spacing)) {
+  if (
+    typeof settings.theme.spacing === 'number' &&
+    Number.isFinite(settings.theme.spacing)
+  ) {
     snapshot.spacing = settings.theme.spacing;
   }
-  if (typeof settings.theme.lineHeight === 'number' && Number.isFinite(settings.theme.lineHeight)) {
+  if (
+    typeof settings.theme.lineHeight === 'number' &&
+    Number.isFinite(settings.theme.lineHeight)
+  ) {
     snapshot.lineHeight = settings.theme.lineHeight;
   }
-  if (typeof settings.theme.letterSpacing === 'number' && Number.isFinite(settings.theme.letterSpacing)) {
+  if (
+    typeof settings.theme.letterSpacing === 'number' &&
+    Number.isFinite(settings.theme.letterSpacing)
+  ) {
     snapshot.letterSpacing = settings.theme.letterSpacing;
   }
   return {
@@ -147,7 +162,10 @@ export function captureBrandPreset(name: string, settings: SmartRedSettings, id?
   };
 }
 
-export function applyBrandPreset(settings: SmartRedSettings, preset: BrandPreset): SmartRedSettings {
+export function applyBrandPreset(
+  settings: SmartRedSettings,
+  preset: BrandPreset,
+): SmartRedSettings {
   const result = structuredClone(settings);
   const p = preset.snapshot;
   result.template = p.template;
@@ -174,12 +192,17 @@ export function applyBrandPreset(settings: SmartRedSettings, preset: BrandPreset
   result.user.showFooter = p.showFooter;
   applyThemePreset(
     result,
-    p.paletteId === 'template' ? DEFAULT_PALETTE : getPalette(p.paletteId) || DEFAULT_PALETTE
+    p.paletteId === 'template'
+      ? DEFAULT_PALETTE
+      : getPalette(p.paletteId) || DEFAULT_PALETTE,
   );
   return result;
 }
 
-export function upsertBrandPreset(list: BrandPreset[], preset: BrandPreset): BrandPreset[] {
+export function upsertBrandPreset(
+  list: BrandPreset[],
+  preset: BrandPreset,
+): BrandPreset[] {
   const index = list.findIndex((item) => item.id === preset.id);
   if (index < 0) return [...list, preset];
   const result = [...list];
@@ -187,11 +210,17 @@ export function upsertBrandPreset(list: BrandPreset[], preset: BrandPreset): Bra
   return result;
 }
 
-export function deleteBrandPreset(list: BrandPreset[], id: string): BrandPreset[] {
+export function deleteBrandPreset(
+  list: BrandPreset[],
+  id: string,
+): BrandPreset[] {
   return list.filter((item) => item.id !== id);
 }
 
-export function findPresetByName(list: BrandPreset[], name: string | undefined): BrandPreset | undefined {
+export function findPresetByName(
+  list: BrandPreset[],
+  name: string | undefined,
+): BrandPreset | undefined {
   if (!name) return undefined;
   const normalized = name.trim().toLowerCase();
   return list.find((item) => item.name.trim().toLowerCase() === normalized);
@@ -212,10 +241,12 @@ export function normalizeBrandPresets(raw: unknown): BrandPreset[] {
       return [];
     }
     const p = rec.snapshot as Record<string, unknown>;
-    if (typeof p.template !== 'string' || typeof p.paletteId !== 'string') return [];
+    if (typeof p.template !== 'string' || typeof p.paletteId !== 'string')
+      return [];
     const rawLayout = p.coverLayout;
     const layout: CoverLayoutSetting =
-      typeof rawLayout === 'string' && layouts.includes(rawLayout as CoverLayoutSetting)
+      typeof rawLayout === 'string' &&
+      layouts.includes(rawLayout as CoverLayoutSetting)
         ? (rawLayout as CoverLayoutSetting)
         : 'auto';
     const snapshot: BrandPresetSnapshot = {
@@ -236,7 +267,10 @@ export function normalizeBrandPresets(raw: unknown): BrandPreset[] {
     if (typeof p.lineHeight === 'number' && Number.isFinite(p.lineHeight)) {
       snapshot.lineHeight = p.lineHeight;
     }
-    if (typeof p.letterSpacing === 'number' && Number.isFinite(p.letterSpacing)) {
+    if (
+      typeof p.letterSpacing === 'number' &&
+      Number.isFinite(p.letterSpacing)
+    ) {
       snapshot.letterSpacing = p.letterSpacing;
     }
     return [

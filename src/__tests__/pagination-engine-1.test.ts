@@ -1,20 +1,25 @@
-import { describe, expect, test } from "bun:test";
-import { paginateMeasured } from "../pagination-engine";
-import { BlockType, type SemanticBlock } from "../types";
-import { blockHeight, cjkLines, makeContext, paragraph } from "./pagination-helpers";
+import { describe, expect, test } from 'bun:test';
+import { paginateMeasured } from '../pagination-engine';
+import { BlockType, type SemanticBlock } from '../types';
+import {
+  blockHeight,
+  cjkLines,
+  makeContext,
+  paragraph,
+} from './pagination-helpers';
 
-describe("paginateMeasured basics", () => {
-  test("empty input returns no pages", () => {
+describe('paginateMeasured basics', () => {
+  test('empty input returns no pages', () => {
     expect(paginateMeasured([], makeContext(100))).toEqual([]);
   });
 
-  test("non-positive available height returns no pages", () => {
+  test('non-positive available height returns no pages', () => {
     const blocks = [paragraph(cjkLines(2))];
     expect(paginateMeasured(blocks, makeContext(0))).toEqual([]);
     expect(paginateMeasured(blocks, makeContext(-50))).toEqual([]);
   });
 
-  test("single small block produces one page without continuation", () => {
+  test('single small block produces one page without continuation', () => {
     const block = paragraph(cjkLines(2));
     const pages = paginateMeasured([block], makeContext(100));
 
@@ -25,11 +30,11 @@ describe("paginateMeasured basics", () => {
     expect(pages[0].continuationFrom).toBeUndefined();
   });
 
-  test("blocks that fit together stay on one page in order", () => {
+  test('blocks that fit together stay on one page in order', () => {
     const blocks: SemanticBlock[] = [
-      { type: BlockType.Heading, content: "标题", metadata: { level: 2 } },
+      { type: BlockType.Heading, content: '标题', metadata: { level: 2 } },
       paragraph(cjkLines(3)),
-      { type: BlockType.List, content: "- 一\n- 二" },
+      { type: BlockType.List, content: '- 一\n- 二' },
     ];
     const pages = paginateMeasured(blocks, makeContext(100));
 
@@ -41,18 +46,18 @@ describe("paginateMeasured basics", () => {
     ]);
   });
 
-  test("a block exactly filling the page still fits", () => {
+  test('a block exactly filling the page still fits', () => {
     const pages = paginateMeasured([paragraph(cjkLines(10))], makeContext(100));
 
     expect(pages).toHaveLength(1);
     expect(pages[0].hasContinuation).toBe(false);
   });
 
-  test("page indexing and continuation links across multiple pages", () => {
+  test('page indexing and continuation links across multiple pages', () => {
     const blocks: SemanticBlock[] = [
-      { type: BlockType.Image, content: "a.png", metadata: { height: 90 } },
-      { type: BlockType.Image, content: "b.png", metadata: { height: 90 } },
-      { type: BlockType.Image, content: "c.png", metadata: { height: 90 } },
+      { type: BlockType.Image, content: 'a.png', metadata: { height: 90 } },
+      { type: BlockType.Image, content: 'b.png', metadata: { height: 90 } },
+      { type: BlockType.Image, content: 'c.png', metadata: { height: 90 } },
     ];
     const pages = paginateMeasured(blocks, makeContext(100));
 
@@ -61,13 +66,13 @@ describe("paginateMeasured basics", () => {
     expect(pages.map((p) => p.continuationFrom)).toEqual([undefined, 0, 1]);
   });
 
-  test("every page fits the available height and no content is lost", () => {
+  test('every page fits the available height and no content is lost', () => {
     const ctx = makeContext(100);
     const blocks = [
-      paragraph(cjkLines(7, "一")),
-      paragraph(cjkLines(8, "二")),
-      paragraph(cjkLines(6, "三")),
-      paragraph(cjkLines(9, "四")),
+      paragraph(cjkLines(7, '一')),
+      paragraph(cjkLines(8, '二')),
+      paragraph(cjkLines(6, '三')),
+      paragraph(cjkLines(9, '四')),
     ];
     const pages = paginateMeasured(blocks, ctx);
 
@@ -75,15 +80,18 @@ describe("paginateMeasured basics", () => {
     for (const page of pages) {
       expect(ctx.measure(page.blocks)).toBeLessThanOrEqual(100);
     }
-    const joined = pages.flatMap((p) => p.blocks).map((b) => b.content).join("");
-    expect(joined).toBe(blocks.map((b) => b.content).join(""));
+    const joined = pages
+      .flatMap((p) => p.blocks)
+      .map((b) => b.content)
+      .join('');
+    expect(joined).toBe(blocks.map((b) => b.content).join(''));
   });
 
-  test("no page is emitted empty", () => {
+  test('no page is emitted empty', () => {
     const blocks: SemanticBlock[] = [
-      paragraph(cjkLines(9, "甲")),
-      { type: BlockType.HorizontalRule, content: "" },
-      paragraph(cjkLines(9, "乙")),
+      paragraph(cjkLines(9, '甲')),
+      { type: BlockType.HorizontalRule, content: '' },
+      paragraph(cjkLines(9, '乙')),
     ];
     const pages = paginateMeasured(blocks, makeContext(100));
 

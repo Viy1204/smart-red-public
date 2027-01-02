@@ -1,4 +1,4 @@
-import { Window } from "happy-dom";
+import { Window } from 'happy-dom';
 
 const window = new Window();
 const document = window.document;
@@ -10,7 +10,8 @@ const document = window.document;
 (globalThis as any).HTMLStyleElement = window.HTMLStyleElement;
 (globalThis as any).ShadowRoot = window.ShadowRoot;
 (globalThis as any).getComputedStyle = window.getComputedStyle.bind(window);
-(globalThis as any).requestAnimationFrame = (fn: FrameRequestCallback) => setTimeout(fn, 16);
+(globalThis as any).requestAnimationFrame = (fn: FrameRequestCallback) =>
+  setTimeout(fn, 16);
 (globalThis as any).cancelAnimationFrame = (id: number) => clearTimeout(id);
 
 (window.HTMLElement.prototype as any).empty = function () {
@@ -21,13 +22,21 @@ const document = window.document;
 (window.HTMLElement.prototype as any).addClass = function (...cls: string[]) {
   this.classList.add(...cls);
 };
-(window.HTMLElement.prototype as any).removeClass = function (...cls: string[]) {
+(window.HTMLElement.prototype as any).removeClass = function (
+  ...cls: string[]
+) {
   this.classList.remove(...cls);
 };
-(window.HTMLElement.prototype as any).toggleClass = function (cls: string, force?: boolean) {
+(window.HTMLElement.prototype as any).toggleClass = function (
+  cls: string,
+  force?: boolean,
+) {
   this.classList.toggle(cls, force);
 };
-(window.HTMLElement.prototype as any).createEl = function (tag: string, attrs?: any) {
+(window.HTMLElement.prototype as any).createEl = function (
+  tag: string,
+  attrs?: any,
+) {
   const el = document.createElement(tag);
   if (attrs?.cls) el.className = attrs.cls;
   if (attrs?.text) el.textContent = attrs.text;
@@ -39,7 +48,8 @@ const document = window.document;
   this.appendChild(el);
   return el;
 };
-(window.HTMLElement.prototype as any).setAttribute = window.HTMLElement.prototype.setAttribute;
+(window.HTMLElement.prototype as any).setAttribute =
+  window.HTMLElement.prototype.setAttribute;
 (window.HTMLElement.prototype as any).createDiv = function (attrs?: any) {
   return this.createEl('div', attrs);
 };
@@ -49,7 +59,9 @@ const document = window.document;
 (window.HTMLElement.prototype as any).setText = function (text: string) {
   this.textContent = text;
 };
-(window.Element.prototype as any).instanceOf = function (ctor: abstract new (...args: any[]) => unknown) {
+(window.Element.prototype as any).instanceOf = function (
+  ctor: abstract new (...args: any[]) => unknown,
+) {
   return this instanceof ctor;
 };
 
@@ -72,12 +84,16 @@ const makeGlobalEl = (tag: string, attrs?: any) => {
 (globalThis as any).createDiv = (attrs?: any) => makeGlobalEl('div', attrs);
 (globalThis as any).createSpan = (attrs?: any) => makeGlobalEl('span', attrs);
 
-(window.HTMLElement.prototype as any).setCssStyles = function (styles: Record<string, string>) {
+(window.HTMLElement.prototype as any).setCssStyles = function (
+  styles: Record<string, string>,
+) {
   for (const [key, value] of Object.entries(styles)) {
     (this.style as any)[key] = value;
   }
 };
-(window.HTMLElement.prototype as any).setCssProps = function (props: Record<string, string>) {
+(window.HTMLElement.prototype as any).setCssProps = function (
+  props: Record<string, string>,
+) {
   for (const [key, value] of Object.entries(props)) {
     this.style.setProperty(key, value);
   }
@@ -96,7 +112,9 @@ class MockCSSStyleSheet {
 (globalThis as any).CSSStyleSheet = MockCSSStyleSheet;
 
 const originalAttachShadow = (window.HTMLElement.prototype as any).attachShadow;
-(window.HTMLElement.prototype as any).attachShadow = function (init: ShadowRootInit) {
+(window.HTMLElement.prototype as any).attachShadow = function (
+  init: ShadowRootInit,
+) {
   const shadow = originalAttachShadow.call(this, init);
   (shadow as any).adoptedStyleSheets = [];
   Object.defineProperty(shadow, 'adoptedStyleSheets', {

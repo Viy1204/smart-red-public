@@ -24,7 +24,8 @@ function normalizeYamlValue(raw: string): string {
 function normalizeCoverValue(raw: string): string {
   let val = normalizeYamlValue(raw);
   if (!val) return '';
-  const wikiMatch = val.match(/^!\[\[([^\]]+)\]\]$/) ?? val.match(/^\[\[([^\]]+)\]\]$/);
+  const wikiMatch =
+    val.match(/^!\[\[([^\]]+)\]\]$/) ?? val.match(/^\[\[([^\]]+)\]\]$/);
   if (wikiMatch) {
     val = wikiMatch[1].split('|')[0].trim();
   }
@@ -51,13 +52,19 @@ export function extractFrontmatterMeta(markdown: string): FrontmatterMeta {
       const rawValue = kvMatch[2] ?? '';
 
       if (!scalars.has(key)) {
-        const val = key === 'cover' ? normalizeCoverValue(rawValue) : normalizeYamlValue(rawValue);
+        const val =
+          key === 'cover'
+            ? normalizeCoverValue(rawValue)
+            : normalizeYamlValue(rawValue);
         if (val) scalars.set(key, val);
       }
     }
 
     const meta: FrontmatterMeta = {};
-    const subtitle = scalars.get('subtitle') || scalars.get('summary') || scalars.get('description');
+    const subtitle =
+      scalars.get('subtitle') ||
+      scalars.get('summary') ||
+      scalars.get('description');
     const series = scalars.get('series') || scalars.get('kicker');
     const cover = scalars.get('cover');
     const preset = scalars.get('preset');
@@ -78,7 +85,7 @@ export interface MarkdownRendererAPI {
     markdown: string,
     el: HTMLElement,
     sourcePath: string,
-    component: unknown
+    component: unknown,
   ): Promise<void>;
 }
 
@@ -89,7 +96,10 @@ export class MarkdownParser {
     this.renderer = renderer ?? null;
   }
 
-  parse(markdown: string, options?: { softLineBreaks?: boolean }): SemanticBlock[] {
+  parse(
+    markdown: string,
+    options?: { softLineBreaks?: boolean },
+  ): SemanticBlock[] {
     const preprocessed = this.preprocess(markdown);
     return this.parseBlocks(preprocessed, options?.softLineBreaks === true);
   }
@@ -122,7 +132,8 @@ export class MarkdownParser {
   private convertImageEmbeds(text: string): string {
     return text.replace(
       /!\[\[([^\]|]+\.(?:png|jpe?g|gif|webp|svg|bmp|avif))(?:\|([^\]]*))?\]\]/gi,
-      (_m, file: string, alt: string | undefined) => `![${alt ?? ''}](${file.trim()})`
+      (_m, file: string, alt: string | undefined) =>
+        `![${alt ?? ''}](${file.trim()})`,
     );
   }
 
@@ -184,7 +195,10 @@ export class MarkdownParser {
 
       if (line.trimStart().startsWith('```')) {
         const lang = line.trimStart().slice(3).trim();
-        const { content: codeContent, endLine } = this.collectCodeBlock(lines, i);
+        const { content: codeContent, endLine } = this.collectCodeBlock(
+          lines,
+          i,
+        );
         blocks.push({
           type: BlockType.CodeBlock,
           content: codeContent,
@@ -222,7 +236,10 @@ export class MarkdownParser {
           i = endLine + 1;
           continue;
         }
-        const { content: quoteContent, endLine } = this.collectBlockquote(lines, i);
+        const { content: quoteContent, endLine } = this.collectBlockquote(
+          lines,
+          i,
+        );
         blocks.push({
           type: BlockType.Blockquote,
           content: quoteContent,
@@ -258,7 +275,10 @@ export class MarkdownParser {
       if (paraContent.trim()) {
         blocks.push({
           type: BlockType.Paragraph,
-          content: this.normalizeParagraphSoftBreaks(paraContent, softLineBreaks),
+          content: this.normalizeParagraphSoftBreaks(
+            paraContent,
+            softLineBreaks,
+          ),
         });
       }
       i = endLine + 1;
@@ -267,7 +287,10 @@ export class MarkdownParser {
     return blocks;
   }
 
-  private collectCodeBlock(lines: string[], start: number): { content: string; endLine: number } {
+  private collectCodeBlock(
+    lines: string[],
+    start: number,
+  ): { content: string; endLine: number } {
     const content: string[] = [];
     let i = start + 1;
     while (i < lines.length && !lines[i].trimStart().startsWith('```')) {
@@ -277,7 +300,10 @@ export class MarkdownParser {
     return { content: content.join('\n'), endLine: i };
   }
 
-  private collectTable(lines: string[], start: number): { content: string; endLine: number } {
+  private collectTable(
+    lines: string[],
+    start: number,
+  ): { content: string; endLine: number } {
     const content: string[] = [];
     let i = start;
     while (i < lines.length && lines[i].trimStart().startsWith('|')) {
@@ -287,7 +313,10 @@ export class MarkdownParser {
     return { content: content.join('\n'), endLine: i - 1 };
   }
 
-  private collectBlockquote(lines: string[], start: number): { content: string; endLine: number } {
+  private collectBlockquote(
+    lines: string[],
+    start: number,
+  ): { content: string; endLine: number } {
     const content: string[] = [];
     let i = start;
     while (i < lines.length && lines[i].trimStart().startsWith('>')) {
@@ -297,22 +326,33 @@ export class MarkdownParser {
     return { content: content.join('\n'), endLine: i - 1 };
   }
 
-  private collectCalloutBody(lines: string[], start: number): { content: string; endLine: number } {
+  private collectCalloutBody(
+    lines: string[],
+    start: number,
+  ): { content: string; endLine: number } {
     const content: string[] = [];
     let i = start + 1;
     while (i < lines.length && lines[i].trimStart().startsWith('>')) {
-      content.push(lines[i].trimStart().replace(/\r$/, '').replace(/^>\s?/, ''));
+      content.push(
+        lines[i].trimStart().replace(/\r$/, '').replace(/^>\s?/, ''),
+      );
       i++;
     }
     return { content: content.join('\n').trim(), endLine: i - 1 };
   }
 
-  private collectList(lines: string[], start: number): { content: string; endLine: number } {
+  private collectList(
+    lines: string[],
+    start: number,
+  ): { content: string; endLine: number } {
     const content: string[] = [];
     let i = start;
     while (i < lines.length) {
       const line = lines[i];
-      if (line.trim() === '') { i++; continue; }
+      if (line.trim() === '') {
+        i++;
+        continue;
+      }
       if (/^[\s]*[-*+]\s/.test(line) || /^[\s]*\d+\.\s/.test(line)) {
         content.push(line);
         i++;
@@ -326,7 +366,10 @@ export class MarkdownParser {
     return { content: content.join('\n'), endLine: i - 1 };
   }
 
-  private collectParagraph(lines: string[], start: number): { content: string; endLine: number } {
+  private collectParagraph(
+    lines: string[],
+    start: number,
+  ): { content: string; endLine: number } {
     const content: string[] = [];
     let i = start;
     while (i < lines.length) {
@@ -346,7 +389,10 @@ export class MarkdownParser {
     return { content: content.join('\n'), endLine: Math.max(start, i - 1) };
   }
 
-  private normalizeParagraphSoftBreaks(content: string, softLineBreaks = false): string {
+  private normalizeParagraphSoftBreaks(
+    content: string,
+    softLineBreaks = false,
+  ): string {
     const lines = content.split('\n');
     let result = '';
 

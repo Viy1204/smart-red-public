@@ -1,7 +1,7 @@
-import { Window } from "happy-dom";
-import { writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { Window } from 'happy-dom';
+import { writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const win = new Window();
 const doc = win.document;
@@ -25,79 +25,92 @@ proto.addClass = function (this: HTMLElement, ...cls: string[]) {
 proto.removeClass = function (this: HTMLElement, ...cls: string[]) {
   this.classList.remove(...cls);
 };
-proto.setCssStyles = function (this: HTMLElement, styles: Record<string, string>) {
+proto.setCssStyles = function (
+  this: HTMLElement,
+  styles: Record<string, string>,
+) {
   for (const [key, value] of Object.entries(styles)) {
     (this.style as unknown as Record<string, string>)[key] = value;
   }
 };
-proto.setCssProps = function (this: HTMLElement, props: Record<string, string>) {
+proto.setCssProps = function (
+  this: HTMLElement,
+  props: Record<string, string>,
+) {
   for (const [key, value] of Object.entries(props)) {
     this.style.setProperty(key, value);
   }
 };
 
-const { templates } = await import("../src/templates/gallery");
-const palettesMod = await import("../src/palettes");
+const { templates } = await import('../src/templates/gallery');
+const palettesMod = await import('../src/palettes');
 const { THEME_PRESETS, templateTone } = palettesMod;
-const { MarkdownParser } = await import("../src/markdown-parser");
-const { renderBlocks, renderInlineMarkdown, coverTitleLines, escapeHtml } = await import(
-  "../src/templates/utils"
+const { MarkdownParser } = await import('../src/markdown-parser');
+const { renderBlocks, renderInlineMarkdown, coverTitleLines, escapeHtml } =
+  await import('../src/templates/utils');
+const { computeHeaderReserve, CARD_WIDTH, CARD_HEIGHT } = await import(
+  '../src/template-renderer'
 );
-const { computeHeaderReserve, CARD_WIDTH, CARD_HEIGHT } = await import("../src/template-renderer");
-const { BlockType } = await import("../src/types");
+const { BlockType } = await import('../src/types');
 
-import type { SemanticBlock } from "../src/types";
-import type { Template, TemplateThemeOverrides, TemplateUserInfo } from "../src/templates/types";
-import type { ThemePreset } from "../src/palettes";
+import type { SemanticBlock } from '../src/types';
+import type {
+  Template,
+  TemplateThemeOverrides,
+  TemplateUserInfo,
+} from '../src/templates/types';
+import type { ThemePreset } from '../src/palettes';
 
-const { resolveSemanticTokens } = await import("./preview-tokens");
+const { resolveSemanticTokens } = await import('./preview-tokens');
 let fallbackCount = 0;
-const countFallback = () => { fallbackCount++; };
+const countFallback = () => {
+  fallbackCount++;
+};
 
 function resolveV03LegacyTokens(
   theme: Partial<TemplateThemeOverrides>,
-  fallbackBg = "#FAFBFD"
+  fallbackBg = '#FAFBFD',
 ): Record<string, string> {
   if (!theme.textColor || !theme.backgroundColor) return {};
   const background = theme.backgroundColor || fallbackBg;
-  const foreground = theme.textColor || "#23262b";
+  const foreground = theme.textColor || '#23262b';
   const accent = theme.accentColor || foreground;
   const soft = theme.highlightColor || accent;
   return {
-    "--paper": background,
-    "--cover-paper": theme.highlightColor || background,
-    "--body": foreground,
-    "--heading": foreground,
-    "--quote": foreground,
-    "--accent": accent,
-    "--accent-soft": soft,
-    "--chrome": accent,
-    "--muted": accent,
-    "--quote-bg": soft,
-    "--inline-code-bg": soft,
-    "--table-head": soft,
-    "--image-bg": soft,
-    "--rule": soft,
-    "--hairline": soft,
-    "--code-bg": foreground,
-    "--code": background,
-    "--strong-color": theme.boldColor || foreground,
-    "--highlight-color": soft,
-    "--h1-color": theme.h1Color || foreground,
-    "--h2-color": theme.h2Color || foreground,
-    "--h3-color": theme.h3Color || foreground,
+    '--paper': background,
+    '--cover-paper': theme.highlightColor || background,
+    '--body': foreground,
+    '--heading': foreground,
+    '--quote': foreground,
+    '--accent': accent,
+    '--accent-soft': soft,
+    '--chrome': accent,
+    '--muted': accent,
+    '--quote-bg': soft,
+    '--inline-code-bg': soft,
+    '--table-head': soft,
+    '--image-bg': soft,
+    '--rule': soft,
+    '--hairline': soft,
+    '--code-bg': foreground,
+    '--code': background,
+    '--strong-color': theme.boldColor || foreground,
+    '--highlight-color': soft,
+    '--h1-color': theme.h1Color || foreground,
+    '--h2-color': theme.h2Color || foreground,
+    '--h3-color': theme.h3Color || foreground,
   };
 }
 
 function extractCssVar(css: string, varName: string, fallback: string): string {
-  const escaped = varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escaped = varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(`${escaped}\\s*:\\s*(#[0-9a-fA-F]{3,6})\\b`);
   const m = css.match(re);
   return m ? m[1] : fallback;
 }
 
-const COVER_TITLE = "负责企业 AI 选型采购的人，必须看懂这 9 件事";
-const COVER_SUBTITLE = "避开参数崇拜，从灰度和止损边界重写验收表";
+const COVER_TITLE = '负责企业 AI 选型采购的人，必须看懂这 9 件事';
+const COVER_SUBTITLE = '避开参数崇拜，从灰度和止损边界重写验收表';
 
 const SAMPLE_MARKDOWN = `# 别拿模型参数当验收标准
 
@@ -131,7 +144,7 @@ const SAMPLE_MARKDOWN = `# 别拿模型参数当验收标准
 `;
 
 interface SimulatedCallout {
-  type: "tip" | "warning" | "note";
+  type: 'tip' | 'warning' | 'note';
   label: string;
   title: string;
   bodyHtml: string;
@@ -139,26 +152,26 @@ interface SimulatedCallout {
 
 function extractSimulatedCallouts(markdown: string): SimulatedCallout[] {
   const results: SimulatedCallout[] = [];
-  const labelMap: Record<SimulatedCallout["type"], string> = {
-    tip: "Tip 建议",
-    warning: "Warning 警示",
-    note: "Note 备忘",
+  const labelMap: Record<SimulatedCallout['type'], string> = {
+    tip: 'Tip 建议',
+    warning: 'Warning 警示',
+    note: 'Note 备忘',
   };
   const regex = /^> \[!(tip|warning|note)\][ \t]*([^\n]*)\n((?:>.*\n?)*)/gim;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(markdown)) !== null) {
-    const type = match[1].toLowerCase() as SimulatedCallout["type"];
+    const type = match[1].toLowerCase() as SimulatedCallout['type'];
     const title = match[2].trim() || labelMap[type];
     const bodyRaw = match[3]
-      .split("\n")
-      .map((line) => line.replace(/^>\s?/, "").trim())
+      .split('\n')
+      .map((line) => line.replace(/^>\s?/, '').trim())
       .filter(Boolean)
-      .join("\n");
+      .join('\n');
     results.push({
       type,
       label: labelMap[type],
       title,
-      bodyHtml: renderInlineMarkdown(bodyRaw).replace(/\n/g, "<br />"),
+      bodyHtml: renderInlineMarkdown(bodyRaw).replace(/\n/g, '<br />'),
     });
   }
   return results;
@@ -169,7 +182,7 @@ const parsedBlocks: SemanticBlock[] = parser.parse(SAMPLE_MARKDOWN);
 const callouts: SimulatedCallout[] = extractSimulatedCallouts(SAMPLE_MARKDOWN);
 
 const h3Index = parsedBlocks.findIndex(
-  (b) => b.type === BlockType.Heading && (b.metadata?.level as number) === 3
+  (b) => b.type === BlockType.Heading && (b.metadata?.level as number) === 3,
 );
 const page1Blocks = h3Index > 0 ? parsedBlocks.slice(0, h3Index) : parsedBlocks;
 const page2Blocks =
@@ -179,17 +192,17 @@ const page2Blocks =
         {
           type: BlockType.Paragraph,
           content:
-            "把上面两栏填完，**真正能进复试的供应商**通常只剩两家。==**先定止损底线，再谈扩容节奏**==，比追新模型更有用。",
+            '把上面两栏填完，**真正能进复试的供应商**通常只剩两家。==**先定止损底线，再谈扩容节奏**==，比追新模型更有用。',
         },
       ]
     : parsedBlocks;
 
 const SAMPLE_USER: Partial<TemplateUserInfo> = {
-  nickname: "经典文库",
-  handle: "classics_notes",
-  subtitle: "组织与 AI 落地观察",
+  nickname: '经典文库',
+  handle: 'classics_notes',
+  subtitle: '组织与 AI 落地观察',
   verifiedBadge: true,
-  footer: "Smart RED",
+  footer: 'Smart RED',
   showHeader: true,
   showFooter: true,
   roundAvatar: true,
@@ -198,7 +211,7 @@ const SAMPLE_USER: Partial<TemplateUserInfo> = {
 interface CandidatePalettePreset {
   id: string;
   label: string;
-  tone: "template" | "light" | "dark";
+  tone: 'template' | 'light' | 'dark';
   swatch: string;
   accentSwatch: string;
   theme?: Partial<TemplateThemeOverrides>;
@@ -207,142 +220,142 @@ interface CandidatePalettePreset {
 
 const V04_PALETTES: CandidatePalettePreset[] = [
   {
-    id: "native",
-    label: "模板原色",
-    tone: "template",
-    swatch: "#FAFBFD",
-    accentSwatch: "#C83E2B",
+    id: 'native',
+    label: '模板原色',
+    tone: 'template',
+    swatch: '#FAFBFD',
+    accentSwatch: '#C83E2B',
   },
   {
-    id: "gallery-vermilion",
-    label: "画廊朱砂",
-    tone: "light",
-    swatch: "#FAFBFD",
-    accentSwatch: "#C83E2B",
-    posterCoverBg: "#8F2217",
+    id: 'gallery-vermilion',
+    label: '画廊朱砂',
+    tone: 'light',
+    swatch: '#FAFBFD',
+    accentSwatch: '#C83E2B',
+    posterCoverBg: '#8F2217',
     theme: {
-      backgroundColor: "#FAFBFD",
-      textColor: "#14171D",
-      accentColor: "#C83E2B",
-      boldColor: "#9A281A",
-      highlightColor: "#F9E2DE",
-      h1Color: "#101217",
-      h2Color: "#101217",
-      h3Color: "#101217",
+      backgroundColor: '#FAFBFD',
+      textColor: '#14171D',
+      accentColor: '#C83E2B',
+      boldColor: '#9A281A',
+      highlightColor: '#F9E2DE',
+      h1Color: '#101217',
+      h2Color: '#101217',
+      h3Color: '#101217',
     },
   },
   {
-    id: "cobalt-stone",
-    label: "群青建筑",
-    tone: "light",
-    swatch: "#F5F7FA",
-    accentSwatch: "#1D4ED8",
-    posterCoverBg: "#15327A",
+    id: 'cobalt-stone',
+    label: '群青建筑',
+    tone: 'light',
+    swatch: '#F5F7FA',
+    accentSwatch: '#1D4ED8',
+    posterCoverBg: '#15327A',
     theme: {
-      backgroundColor: "#F5F7FA",
-      textColor: "#131B2E",
-      accentColor: "#1D4ED8",
-      boldColor: "#173CA3",
-      highlightColor: "#DEE8FA",
-      h1Color: "#0F1626",
-      h2Color: "#0F1626",
-      h3Color: "#0F1626",
+      backgroundColor: '#F5F7FA',
+      textColor: '#131B2E',
+      accentColor: '#1D4ED8',
+      boldColor: '#173CA3',
+      highlightColor: '#DEE8FA',
+      h1Color: '#0F1626',
+      h2Color: '#0F1626',
+      h3Color: '#0F1626',
     },
   },
   {
-    id: "forest-paper",
-    label: "松烟墨绿",
-    tone: "light",
-    swatch: "#F4F7F5",
-    accentSwatch: "#1B5E48",
-    posterCoverBg: "#143A2E",
+    id: 'forest-paper',
+    label: '松烟墨绿',
+    tone: 'light',
+    swatch: '#F4F7F5',
+    accentSwatch: '#1B5E48',
+    posterCoverBg: '#143A2E',
     theme: {
-      backgroundColor: "#F4F7F5",
-      textColor: "#16241E",
-      accentColor: "#1B5E48",
-      boldColor: "#144937",
-      highlightColor: "#D9EAE2",
-      h1Color: "#101D17",
-      h2Color: "#101D17",
-      h3Color: "#101D17",
+      backgroundColor: '#F4F7F5',
+      textColor: '#16241E',
+      accentColor: '#1B5E48',
+      boldColor: '#144937',
+      highlightColor: '#D9EAE2',
+      h1Color: '#101D17',
+      h2Color: '#101D17',
+      h3Color: '#101D17',
     },
   },
   {
-    id: "sienna-editorial",
-    label: "暖纸赭石",
-    tone: "light",
-    swatch: "#F9F5EE",
-    accentSwatch: "#A64B2A",
-    posterCoverBg: "#5B2A18",
+    id: 'sienna-editorial',
+    label: '暖纸赭石',
+    tone: 'light',
+    swatch: '#F9F5EE',
+    accentSwatch: '#A64B2A',
+    posterCoverBg: '#5B2A18',
     theme: {
-      backgroundColor: "#F9F5EE",
-      textColor: "#241E1A",
-      accentColor: "#A64B2A",
-      boldColor: "#85381D",
-      highlightColor: "#F1E0CE",
-      h1Color: "#1D1713",
-      h2Color: "#1D1713",
-      h3Color: "#1D1713",
+      backgroundColor: '#F9F5EE',
+      textColor: '#241E1A',
+      accentColor: '#A64B2A',
+      boldColor: '#85381D',
+      highlightColor: '#F1E0CE',
+      h1Color: '#1D1713',
+      h2Color: '#1D1713',
+      h3Color: '#1D1713',
     },
   },
   {
-    id: "roast-espresso",
-    label: "深焙咖啡",
-    tone: "dark",
-    swatch: "#161210",
-    accentSwatch: "#DDA15E",
-    posterCoverBg: "#261B15",
+    id: 'roast-espresso',
+    label: '深焙咖啡',
+    tone: 'dark',
+    swatch: '#161210',
+    accentSwatch: '#DDA15E',
+    posterCoverBg: '#261B15',
     theme: {
-      backgroundColor: "#161210",
-      textColor: "#EAE1D6",
-      accentColor: "#DDA15E",
-      boldColor: "#F2C58A",
-      highlightColor: "#3A2C1E",
-      h1Color: "#F5EFE6",
-      h2Color: "#F5EFE6",
-      h3Color: "#F5EFE6",
+      backgroundColor: '#161210',
+      textColor: '#EAE1D6',
+      accentColor: '#DDA15E',
+      boldColor: '#F2C58A',
+      highlightColor: '#3A2C1E',
+      h1Color: '#F5EFE6',
+      h2Color: '#F5EFE6',
+      h3Color: '#F5EFE6',
     },
   },
   {
-    id: "prussian-night",
-    label: "普鲁士夜",
-    tone: "dark",
-    swatch: "#0F1722",
-    accentSwatch: "#5BC0BE",
-    posterCoverBg: "#12243A",
+    id: 'prussian-night',
+    label: '普鲁士夜',
+    tone: 'dark',
+    swatch: '#0F1722',
+    accentSwatch: '#5BC0BE',
+    posterCoverBg: '#12243A',
     theme: {
-      backgroundColor: "#0F1722",
-      textColor: "#E6EEF5",
-      accentColor: "#5BC0BE",
-      boldColor: "#89DAD8",
-      highlightColor: "#1A3342",
-      h1Color: "#F2F7FB",
-      h2Color: "#F2F7FB",
-      h3Color: "#F2F7FB",
+      backgroundColor: '#0F1722',
+      textColor: '#E6EEF5',
+      accentColor: '#5BC0BE',
+      boldColor: '#89DAD8',
+      highlightColor: '#1A3342',
+      h1Color: '#F2F7FB',
+      h2Color: '#F2F7FB',
+      h3Color: '#F2F7FB',
     },
   },
   {
-    id: "charcoal-jade",
-    label: "松炭墨石",
-    tone: "dark",
-    swatch: "#141715",
-    accentSwatch: "#5CB88A",
-    posterCoverBg: "#162B22",
+    id: 'charcoal-jade',
+    label: '松炭墨石',
+    tone: 'dark',
+    swatch: '#141715',
+    accentSwatch: '#5CB88A',
+    posterCoverBg: '#162B22',
     theme: {
-      backgroundColor: "#141715",
-      textColor: "#ECECE6",
-      accentColor: "#5CB88A",
-      boldColor: "#8AD4AE",
-      highlightColor: "#1E352A",
-      h1Color: "#F5F5F0",
-      h2Color: "#F5F5F0",
-      h3Color: "#F5F5F0",
+      backgroundColor: '#141715',
+      textColor: '#ECECE6',
+      accentColor: '#5CB88A',
+      boldColor: '#8AD4AE',
+      highlightColor: '#1E352A',
+      h1Color: '#F5F5F0',
+      h2Color: '#F5F5F0',
+      h3Color: '#F5F5F0',
     },
   },
 ];
 
 interface FlagshipCandidate {
-  id: "swiss-gallery" | "chromatic-poster" | "ink-editorial";
+  id: 'swiss-gallery' | 'chromatic-poster' | 'ink-editorial';
   name: string;
   enName: string;
   summary: string;
@@ -717,41 +730,42 @@ const CANDIDATE_COMMON_CSS = `
 
 const FLAGSHIP_CANDIDATES: FlagshipCandidate[] = [
   {
-    id: "swiss-gallery",
-    name: "瑞士画廊",
-    enName: "Swiss Gallery",
-    summary: "冷白画廊纸面、1px 建筑标线与三档正文字阶，单点朱砂强调，零装饰噪音。",
+    id: 'swiss-gallery',
+    name: '瑞士画廊',
+    enName: 'Swiss Gallery',
+    summary:
+      '冷白画廊纸面、1px 建筑标线与三档正文字阶，单点朱砂强调，零装饰噪音。',
     defaultTokens: {
-      "--paper": "#FAFBFD",
-      "--cover-paper": "#F3F5F8",
-      "--cover-ink": "#111318",
-      "--cover-muted": "#525B68",
-      "--cover-accent": "#C83E2B",
-      "--cover-rule": "#D4DAE3",
-      "--split-bg": "#14171D",
-      "--split-ink": "#FAFBFD",
-      "--split-muted": "#B5BDC9",
-      "--split-rule": "#2F3642",
-      "--split-seam": "#C83E2B",
-      "--heading": "#111318",
-      "--body": "#1C212A",
-      "--muted": "#525B68",
-      "--chrome": "#525B68",
-      "--accent": "#C83E2B",
-      "--accent-soft": "#F3CFC9",
-      "--strong-color": "#111318",
-      "--highlight-color": "#FBE5E1",
-      "--rule": "#D4DAE3",
-      "--hairline": "#E3E7EE",
-      "--quote": "#1C212A",
-      "--quote-bg": "#F2F4F8",
-      "--inline-code-bg": "#F1F3F7",
-      "--table-head": "#EEF1F6",
-      "--code-bg": "#14171D",
-      "--code": "#FAFBFD",
-      "--h1-color": "#111318",
-      "--h2-color": "#111318",
-      "--h3-color": "#C83E2B",
+      '--paper': '#FAFBFD',
+      '--cover-paper': '#F3F5F8',
+      '--cover-ink': '#111318',
+      '--cover-muted': '#525B68',
+      '--cover-accent': '#C83E2B',
+      '--cover-rule': '#D4DAE3',
+      '--split-bg': '#14171D',
+      '--split-ink': '#FAFBFD',
+      '--split-muted': '#B5BDC9',
+      '--split-rule': '#2F3642',
+      '--split-seam': '#C83E2B',
+      '--heading': '#111318',
+      '--body': '#1C212A',
+      '--muted': '#525B68',
+      '--chrome': '#525B68',
+      '--accent': '#C83E2B',
+      '--accent-soft': '#F3CFC9',
+      '--strong-color': '#111318',
+      '--highlight-color': '#FBE5E1',
+      '--rule': '#D4DAE3',
+      '--hairline': '#E3E7EE',
+      '--quote': '#1C212A',
+      '--quote-bg': '#F2F4F8',
+      '--inline-code-bg': '#F1F3F7',
+      '--table-head': '#EEF1F6',
+      '--code-bg': '#14171D',
+      '--code': '#FAFBFD',
+      '--h1-color': '#111318',
+      '--h2-color': '#111318',
+      '--h3-color': '#C83E2B',
     },
     styles: `
 ${CANDIDATE_COMMON_CSS}
@@ -778,41 +792,42 @@ ${CANDIDATE_COMMON_CSS}
 `,
   },
   {
-    id: "chromatic-poster",
-    name: "海报色块",
-    enName: "Chromatic Poster",
-    summary: "满幅深森色块海报封面搭配高可读冷白内页，形成强入口与平静阅读的节奏反差。",
+    id: 'chromatic-poster',
+    name: '海报色块',
+    enName: 'Chromatic Poster',
+    summary:
+      '满幅深森色块海报封面搭配高可读冷白内页，形成强入口与平静阅读的节奏反差。',
     defaultTokens: {
-      "--paper": "#FAFBF9",
-      "--cover-paper": "#143A2E",
-      "--cover-ink": "#F7F5EE",
-      "--cover-muted": "#BDD3C9",
-      "--cover-accent": "#E8B86D",
-      "--cover-rule": "#2D5B4B",
-      "--split-bg": "#FAFBF9",
-      "--split-ink": "#101D17",
-      "--split-muted": "#4B5D54",
-      "--split-rule": "#D5DFD9",
-      "--split-seam": "#143A2E",
-      "--heading": "#101D17",
-      "--body": "#1C2923",
-      "--muted": "#4D5F56",
-      "--chrome": "#4D5F56",
-      "--accent": "#14533E",
-      "--accent-soft": "#C9E0D5",
-      "--strong-color": "#103F2F",
-      "--highlight-color": "#DCECE4",
-      "--rule": "#CDD9D2",
-      "--hairline": "#E0E8E3",
-      "--quote": "#163026",
-      "--quote-bg": "#EFF5F2",
-      "--inline-code-bg": "#EDF3F0",
-      "--table-head": "#E6F0EB",
-      "--code-bg": "#101D17",
-      "--code": "#FAFBF9",
-      "--h1-color": "#101D17",
-      "--h2-color": "#101D17",
-      "--h3-color": "#14533E",
+      '--paper': '#FAFBF9',
+      '--cover-paper': '#143A2E',
+      '--cover-ink': '#F7F5EE',
+      '--cover-muted': '#BDD3C9',
+      '--cover-accent': '#E8B86D',
+      '--cover-rule': '#2D5B4B',
+      '--split-bg': '#FAFBF9',
+      '--split-ink': '#101D17',
+      '--split-muted': '#4B5D54',
+      '--split-rule': '#D5DFD9',
+      '--split-seam': '#143A2E',
+      '--heading': '#101D17',
+      '--body': '#1C2923',
+      '--muted': '#4D5F56',
+      '--chrome': '#4D5F56',
+      '--accent': '#14533E',
+      '--accent-soft': '#C9E0D5',
+      '--strong-color': '#103F2F',
+      '--highlight-color': '#DCECE4',
+      '--rule': '#CDD9D2',
+      '--hairline': '#E0E8E3',
+      '--quote': '#163026',
+      '--quote-bg': '#EFF5F2',
+      '--inline-code-bg': '#EDF3F0',
+      '--table-head': '#E6F0EB',
+      '--code-bg': '#101D17',
+      '--code': '#FAFBF9',
+      '--h1-color': '#101D17',
+      '--h2-color': '#101D17',
+      '--h3-color': '#14533E',
     },
     styles: `
 ${CANDIDATE_COMMON_CSS}
@@ -848,41 +863,42 @@ ${CANDIDATE_COMMON_CSS}
 `,
   },
   {
-    id: "ink-editorial",
-    name: "深墨刊物",
-    enName: "Ink Editorial",
-    summary: "深焙咖啡暗纸配暖象牙高对比正文与克制琥珀点缀，远离灰蓝霓虹紫暗黑套路。",
+    id: 'ink-editorial',
+    name: '深墨刊物',
+    enName: 'Ink Editorial',
+    summary:
+      '深焙咖啡暗纸配暖象牙高对比正文与克制琥珀点缀，远离灰蓝霓虹紫暗黑套路。',
     defaultTokens: {
-      "--paper": "#161210",
-      "--cover-paper": "#100D0B",
-      "--cover-ink": "#F4EDE3",
-      "--cover-muted": "#B0A496",
-      "--cover-accent": "#DDA15E",
-      "--cover-rule": "#302822",
-      "--split-bg": "#221B16",
-      "--split-ink": "#F4EDE3",
-      "--split-muted": "#B0A496",
-      "--split-rule": "#3B3129",
-      "--split-seam": "#DDA15E",
-      "--heading": "#F4EDE3",
-      "--body": "#E6DDD1",
-      "--muted": "#A99D90",
-      "--chrome": "#A99D90",
-      "--accent": "#DDA15E",
-      "--accent-soft": "#4A3723",
-      "--strong-color": "#F5C68C",
-      "--highlight-color": "#3B2D1E",
-      "--rule": "#352C26",
-      "--hairline": "#2A221D",
-      "--quote": "#F0E6D8",
-      "--quote-bg": "#201A16",
-      "--inline-code-bg": "#241D18",
-      "--table-head": "#251E19",
-      "--code-bg": "#0B0908",
-      "--code": "#F4EDE3",
-      "--h1-color": "#F4EDE3",
-      "--h2-color": "#F4EDE3",
-      "--h3-color": "#DDA15E",
+      '--paper': '#161210',
+      '--cover-paper': '#100D0B',
+      '--cover-ink': '#F4EDE3',
+      '--cover-muted': '#B0A496',
+      '--cover-accent': '#DDA15E',
+      '--cover-rule': '#302822',
+      '--split-bg': '#221B16',
+      '--split-ink': '#F4EDE3',
+      '--split-muted': '#B0A496',
+      '--split-rule': '#3B3129',
+      '--split-seam': '#DDA15E',
+      '--heading': '#F4EDE3',
+      '--body': '#E6DDD1',
+      '--muted': '#A99D90',
+      '--chrome': '#A99D90',
+      '--accent': '#DDA15E',
+      '--accent-soft': '#4A3723',
+      '--strong-color': '#F5C68C',
+      '--highlight-color': '#3B2D1E',
+      '--rule': '#352C26',
+      '--hairline': '#2A221D',
+      '--quote': '#F0E6D8',
+      '--quote-bg': '#201A16',
+      '--inline-code-bg': '#241D18',
+      '--table-head': '#251E19',
+      '--code-bg': '#0B0908',
+      '--code': '#F4EDE3',
+      '--h1-color': '#F4EDE3',
+      '--h2-color': '#F4EDE3',
+      '--h3-color': '#DDA15E',
     },
     styles: `
 ${CANDIDATE_COMMON_CSS}
@@ -928,13 +944,13 @@ ${CANDIDATE_COMMON_CSS}
 const candidateArticleHtml = renderBlocks(parsedBlocks);
 const candidateCoverTitleHtml = coverTitleLines(COVER_TITLE, 920)
   .map((line) => escapeHtml(line))
-  .join("<br />");
+  .join('<br />');
 
 interface RegressionTemplatePayload {
   id: string;
   displayName: string;
   description: string;
-  tone: "light" | "dark";
+  tone: 'light' | 'dark';
   baseFontSize: number;
   backgroundColor: string;
   defaultBodyColor: string;
@@ -949,25 +965,25 @@ interface RegressionTemplatePayload {
 
 function renderRealCard(
   template: Template,
-  mode: "cover" | "content",
+  mode: 'cover' | 'content',
   blocks: SemanticBlock[],
   pageIndex: number,
-  hasContinuation: boolean
+  hasContinuation: boolean,
 ): string {
-  const el = doc.createElement("div") as unknown as HTMLElement;
+  const el = doc.createElement('div') as unknown as HTMLElement;
   el.className = template.cardClassName;
   const fontSize = template.baseFontSize;
   const chromeFontSize = 22;
 
   el.style.width = `${CARD_WIDTH}px`;
   el.style.height = `${CARD_HEIGHT}px`;
-  el.style.boxSizing = "border-box";
-  el.style.overflow = "hidden";
-  el.style.position = "relative";
+  el.style.boxSizing = 'border-box';
+  el.style.overflow = 'hidden';
+  el.style.position = 'relative';
 
-  if (mode === "cover") {
-    el.style.setProperty("--header-reserve", "24px");
-    el.style.setProperty("--footer-reserve", "110px");
+  if (mode === 'cover') {
+    el.style.setProperty('--header-reserve', '24px');
+    el.style.setProperty('--footer-reserve', '110px');
     template.layoutCover(el, {
       title: COVER_TITLE,
       showAuthor: true,
@@ -977,22 +993,22 @@ function renderRealCard(
     const headerReserve = computeHeaderReserve(
       SAMPLE_USER,
       chromeFontSize,
-      template.headerReserveMinPx ?? 0
+      template.headerReserveMinPx ?? 0,
     );
-    el.style.setProperty("--header-reserve", `${headerReserve}px`);
-    el.style.setProperty("--footer-reserve", "42px");
+    el.style.setProperty('--header-reserve', `${headerReserve}px`);
+    el.style.setProperty('--footer-reserve', '42px');
     template.layout(
       el,
       blocks,
       { pageIndex, blocks, hasContinuation },
-      { user: SAMPLE_USER, sectionTitle: COVER_TITLE }
+      { user: SAMPLE_USER, sectionTitle: COVER_TITLE },
     );
   }
   return el.outerHTML;
 }
 
 function longestCommonPrefix(strings: string[]): string {
-  if (strings.length === 0) return "";
+  if (strings.length === 0) return '';
   let prefix = strings[0];
   for (let i = 1; i < strings.length; i += 1) {
     let j = 0;
@@ -1008,68 +1024,88 @@ function longestCommonPrefix(strings: string[]): string {
 
 const sharedTemplateCss = longestCommonPrefix(templates.map((t) => t.styles));
 
-const regressionTemplates: RegressionTemplatePayload[] = templates.map((template) => {
-  const tone = templateTone(template.backgroundColor);
-  const defaultBodyColor = extractCssVar(
-    template.styles,
-    "--body",
-    tone === "dark" ? "#F0ECE4" : "#23262B"
-  );
-  const defaultAccentColor = extractCssVar(
-    template.styles,
-    "--accent",
-    tone === "dark" ? "#88C0D0" : "#315C67"
-  );
-  return {
-    id: template.name,
-    displayName: template.displayName,
-    description: template.description || "",
-    tone,
-    baseFontSize: template.baseFontSize,
-    backgroundColor: template.backgroundColor,
-    defaultBodyColor,
-    defaultAccentColor,
-    className: template.cardClassName,
-    styles: template.styles.slice(sharedTemplateCss.length),
-    coverHtml: renderRealCard(template, "cover", [], 0, false),
-    contentP1Html: renderRealCard(template, "content", page1Blocks, 0, true),
-    contentP2Html: renderRealCard(template, "content", page2Blocks, 1, false),
-    contentAllHtml: renderRealCard(template, "content", parsedBlocks, 0, false),
-  };
-});
+const regressionTemplates: RegressionTemplatePayload[] = templates.map(
+  (template) => {
+    const tone = templateTone(template.backgroundColor);
+    const defaultBodyColor = extractCssVar(
+      template.styles,
+      '--body',
+      tone === 'dark' ? '#F0ECE4' : '#23262B',
+    );
+    const defaultAccentColor = extractCssVar(
+      template.styles,
+      '--accent',
+      tone === 'dark' ? '#88C0D0' : '#315C67',
+    );
+    return {
+      id: template.name,
+      displayName: template.displayName,
+      description: template.description || '',
+      tone,
+      baseFontSize: template.baseFontSize,
+      backgroundColor: template.backgroundColor,
+      defaultBodyColor,
+      defaultAccentColor,
+      className: template.cardClassName,
+      styles: template.styles.slice(sharedTemplateCss.length),
+      coverHtml: renderRealCard(template, 'cover', [], 0, false),
+      contentP1Html: renderRealCard(template, 'content', page1Blocks, 0, true),
+      contentP2Html: renderRealCard(template, 'content', page2Blocks, 1, false),
+      contentAllHtml: renderRealCard(
+        template,
+        'content',
+        parsedBlocks,
+        0,
+        false,
+      ),
+    };
+  },
+);
 
 interface RegressionPalettePayload {
   id: string;
   label: string;
-  tone: "template" | "light" | "dark";
+  tone: 'template' | 'light' | 'dark';
   theme: Partial<TemplateThemeOverrides>;
   v04Tokens: Record<string, string>;
   v03Tokens: Record<string, string>;
 }
 
-const regressionPalettes: RegressionPalettePayload[] = THEME_PRESETS.map((preset: ThemePreset) => ({
-  id: preset.id,
-  label: preset.label,
-  tone: preset.id === "template" ? "template" : preset.tone || "light",
-  theme: preset.theme,
-  v04Tokens:
-    preset.id === "template" ? {} : resolveSemanticTokens(preset.theme, preset.theme.backgroundColor, countFallback),
-  v03Tokens:
-    preset.id === "template" ? {} : resolveV03LegacyTokens(preset.theme, preset.theme.backgroundColor),
-}));
+const regressionPalettes: RegressionPalettePayload[] = THEME_PRESETS.map(
+  (preset: ThemePreset) => ({
+    id: preset.id,
+    label: preset.label,
+    tone: preset.id === 'template' ? 'template' : preset.tone || 'light',
+    theme: preset.theme,
+    v04Tokens:
+      preset.id === 'template'
+        ? {}
+        : resolveSemanticTokens(
+            preset.theme,
+            preset.theme.backgroundColor,
+            countFallback,
+          ),
+    v03Tokens:
+      preset.id === 'template'
+        ? {}
+        : resolveV03LegacyTokens(preset.theme, preset.theme.backgroundColor),
+  }),
+);
 
 const v04PalettesPayload = V04_PALETTES.map((p) => ({
   ...p,
-  tokens: p.theme ? resolveSemanticTokens(p.theme, p.theme.backgroundColor, countFallback) : null,
+  tokens: p.theme
+    ? resolveSemanticTokens(p.theme, p.theme.backgroundColor, countFallback)
+    : null,
 }));
 
 function safeJsonForScript(data: unknown): string {
   return JSON.stringify(data)
-    .replace(/</g, "\\u003c")
-    .replace(/>/g, "\\u003e")
-    .replace(/&/g, "\\u0026")
-    .replace(/\u2028/g, "\\u2028")
-    .replace(/\u2029/g, "\\u2029");
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 }
 
 const workbenchPayload = {
@@ -1084,10 +1120,10 @@ const workbenchPayload = {
     coverSubtitle: COVER_SUBTITLE,
     coverTitleHtml: candidateCoverTitleHtml,
     articleHtml: candidateArticleHtml,
-    authorName: SAMPLE_USER.nickname || "经典文库",
-    authorSubtitle: SAMPLE_USER.subtitle || "",
-    authorHandle: SAMPLE_USER.handle || "",
-    footerText: SAMPLE_USER.footer || "Smart RED",
+    authorName: SAMPLE_USER.nickname || '经典文库',
+    authorSubtitle: SAMPLE_USER.subtitle || '',
+    authorHandle: SAMPLE_USER.handle || '',
+    footerText: SAMPLE_USER.footer || 'Smart RED',
   },
   callouts,
   v04Palettes: v04PalettesPayload,
@@ -2344,10 +2380,10 @@ html, body {
 `;
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
-const outPath = resolve(scriptDir, "preview-cards.html");
-writeFileSync(outPath, html, "utf-8");
+const outPath = resolve(scriptDir, 'preview-cards.html');
+writeFileSync(outPath, html, 'utf-8');
 
-const sizeKb = (Buffer.byteLength(html, "utf-8") / 1024).toFixed(1);
+const sizeKb = (Buffer.byteLength(html, 'utf-8') / 1024).toFixed(1);
 console.log(
-  `wrote scripts/preview-cards.html (${sizeKb} KB, ${FLAGSHIP_CANDIDATES.length} v0.4 candidates, ${regressionTemplates.length} gallery templates, ${regressionPalettes.length} palettes, fallbackCount=${fallbackCount})`
+  `wrote scripts/preview-cards.html (${sizeKb} KB, ${FLAGSHIP_CANDIDATES.length} v0.4 candidates, ${regressionTemplates.length} gallery templates, ${regressionPalettes.length} palettes, fallbackCount=${fallbackCount})`,
 );

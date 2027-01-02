@@ -1,5 +1,5 @@
-import { COVER_LAYOUT_STYLES } from "./cover-styles";
-import { CALLOUT_STYLES } from "./callout-styles";
+import { COVER_LAYOUT_STYLES } from './cover-styles';
+import { CALLOUT_STYLES } from './callout-styles';
 
 export const BASE_STYLES = `
 :host { display: block; background: transparent; }

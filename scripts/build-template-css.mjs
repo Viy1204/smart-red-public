@@ -25,25 +25,37 @@ export function buildSharedCardCss(baseStyles = BASE_STYLES) {
   }
   const cardRules = sharedRules.slice(0, markerIndex).trim();
   const modifierRules = sharedRules.slice(markerIndex + marker.length).trim();
-  return ['.sr-card {', cardRules, '}', modifierRules].filter(Boolean).join('\n');
+  return ['.sr-card {', cardRules, '}', modifierRules]
+    .filter(Boolean)
+    .join('\n');
 }
 
 export function extractTemplateStyles(template) {
   const raw = template.styles;
 
   if (!raw.includes(HOST_RULE_MARKER)) {
-    throw new Error(`Template "${template.name}" is missing expected :host rule`);
+    throw new Error(
+      `Template "${template.name}" is missing expected :host rule`,
+    );
   }
 
   const templateStart = raw.indexOf(`.${template.cardClassName} {`);
   if (templateStart === -1) {
-    throw new Error(`Template "${template.name}" is missing its card class rule`);
+    throw new Error(
+      `Template "${template.name}" is missing its card class rule`,
+    );
   }
 
-  return raw.slice(templateStart).replace(/[ \t]+$/gm, '').trim();
+  return raw
+    .slice(templateStart)
+    .replace(/[ \t]+$/gm, '')
+    .trim();
 }
 
-export function buildTemplateCss(templateList = templates, baseStyles = BASE_STYLES) {
+export function buildTemplateCss(
+  templateList = templates,
+  baseStyles = BASE_STYLES,
+) {
   return [
     buildSharedCardCss(baseStyles),
     ...templateList.map(extractTemplateStyles),
@@ -58,7 +70,8 @@ export function writeCssIfChanged(file, css) {
 
 const isMain =
   import.meta.main ||
-  (Boolean(process.argv[1]) && resolve(process.argv[1]) === fileURLToPath(import.meta.url));
+  (Boolean(process.argv[1]) &&
+    resolve(process.argv[1]) === fileURLToPath(import.meta.url));
 
 if (isMain) {
   const baseCss = readFileSync(BASE_FILE, 'utf-8');
@@ -67,5 +80,7 @@ if (isMain) {
   const eol = baseCss.includes('\r\n') ? '\r\n' : '\n';
   const changed = writeCssIfChanged(OUT_FILE, out.replace(/\r?\n/g, eol));
 
-  console.error(`${changed ? 'Wrote' : 'Verified'} ${OUT_FILE} (${(out.length / 1024).toFixed(1)}KB) from ${templates.length} templates`);
+  console.error(
+    `${changed ? 'Wrote' : 'Verified'} ${OUT_FILE} (${(out.length / 1024).toFixed(1)}KB) from ${templates.length} templates`,
+  );
 }

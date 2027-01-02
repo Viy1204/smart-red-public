@@ -1,6 +1,6 @@
-import type { SemanticBlock } from "../../types";
-import type { PaginationDecision } from "../../pagination-engine";
-import { BASE_STYLES } from "../base-styles";
+import type { SemanticBlock } from '../../types';
+import type { PaginationDecision } from '../../pagination-engine';
+import { BASE_STYLES } from '../base-styles';
 import type {
   CoverRenderContext,
   Template,
@@ -9,8 +9,8 @@ import type {
   TemplatePaletteMode,
   TemplateRenderContext,
   TemplateTypographyMode,
-} from "../types";
-import { layoutArticleCard, layoutTitleCover, type TemplateId } from "../utils";
+} from '../types';
+import { layoutArticleCard, layoutTitleCover, type TemplateId } from '../utils';
 
 const SYSTEM_SANS = `-apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
 const SYSTEM_SERIF = `"Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif`;
@@ -318,7 +318,7 @@ function makeFlagshipTemplate(config: FlagshipConfig): Template {
   ${FLAGSHIP_SHARED_RULES}
 }
 ${buildFlagshipBodyCss(config.className)}
-${config.extras ?? ""}
+${config.extras ?? ''}
 `;
 
   return {
@@ -346,53 +346,57 @@ ${config.extras ?? ""}
       el: HTMLElement,
       blocks: SemanticBlock[],
       page: PaginationDecision,
-      context?: TemplateRenderContext
+      context?: TemplateRenderContext,
     ): void {
       layoutArticleCard(el, blocks, page, config.chrome, context);
     },
     layoutCover(el: HTMLElement, context: CoverRenderContext): void {
-      el.classList.add("is-cover");
+      el.classList.add('is-cover');
       const hasPaletteOverride = Boolean(
-        context?.theme?.backgroundColor || context?.theme?.textColor
+        context?.theme?.backgroundColor || context?.theme?.textColor,
       );
       if (!hasPaletteOverride) {
-        if (typeof el.setCssStyles === "function") {
+        if (typeof el.setCssStyles === 'function') {
           el.setCssStyles({ backgroundColor: config.coverPaper });
         } else {
-          el.style.setProperty("background-color", config.coverPaper);
+          el.style.setProperty('background-color', config.coverPaper);
         }
-        if (typeof el.setCssProps === "function") {
+        if (typeof el.setCssProps === 'function') {
           el.setCssProps({
-            "--paper": config.coverPaper,
-            "--cover-paper": config.coverPaper,
+            '--paper': config.coverPaper,
+            '--cover-paper': config.coverPaper,
           });
         } else {
-          el.style.setProperty("--paper", config.coverPaper);
-          el.style.setProperty("--cover-paper", config.coverPaper);
+          el.style.setProperty('--paper', config.coverPaper);
+          el.style.setProperty('--cover-paper', config.coverPaper);
         }
       }
       layoutTitleCover(el, {
         ...context,
-        sidePadding: context.sidePadding && context.sidePadding > 0 ? context.sidePadding : 80,
+        sidePadding:
+          context.sidePadding && context.sidePadding > 0
+            ? context.sidePadding
+            : 80,
       });
     },
   };
 }
 
 export const swissGalleryTemplate = makeFlagshipTemplate({
-  name: "swiss-gallery",
-  displayName: "瑞士画廊",
-  description: "冷白画廊纸面、1px 建筑标线与三档正文字阶，单点朱砂强调，零装饰噪音。",
-  className: "sr-swiss-gallery-card",
-  category: "featured",
-  paletteMode: "semantic",
-  typographyMode: "scaled",
-  defaultCoverLayout: "classic",
-  backgroundColor: "#FAFBFD",
-  coverPaper: "#F3F5F8",
+  name: 'swiss-gallery',
+  displayName: '瑞士画廊',
+  description:
+    '冷白画廊纸面、1px 建筑标线与三档正文字阶，单点朱砂强调，零装饰噪音。',
+  className: 'sr-swiss-gallery-card',
+  category: 'featured',
+  paletteMode: 'semantic',
+  typographyMode: 'scaled',
+  defaultCoverLayout: 'classic',
+  backgroundColor: '#FAFBFD',
+  coverPaper: '#F3F5F8',
   baseFontSize: 30,
   lineHeightRatio: 1.62,
-  chrome: { eyebrow: "瑞士画廊", volume: "Smart RED" },
+  chrome: { eyebrow: '瑞士画廊', volume: 'Smart RED' },
   vars: `
     --paper: #FAFBFD;
     --cover-paper: #F3F5F8;
@@ -446,19 +450,19 @@ export const swissGalleryTemplate = makeFlagshipTemplate({
 });
 
 export const chromaticPosterTemplate = makeFlagshipTemplate({
-  name: "chromatic-poster",
-  displayName: "海报色块",
-  description: "深森绿满幅色块封面与清爽高可读内页，专为小红书首图冲击力设计。",
-  className: "sr-chromatic-poster-card",
-  category: "featured",
-  paletteMode: "semantic",
-  typographyMode: "scaled",
-  defaultCoverLayout: "poster",
-  backgroundColor: "#FAFBF9",
-  coverPaper: "#143A2E",
+  name: 'chromatic-poster',
+  displayName: '海报色块',
+  description: '深森绿满幅色块封面与清爽高可读内页，专为小红书首图冲击力设计。',
+  className: 'sr-chromatic-poster-card',
+  category: 'featured',
+  paletteMode: 'semantic',
+  typographyMode: 'scaled',
+  defaultCoverLayout: 'poster',
+  backgroundColor: '#FAFBF9',
+  coverPaper: '#143A2E',
   baseFontSize: 30,
   lineHeightRatio: 1.62,
-  chrome: { eyebrow: "海报色块", volume: "Smart RED" },
+  chrome: { eyebrow: '海报色块', volume: 'Smart RED' },
   vars: `
     --paper: #FAFBF9;
     --cover-paper: #143A2E;
@@ -521,19 +525,20 @@ export const chromaticPosterTemplate = makeFlagshipTemplate({
 });
 
 export const inkEditorialTemplate = makeFlagshipTemplate({
-  name: "ink-editorial",
-  displayName: "深墨刊物",
-  description: "深焙咖啡暗纸配暖象牙高对比正文与克制琥珀点缀，远离灰蓝霓虹套路。",
-  className: "sr-ink-editorial-card",
-  category: "featured",
-  paletteMode: "semantic",
-  typographyMode: "scaled",
-  defaultCoverLayout: "classic",
-  backgroundColor: "#161210",
-  coverPaper: "#100D0B",
+  name: 'ink-editorial',
+  displayName: '深墨刊物',
+  description:
+    '深焙咖啡暗纸配暖象牙高对比正文与克制琥珀点缀，远离灰蓝霓虹套路。',
+  className: 'sr-ink-editorial-card',
+  category: 'featured',
+  paletteMode: 'semantic',
+  typographyMode: 'scaled',
+  defaultCoverLayout: 'classic',
+  backgroundColor: '#161210',
+  coverPaper: '#100D0B',
   baseFontSize: 30,
   lineHeightRatio: 1.62,
-  chrome: { eyebrow: "深墨刊物", volume: "Smart RED" },
+  chrome: { eyebrow: '深墨刊物', volume: 'Smart RED' },
   vars: `
     --paper: #161210;
     --cover-paper: #100D0B;

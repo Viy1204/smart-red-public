@@ -1,11 +1,19 @@
-import { describe, expect, test } from "bun:test";
-import { paginateMeasured, sliceParagraph } from "../pagination-engine";
-import { breakLines } from "../cjk-line-breaker";
-import { BlockType, type SemanticBlock } from "../types";
-import type { PaginateContext } from "../pagination-engine";
-import { LINE_HEIGHT, BREAK_WIDTH, blockHeight, paragraph } from "./pagination-helpers";
+import { describe, expect, test } from 'bun:test';
+import { paginateMeasured, sliceParagraph } from '../pagination-engine';
+import { breakLines } from '../cjk-line-breaker';
+import { BlockType, type SemanticBlock } from '../types';
+import type { PaginateContext } from '../pagination-engine';
+import {
+  LINE_HEIGHT,
+  BREAK_WIDTH,
+  blockHeight,
+  paragraph,
+} from './pagination-helpers';
 
-function driftingContext(availableHeight: number, realWidth: number): PaginateContext {
+function driftingContext(
+  availableHeight: number,
+  realWidth: number,
+): PaginateContext {
   return {
     availableHeight,
     measure: (blocks) =>
@@ -21,11 +29,11 @@ function driftingContext(availableHeight: number, realWidth: number): PaginateCo
 const REAL_WIDTH = 14;
 const REAL_CHARS_PER_LINE = 7;
 
-describe("跨页切分不留孤字", () => {
-  const content = "字".repeat(40);
+describe('跨页切分不留孤字', () => {
+  const content = '字'.repeat(40);
   const available = 4 * LINE_HEIGHT;
 
-  test("切点推进到真实行边界，而不是停在估算行边界", () => {
+  test('切点推进到真实行边界，而不是停在估算行边界', () => {
     const ctx = driftingContext(available, REAL_WIDTH);
     const pages = paginateMeasured([paragraph(content)], ctx);
     const first = pages[0].blocks[0];
@@ -33,7 +41,7 @@ describe("跨页切分不留孤字", () => {
     expect(first.content.length).toBe(28);
   });
 
-  test("末行是满的 —— 孤字在构造上不可能出现", () => {
+  test('末行是满的 —— 孤字在构造上不可能出现', () => {
     const ctx = driftingContext(available, REAL_WIDTH);
     const pages = paginateMeasured([paragraph(content)], ctx);
     const first = pages[0].blocks[0];
@@ -43,23 +51,27 @@ describe("跨页切分不留孤字", () => {
     expect(lines[lines.length - 1].text.length).toBe(REAL_CHARS_PER_LINE);
   });
 
-  test("再多切一个安全位置就会溢出，说明已经推到极限", () => {
+  test('再多切一个安全位置就会溢出，说明已经推到极限', () => {
     const ctx = driftingContext(available, REAL_WIDTH);
     const pages = paginateMeasured([paragraph(content)], ctx);
     const cut = pages[0].blocks[0].content.length;
     const source = paragraph(content);
 
-    expect(ctx.measure([sliceParagraph(source, 0, cut)])).toBeLessThanOrEqual(available);
-    expect(ctx.measure([sliceParagraph(source, 0, cut + 1)])).toBeGreaterThan(available);
+    expect(ctx.measure([sliceParagraph(source, 0, cut)])).toBeLessThanOrEqual(
+      available,
+    );
+    expect(ctx.measure([sliceParagraph(source, 0, cut + 1)])).toBeGreaterThan(
+      available,
+    );
   });
 
-  test("推进切点不吞字也不重复", () => {
+  test('推进切点不吞字也不重复', () => {
     const ctx = driftingContext(available, REAL_WIDTH);
     const pages = paginateMeasured([paragraph(content)], ctx);
-    expect(pages.map((p) => p.blocks[0].content).join("")).toBe(content);
+    expect(pages.map((p) => p.blocks[0].content).join('')).toBe(content);
   });
 
-  test("片段偏移元数据跟着推进后的切点走", () => {
+  test('片段偏移元数据跟着推进后的切点走', () => {
     const ctx = driftingContext(available, REAL_WIDTH);
     const pages = paginateMeasured([paragraph(content)], ctx);
     const first = pages[0].blocks[0];
@@ -71,16 +83,16 @@ describe("跨页切分不留孤字", () => {
     expect(second.metadata?.fragmentEnd).toBe(content.length);
   });
 
-  test("估算与实际一致时切点不动，保持原有行为", () => {
+  test('估算与实际一致时切点不动，保持原有行为', () => {
     const ctx = driftingContext(available, BREAK_WIDTH);
     const pages = paginateMeasured([paragraph(content)], ctx);
     expect(pages[0].blocks[0].content.length).toBe(20);
   });
 });
 
-describe("推进切点时不破坏行内 markdown", () => {
-  test("窗口里有 ** 就放弃推进，宁可留孤字也不劈开标记", () => {
-    const content = `${"字".repeat(25)}**重点标记**${"字".repeat(20)}`;
+describe('推进切点时不破坏行内 markdown', () => {
+  test('窗口里有 ** 就放弃推进，宁可留孤字也不劈开标记', () => {
+    const content = `${'字'.repeat(25)}**重点标记**${'字'.repeat(20)}`;
     const ctx = driftingContext(4 * LINE_HEIGHT, REAL_WIDTH);
     const pages = paginateMeasured([paragraph(content)], ctx);
     const first = pages[0].blocks[0];
