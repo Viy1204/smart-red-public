@@ -1,7 +1,13 @@
 import { App, Modal } from 'obsidian';
 import { WeChatCompileResult, WeChatDividerMode } from './wechat-compiler';
 export class WeChatInspectorModal extends Modal {
-  constructor(app: App, private result: WeChatCompileResult, private dividerMode: WeChatDividerMode, private onCopyHtml: () => Promise<void> | void) { super(app); }
+  constructor(
+    app: App,
+    private result: WeChatCompileResult,
+    private dividerMode: WeChatDividerMode,
+    private onCopyHtml: () => Promise<void> | void,
+    private onSyncDraft?: () => Promise<void> | void
+  ) { super(app); }
   onOpen(): void {
     const container = this.contentEl;
     container.empty();
@@ -28,6 +34,23 @@ export class WeChatInspectorModal extends Modal {
     const button = actions.createEl('button', { text: '复制富文本' });
     button.type = 'button';
     button.onclick = () => this.onCopyHtml();
+    if (this.onSyncDraft) {
+      const syncBtn = actions.createEl('button', {
+        cls: 'mod-cta smart-red-inspector-sync-btn',
+        text: '同步草稿箱',
+      });
+      syncBtn.type = 'button';
+      syncBtn.onclick = async () => {
+        syncBtn.disabled = true;
+        syncBtn.textContent = '同步中...';
+        try {
+          await this.onSyncDraft?.();
+        } finally {
+          syncBtn.disabled = false;
+          syncBtn.textContent = '同步草稿箱';
+        }
+      };
+    }
   }
   onClose(): void { this.contentEl.empty(); }
 }

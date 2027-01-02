@@ -1,9 +1,17 @@
-import { App, PluginSettingTab, Setting } from 'obsidian';
+import { App, Notice, PluginSettingTab, Setting } from 'obsidian';
 import type SmartRedPlugin from './main';
 import { getTemplate, templates } from './templates/gallery';
 import type { TemplateId } from './templates/utils';
 import { cloneDefaultBrandPresets, type BrandPreset } from './presets';
 import type { WeChatSettings } from './wechat-compiler';
+import {
+  WeChatApiClient,
+  WeChatApiError,
+  cloneDefaultWeChatDraftSyncSettings,
+  getActiveWeChatAccount,
+  type WeChatAccountProfile,
+  type WeChatDraftSyncSettings,
+} from './wechat-api';
 import type {
   CoverLayoutSetting,
   TemplateThemeOverrides,
@@ -27,6 +35,7 @@ import {
 export type HeadingSplitLevel = 'h1' | 'h2';
 export type OutputMode = 'xhs' | 'wechat';
 export type { WeChatSettings } from './wechat-compiler';
+export type { WeChatAccountProfile, WeChatDraftSyncSettings } from './wechat-api';
 
 export interface CoverSettings {
   enabled: boolean;
@@ -40,6 +49,7 @@ export interface SmartRedSettings {
   brandPresets: BrandPreset[];
   activePresetId?: string;
   wechat: WeChatSettings;
+  wechatDraftSync: WeChatDraftSyncSettings;
   template: TemplateId;
   fontSize: number;
   chromeFontSize: number;
@@ -61,6 +71,7 @@ export const DEFAULT_SETTINGS: SmartRedSettings = {
   brandPresets: cloneDefaultBrandPresets(),
   activePresetId: undefined,
   wechat: { dividerMode: 'ignore', darkPreview: false, baseFontSize: 15, appendReferences: true },
+  wechatDraftSync: cloneDefaultWeChatDraftSyncSettings(),
   template: 'swiss-gallery',
   fontSize: 31,
   chromeFontSize: 22,
@@ -172,6 +183,8 @@ export class SmartRedSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
           this.plugin.refreshView();
         }));
+
+    this.renderWeChatDraftSyncSettings(containerEl);
 
     new Setting(containerEl)
       .setName('模板')
@@ -642,6 +655,196 @@ export class SmartRedSettingTab extends PluginSettingTab {
             this.plugin.settings.exportPixelRatio = parseInt(value, 10) || 2;
             await this.plugin.saveSettings();
             this.plugin.refreshView();
+          });
+      });
+  }
+
+  private renderWeChatDraftSyncSettings(containerEl: HTMLElement): void {
+    const draftSync = this.plugin.settings.wechatDraftSync;
+
+    new Setting(containerEl)
+      .setName('启用公众号草稿箱同步')
+      .setDesc('默认关闭。开启后，仅在你手动点击「同步草稿箱」或「测试连接」时请求微信接口，预览与编辑不会发送任何网络请求。')
+      .addToggle((toggle) => toggle
+        .setValue(draftSync.enabled === true)
+        .onChange(async (value) => {
+          draftSync.enabled = value;
+          if (value && draftSync.accounts.length === 0) {
+            const defaultAccount: WeChatAccountProfile = {
+              id: `account-${Date.now()}`,
+              name: '默认公众号',
+              appId: '',
+              appSecret: '',
+            };
+            draftSync.accounts.push(defaultAccount);
+            draftSync.activeAccountId = defaultAccount.id;
+          }
+          await this.plugin.saveSettings();
+          this.plugin.refreshView();
+          this.display();
+        }));
+
+    if (!draftSync.enabled) {
+      return;
+    }
+
+    const activeAccount = getActiveWeChatAccount(draftSync);
+    if (draftSync.accounts.length > 0) {
+      new Setting(containerEl)
+        .setName('当前推送账号')
+        .setDesc('选择一键同步草稿箱时使用的公众号配置。')
+        .addDropdown((dropdown) => {
+          for (const account of draftSync.accounts) {
+            const label = account.name || account.appId || '未命名公众号';
+            dropdown.addOption(account.id, label);
+          }
+          dropdown
+            .setValue(activeAccount?.id || draftSync.accounts[0].id)
+            .onChange(async (value) => {
+              draftSync.activeAccountId = value;
+              await this.plugin.saveSettings();
+              this.plugin.refreshView();
+            });
+        })
+        .addButton((button) => {
+          button
+            .setButtonText('新增账号')
+            .onClick(async () => {
+              const nextAccount: WeChatAccountProfile = {
+                id: `account-${Date.now()}-${draftSync.accounts.length + 1}`,
+                name: `公众号 ${draftSync.accounts.length + 1}`,
+                appId: '',
+                appSecret: '',
+              };
+              draftSync.accounts.push(nextAccount);
+              draftSync.activeAccountId = nextAccount.id;
+              await this.plugin.saveSettings();
+              this.plugin.refreshView();
+              this.display();
+            });
+        });
+    } else {
+      new Setting(containerEl)
+        .setName('公众号账号配置')
+        .setDesc('添加至少一个公众号的 AppID 与 AppSecret。')
+        .addButton((button) => {
+          button
+            .setButtonText('新增账号')
+            .onClick(async () => {
+              const nextAccount: WeChatAccountProfile = {
+                id: `account-${Date.now()}`,
+                name: '默认公众号',
+                appId: '',
+                appSecret: '',
+              };
+              draftSync.accounts.push(nextAccount);
+              draftSync.activeAccountId = nextAccount.id;
+              await this.plugin.saveSettings();
+              this.plugin.refreshView();
+              this.display();
+            });
+        });
+    }
+
+    const accountsContainer = containerEl.createDiv({ cls: 'smart-red-wechat-accounts' });
+    draftSync.accounts.forEach((account, index) => {
+      const card = accountsContainer.createDiv({ cls: 'smart-red-wechat-account-card' });
+      new Setting(card)
+        .setName(`账号 ${index + 1} 名称`)
+        .setDesc('便于区分多个公众号的显示名称。')
+        .addText((text) => {
+          text
+            .setPlaceholder('例如：技术周刊')
+            .setValue(account.name)
+            .onChange(async (value) => {
+              account.name = value.trim();
+              await this.plugin.saveSettings();
+              this.plugin.refreshView();
+            });
+        })
+        .addExtraButton((button) => {
+          button
+            .setIcon('trash')
+            .setTooltip('删除此公众号配置')
+            .onClick(async () => {
+              draftSync.accounts.splice(index, 1);
+              if (draftSync.activeAccountId === account.id) {
+                draftSync.activeAccountId = draftSync.accounts[0]?.id;
+              }
+              await this.plugin.saveSettings();
+              this.plugin.refreshView();
+              this.display();
+            });
+        });
+
+      new Setting(card)
+        .setName('AppID')
+        .setDesc('微信公众平台「设置与开发 → 基本配置」中的开发者 ID。')
+        .addText((text) => {
+          text
+            .setPlaceholder('wx...')
+            .setValue(account.appId)
+            .onChange(async (value) => {
+              account.appId = value.trim();
+              await this.plugin.saveSettings();
+            });
+        });
+
+      new Setting(card)
+        .setName('AppSecret')
+        .setDesc('开发者密码仅保存在本地插件配置中，不会输出到日志或导出内容。')
+        .addText((text) => {
+          text.inputEl.type = 'password';
+          text
+            .setPlaceholder('填写 AppSecret')
+            .setValue(account.appSecret)
+            .onChange(async (value) => {
+              account.appSecret = value.trim();
+              await this.plugin.saveSettings();
+            });
+        });
+    });
+
+    new Setting(containerEl)
+      .setName('IP 白名单代理地址（可选）')
+      .setDesc('动态 IP 环境可填写自建反代或 Cloudflare Worker 地址（如 https://your-worker.workers.dev）；留空则直连 api.weixin.qq.com。')
+      .addText((text) => {
+        text
+          .setPlaceholder('https://your-worker.workers.dev')
+          .setValue(draftSync.proxyUrl)
+          .onChange(async (value) => {
+            draftSync.proxyUrl = value.trim();
+            await this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(containerEl)
+      .setName('测试连接')
+      .setDesc('向当前选中的公众号校验 AppID、AppSecret 与 IP 白名单/代理连通性。')
+      .addButton((button) => {
+        button
+          .setButtonText('测试连接')
+          .onClick(async () => {
+            const target = getActiveWeChatAccount(draftSync);
+            if (!target || !target.appId.trim() || !target.appSecret.trim()) {
+              new Notice('请先填写当前公众号的 AppID 和 AppSecret');
+              return;
+            }
+            button.setDisabled(true);
+            button.setButtonText('测试中...');
+            try {
+              const client = new WeChatApiClient();
+              await client.testConnection(target, draftSync.proxyUrl);
+              new Notice(`连接成功：${target.name || target.appId}`);
+            } catch (error) {
+              const message = error instanceof WeChatApiError
+                ? error.userMessage
+                : '连接测试失败，请检查网络、代理地址与凭据配置。';
+              new Notice(message);
+            } finally {
+              button.setDisabled(false);
+              button.setButtonText('测试连接');
+            }
           });
       });
   }

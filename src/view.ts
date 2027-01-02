@@ -53,6 +53,13 @@ import {
 } from './presets';
 import { compileWeChatArticle, type WeChatCompileResult } from './wechat-compiler';
 import { WeChatInspectorModal } from './wechat-inspector-modal';
+import {
+  WeChatApiClient,
+  WeChatApiError,
+  normalizeWeChatDraftSyncSettings,
+  resolveVaultImageFile,
+  syncArticleToWeChatDraft,
+} from './wechat-api';
 
 import {
   READING_RHYTHMS,
@@ -160,6 +167,7 @@ export class RedView extends ItemView {
   private pngBtn: HTMLButtonElement | null = null;
   private zipBtn: HTMLButtonElement | null = null;
   private wechatCopyBtn: HTMLButtonElement | null = null;
+  private wechatSyncBtn: HTMLButtonElement | null = null;
   private templateBtn: HTMLButtonElement | null = null;
   private templateDot: HTMLElement | null = null;
   private templateLabel: HTMLElement | null = null;
@@ -201,6 +209,13 @@ export class RedView extends ItemView {
   private resolvedAvatar = '';
   private coverRawTitle = '';
   private lastWeChatResult: WeChatCompileResult | null = null;
+  private lastWeChatSource: {
+    file: TFile;
+    title: string;
+    blocks: SemanticBlock[];
+    meta: FrontmatterMeta;
+  } | null = null;
+  private wechatApiClient = new WeChatApiClient();
   private frontmatterMatchedPreset: BrandPreset | null = null;
   private openPopover: 'preset' | 'style' | 'export' | null = null;
   private documentMouseDownHandler: ((event: MouseEvent) => void) | null = null;
@@ -336,6 +351,13 @@ export class RedView extends ItemView {
     });
     this.wechatCopyBtn.addEventListener('click', () => { void this.copyWeChatHtml(); });
 
+    this.wechatSyncBtn = rightGroup.createEl('button', {
+      cls: 'smart-red-tool-btn smart-red-wechat-sync-btn',
+      text: '同步草稿箱',
+      attr: { type: 'button', title: '上传本地图片并同步文章到微信公众号草稿箱' },
+    });
+    this.wechatSyncBtn.addEventListener('click', () => { void this.syncWeChatDraft(); });
+
     this.exportMenuEl = container.createDiv({
       cls: 'smart-red-popover smart-red-export-menu',
       attr: { hidden: '', role: 'menu', 'aria-label': '导出选项' },
@@ -393,7 +415,8 @@ export class RedView extends ItemView {
           this.app,
           this.lastWeChatResult,
           this.pluginSettings.wechat.dividerMode,
-          () => this.copyWeChatHtml()
+          () => this.copyWeChatHtml(),
+          this.pluginSettings.wechatDraftSync.enabled ? () => this.syncWeChatDraft() : undefined
         );
         inspector.contentEl.addClass('smart-red-wechat-inspector');
         inspector.open();
@@ -539,6 +562,7 @@ export class RedView extends ItemView {
   private normalizeSettings(settings: SmartRedSettings): SmartRedSettings {
     return {
       ...settings,
+      wechatDraftSync: normalizeWeChatDraftSyncSettings(settings.wechatDraftSync),
       template: getTemplate(settings.template).name as SmartRedSettings['template'],
       paletteId: settings.paletteId || 'template',
       sidePadding: Math.min(160, Math.max(0, Math.round(settings.sidePadding || 0))),
@@ -1296,6 +1320,9 @@ export class RedView extends ItemView {
     });
     if (this.exportSplitEl) this.exportSplitEl.hidden = wechat;
     if (this.wechatCopyBtn) this.wechatCopyBtn.hidden = !wechat;
+    if (this.wechatSyncBtn) {
+      this.wechatSyncBtn.hidden = !(wechat && this.pluginSettings.wechatDraftSync.enabled);
+    }
     if (this.wechatBarEl) this.wechatBarEl.hidden = !wechat;
     for (const el of this.xhsOnlyEls) {
       el.hidden = wechat;
@@ -1731,8 +1758,15 @@ export class RedView extends ItemView {
       const rawTitleBlock = rawBlocks.find((block) => block.type === BlockType.Heading && block.metadata?.level === 1 && block.content.trim());
       this.coverRawTitle = rawTitleBlock?.content.trim() || this.documentTitle;
       if (active.outputMode === 'wechat') {
+        const wechatTitle = this.coverRawTitle || this.documentTitle;
+        this.lastWeChatSource = {
+          file: currentFile,
+          title: wechatTitle,
+          blocks: rawBlocks,
+          meta: { ...this.documentMeta },
+        };
         this.lastWeChatResult = compileWeChatArticle({
-          title: this.coverRawTitle || this.documentTitle,
+          title: wechatTitle,
           blocks: rawBlocks,
           meta: this.documentMeta,
           template,
@@ -1750,6 +1784,7 @@ export class RedView extends ItemView {
         return;
       }
       this.lastWeChatResult = null;
+      this.lastWeChatSource = null;
       const blocks = await this.prepareBlocksForRender(rawBlocks, currentFile);
       if (blocks.length === 0) {
         this.showEmptyState('没有可渲染的内容');
@@ -1879,33 +1914,9 @@ export class RedView extends ItemView {
     const fileUrl = absolutePathToFileUrl(raw);
     if (fileUrl) return fileUrl;
 
-    const vault = this.app?.vault;
-    const metadataCache = this.app?.metadataCache;
-
-    const linkDest = metadataCache?.getFirstLinkpathDest?.(
-      decodeURIComponent(raw.replace(/\\/g, '/')),
-      activeFile.path
-    );
-    if (linkDest && vault?.getResourcePath) {
-      return vault.getResourcePath(linkDest);
-    }
-
-    const baseDir = activeFile.path.includes('/')
-      ? activeFile.path.slice(0, activeFile.path.lastIndexOf('/'))
-      : '';
-    const normalizedRaw = raw.replace(/\\/g, '/').replace(/^\.\/+/, '');
-    const candidates = [
-      normalizedRaw,
-      decodeURIComponent(normalizedRaw),
-      baseDir ? `${baseDir}/${normalizedRaw}` : normalizedRaw,
-      baseDir ? `${baseDir}/${decodeURIComponent(normalizedRaw)}` : decodeURIComponent(normalizedRaw),
-    ];
-
-    for (const candidate of candidates) {
-      const file = vault?.getAbstractFileByPath?.(candidate);
-      if (file instanceof TFile && vault?.getResourcePath) {
-        return vault.getResourcePath(file);
-      }
+    const resolvedFile = resolveVaultImageFile(this.app, raw, activeFile.path);
+    if (resolvedFile && this.app?.vault?.getResourcePath) {
+      return this.app.vault.getResourcePath(resolvedFile);
     }
 
     return raw;
@@ -2551,6 +2562,62 @@ export class RedView extends ItemView {
     }
   }
 
+  private async syncWeChatDraft(): Promise<void> {
+    await this.withButtonState(this.wechatSyncBtn, '同步中...', async () => {
+      if (!this.pluginSettings.wechatDraftSync.enabled) {
+        new Notice('请先在 Smart RED 设置中开启「启用公众号草稿箱同步」');
+        return;
+      }
+      if (!this.lastWeChatSource) {
+        new Notice('没有可同步的公众号内容');
+        return;
+      }
+
+      const active = this.getRenderSettings();
+      const template = getTemplate(active.template);
+      const tokens = resolveTemplateSemanticTokens(template, {
+        ...(getPalette(active.paletteId)?.theme ?? {}),
+        ...active.theme,
+      });
+
+      try {
+        const result = await syncArticleToWeChatDraft({
+          app: this.app,
+          client: this.wechatApiClient,
+          draftSync: this.pluginSettings.wechatDraftSync,
+          sourceFile: this.lastWeChatSource.file,
+          title: this.lastWeChatSource.title,
+          author: active.user.nickname,
+          blocks: this.lastWeChatSource.blocks,
+          meta: this.lastWeChatSource.meta,
+          template,
+          tokens,
+          wechatOptions: active.wechat,
+          resolvePreviewImageSrc: (rawSrc) =>
+            this.resolveImageSource(rawSrc, this.lastWeChatSource!.file),
+          onProgress: (message) => {
+            new Notice(message);
+          },
+        });
+
+        const imageParts: string[] = [];
+        if (result.uploadedImages > 0) {
+          imageParts.push(`新上传 ${result.uploadedImages} 张图`);
+        }
+        if (result.reusedImages > 0) {
+          imageParts.push(`复用缓存 ${result.reusedImages} 张图`);
+        }
+        const suffix = imageParts.length > 0 ? `（${imageParts.join('，')}）` : '';
+        new Notice(`已同步到「${result.accountName}」草稿箱${suffix}`);
+      } catch (error) {
+        const message = error instanceof WeChatApiError
+          ? error.userMessage
+          : '同步公众号草稿箱失败，请检查网络、代理与凭据配置。';
+        new Notice(message);
+      }
+    });
+  }
+
   private async exportCurrentPage(): Promise<void> {
     await this.withButtonState(this.pngBtn, 'Exporting', async () => {
       const page = this.currentPage();
@@ -2629,6 +2696,7 @@ export class RedView extends ItemView {
   private showEmptyState(message: string): void {
     this.decisions = [];
     this.lastWeChatResult = null;
+    this.lastWeChatSource = null;
     this.effectiveSettings = null;
     this.frontmatterMatchedPreset = null;
     this.currentPageIndex = 0;
