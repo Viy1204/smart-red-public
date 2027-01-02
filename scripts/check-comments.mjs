@@ -385,7 +385,7 @@ export function* sources(root, dir = '') {
   for (const entry of readdirSync(path.join(root, dir), { withFileTypes: true })) {
     const file = dir ? dir + '/' + entry.name : entry.name;
     if (['.git', 'node_modules', 'vendor', '.obsidian', '.idea', '.vscode', 'data.json'].includes(entry.name) ||
-        ['main.js', 'scripts/preview-cards.html', 'scripts/preview-sidebar.html', 'src/templates/brand-fonts.ts'].includes(file)) continue;
+        ['main.js', 'scripts/preview-cards.html', 'scripts/preview-sidebar.html'].includes(file)) continue;
     if (entry.isSymbolicLink()) throw Error('Linked input: ' + file);
     if (entry.isDirectory()) yield* sources(root, file);
     else if (/\.(?:[cm]?[jt]sx?|css(?:\.base)?|json|toml|html?|svg|xml|sh|bash|ya?ml)$/i.test(file) || entry.name === 'Dockerfile') yield file;

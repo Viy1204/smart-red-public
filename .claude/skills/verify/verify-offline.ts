@@ -1465,7 +1465,7 @@ function commentInputs(dir = '.'): string[] {
       }
       continue;
     }
-    if (entry.name === 'data.json' || file === 'main.js' || file === 'src/templates/brand-fonts.ts' ||
+    if (entry.name === 'data.json' || file === 'main.js' ||
         /^scripts\/preview-(cards|sidebar)\.html$/.test(file)) continue;
     const source = /\.(?:[cm]?[tj]sx?|css(?:\.base)?|json|toml|html?|svg|xml|sh|bash|ya?ml)$/i;
     if (entry.name === 'Dockerfile' || source.test(file)) inputs.push(file);

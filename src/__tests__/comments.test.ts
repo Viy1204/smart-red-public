@@ -167,7 +167,7 @@ function requireScope(paths: string[]) {
   for (const path of new Bun.Glob('{src,scripts}/**/*').scanSync({ dot: true, onlyFiles: true })) {
     const file = path.replaceAll('\\', '/');
     if (/(?:^|\/)(?:vendor|node_modules|\.git|\.obsidian|\.vscode|\.idea)\/|(?:^|\/)data\.json$/.test(file)) continue;
-    if (['src/templates/brand-fonts.ts', 'scripts/preview-cards.html', 'scripts/preview-sidebar.html'].includes(file)) continue;
+    if (['scripts/preview-cards.html', 'scripts/preview-sidebar.html'].includes(file)) continue;
     if (/\.(?:[cm]?[jt]sx?|css(?:\.base)?|json|toml|html?|svg|xml|sh|bash|ya?ml)$|\/Dockerfile$/i.test(file)) required.push(file);
   }
   const missing = required.filter(file => !actual.has(file));
