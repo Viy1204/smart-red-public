@@ -139,7 +139,7 @@ describe('RedView', () => {
       formatPresetRecipe(DEFAULT_BRAND_PRESETS[0])
     );
 
-    cards[1].click();
+    (cards[1].querySelector('.smart-red-preset-card-main') as HTMLButtonElement).click();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(popover.hidden).toBe(true);
@@ -170,6 +170,107 @@ describe('RedView', () => {
     expect(savedSettings.brandPresets).toHaveLength(3);
     expect(savedSettings.activePresetId).toBeUndefined();
     expect(presetBtn.querySelector('.smart-red-preset-label')?.textContent).toBe('自定义组合');
+  });
+
+  test('preset cards use sibling native buttons without nested interactives, expose aria-pressed, support keyboard delete, and manage post-delete focus', async () => {
+    let savedSettings = makeFreshSettings();
+    const leaf = new WorkspaceLeaf(app);
+    view = new RedView(leaf as any, makeFreshSettings(), async (settings) => {
+      savedSettings = settings;
+    });
+    (view as any).app = app;
+    await view.onOpen();
+    document.body.appendChild(view.containerEl);
+
+    try {
+      const presetBtn = view.containerEl.querySelector('.smart-red-preset-btn') as HTMLButtonElement;
+      const popover = view.containerEl.querySelector('.smart-red-preset-popover') as HTMLElement;
+      presetBtn.click();
+
+      const cards = Array.from(popover.querySelectorAll('.smart-red-preset-card')) as HTMLElement[];
+      expect(cards).toHaveLength(3);
+
+      for (const card of cards) {
+        expect(card.tagName).toBe('DIV');
+        expect(card.getAttribute('role')).toBeNull();
+        expect(card.getAttribute('tabindex')).toBeNull();
+
+        const directChildren = Array.from(card.children) as HTMLElement[];
+        expect(directChildren).toHaveLength(2);
+
+        const [mainBtn, delBtn] = directChildren;
+        expect(mainBtn.tagName).toBe('BUTTON');
+        expect(mainBtn.getAttribute('type')).toBe('button');
+        expect(mainBtn.classList.contains('smart-red-preset-card-main')).toBe(true);
+        expect(mainBtn.getAttribute('aria-pressed')).toBe('false');
+        expect(mainBtn.querySelector('button, [role="button"], [tabindex]')).toBeNull();
+
+        expect(mainBtn.querySelector('div')).toBeNull();
+        expect(mainBtn.querySelector('.smart-red-preset-card-dot')?.getAttribute('aria-hidden')).toBe('true');
+        expect(mainBtn.querySelector('.smart-red-preset-card-body')?.tagName).toBe('SPAN');
+        expect(mainBtn.querySelector('.smart-red-preset-card-name')?.tagName).toBe('SPAN');
+        expect(mainBtn.querySelector('.smart-red-preset-card-recipe')?.tagName).toBe('SPAN');
+
+        expect(delBtn.tagName).toBe('BUTTON');
+        expect(delBtn.getAttribute('type')).toBe('button');
+        expect(delBtn.classList.contains('smart-red-preset-card-del')).toBe(true);
+        expect(delBtn.querySelector('button, [role="button"], [tabindex]')).toBeNull();
+      }
+
+      (cards[0].querySelector('.smart-red-preset-card-main') as HTMLButtonElement).click();
+      await new Promise((r) => setTimeout(r, 0));
+
+      presetBtn.click();
+      const updatedMainBtns = Array.from(
+        popover.querySelectorAll('.smart-red-preset-card-main')
+      ) as HTMLButtonElement[];
+      expect(updatedMainBtns.map((btn) => btn.getAttribute('aria-pressed'))).toEqual([
+        'true',
+        'false',
+        'false',
+      ]);
+
+      const secondDelBtn = popover.querySelector(
+        '[data-preset-id="forest-weekly"] .smart-red-preset-card-del'
+      ) as HTMLButtonElement;
+      secondDelBtn.focus();
+      dispatchKeyEvent(secondDelBtn, 'Enter');
+      dispatchKeyEvent(secondDelBtn, ' ');
+      await new Promise((r) => setTimeout(r, 0));
+      expect(savedSettings.activePresetId).toBe('ai-deep-column');
+      expect(popover.hidden).toBe(false);
+
+      secondDelBtn.click();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(savedSettings.brandPresets.map((p) => p.id)).toEqual(['ai-deep-column', 'ink-essays']);
+      expect(savedSettings.activePresetId).toBe('ai-deep-column');
+      expect(document.activeElement).toBe(
+        popover.querySelector('[data-preset-id="ink-essays"] .smart-red-preset-card-main')
+      );
+
+      (
+        popover.querySelector(
+          '[data-preset-id="ink-essays"] .smart-red-preset-card-del'
+        ) as HTMLButtonElement
+      ).click();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(savedSettings.brandPresets.map((p) => p.id)).toEqual(['ai-deep-column']);
+      expect(document.activeElement).toBe(
+        popover.querySelector('[data-preset-id="ai-deep-column"] .smart-red-preset-card-main')
+      );
+
+      (
+        popover.querySelector(
+          '[data-preset-id="ai-deep-column"] .smart-red-preset-card-del'
+        ) as HTMLButtonElement
+      ).click();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(savedSettings.brandPresets).toHaveLength(0);
+      expect(savedSettings.activePresetId).toBeUndefined();
+      expect(document.activeElement).toBe(popover.querySelector('.smart-red-preset-input'));
+    } finally {
+      view.containerEl.remove();
+    }
   });
 
   test('style popover renders flagship templates, sorted curated palettes, opens TemplateModal, and clears activePresetId on manual edit', async () => {
@@ -223,10 +324,10 @@ describe('RedView', () => {
       expect((el as HTMLElement).hidden).toBe(true);
     });
 
-    const presetCard = view.containerEl.querySelector(
-      '[data-preset-id="ai-deep-column"]'
-    ) as HTMLElement;
-    presetCard.click();
+    const presetMainBtn = view.containerEl.querySelector(
+      '[data-preset-id="ai-deep-column"] .smart-red-preset-card-main'
+    ) as HTMLButtonElement;
+    presetMainBtn.click();
     await new Promise((r) => setTimeout(r, 0));
     expect((view as any).pluginSettings.activePresetId).toBe('ai-deep-column');
 
