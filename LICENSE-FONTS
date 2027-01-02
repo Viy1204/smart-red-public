@@ -2,7 +2,7 @@ Bundled Font Licenses
 =====================
 
 This plugin bundles subsets of the following fonts as base64-encoded WOFF2
-files in src/templates/brand-fonts.ts for offline rendering of the brand
+files in styles.css.base for offline rendering of the brand
 templates (Apple, Notion, Lovable, Wired):
 
 - Inter (https://rsms.me/inter/)
