@@ -209,14 +209,12 @@ function renderCoverProfile(context?: TemplateRenderContext): string {
   `;
 }
 
-function sanitizeCoverImageUrl(raw: string | undefined): string {
+export function sanitizeCoverImageUrl(raw: string | undefined): string {
   const trimmed = (raw || "").trim();
   if (!trimmed) return "";
-  if (/^(https?:|app:|file:|blob:)/i.test(trimmed)) return trimmed;
+  if (/^(https?:\/\/|app:\/\/|blob:)/i.test(trimmed)) return trimmed;
   if (/^data:image\/(png|jpe?g|gif|webp|avif|bmp);/i.test(trimmed)) return trimmed;
-  const schemeMatch = trimmed.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
-  if (schemeMatch) return "";
-  return trimmed;
+  return "";
 }
 
 export function layoutTitleCover(el: HTMLElement, ctx: CoverRenderContext): void {

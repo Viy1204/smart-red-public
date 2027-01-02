@@ -11,7 +11,7 @@ import {
   swissGalleryTemplate,
   templates,
 } from "../templates/gallery";
-import { layoutTitleCover, resolveCoverLayout } from "../templates/cover";
+import { layoutTitleCover, resolveCoverLayout, sanitizeCoverImageUrl } from "../templates/cover";
 import { COVER_LAYOUT_STYLES } from "../templates/cover-styles";
 import { contrastRatio, deriveSemanticTokens, THEME_PRESETS } from "../palettes";
 import type { CoverLayout, CoverRenderContext } from "../templates/types";
@@ -315,6 +315,38 @@ describe("rendering all cover layouts (Shadow DOM and Light DOM)", () => {
     expect(okEl.querySelector(".cover-split-media")?.getAttribute("src")).toBe(
       "data:image/png;base64,AAAA"
     );
+  });
+
+  test("rejects file:, UNC, and absolute filesystem coverImage values in sanitizeCoverImageUrl and split layout", () => {
+    for (const blocked of [
+      "file:///tmp/outside-vault-canary.png",
+      "FILE:///tmp/outside-vault-canary.png",
+      "file://example.invalid/share/canary.png",
+      "\\\\example.invalid\\share\\canary.png",
+      "//example.invalid/share/canary.png",
+      "/tmp/outside-vault-canary.png",
+      "C:\\Users\\x\\canary.png",
+      "../../outside-vault-canary.png",
+    ]) {
+      expect(sanitizeCoverImageUrl(blocked)).toBe("");
+      const el = document.createElement("div");
+      layoutTitleCover(el, {
+        title: "封面路径限制测试",
+        coverLayout: "split",
+        coverImage: blocked,
+      });
+      expect(el.querySelector(".cover-split-media")).toBeNull();
+    }
+
+    for (const allowed of [
+      "https://example.com/hero.png",
+      "http://example.com/hero.png",
+      "app://local/vault/hero.png",
+      "blob:https://example.com/1234",
+      "data:image/webp;base64,AAAA",
+    ]) {
+      expect(sanitizeCoverImageUrl(allowed)).toBe(allowed);
+    }
   });
 });
 
