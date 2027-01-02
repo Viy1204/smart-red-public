@@ -535,7 +535,7 @@ describe('RedView', () => {
     expect(resolved).toBe(true);
   });
 
-  test('skips broken images before pagination', async () => {
+  test('keeps broken images as failed placeholder blocks before pagination', async () => {
     class BrokenImage {
       onload: (() => void) | null = null;
       onerror: (() => void) | null = null;
@@ -560,8 +560,14 @@ describe('RedView', () => {
 
     expect(blocks.map((block: any) => block.type)).toEqual([
       BlockType.Paragraph,
+      BlockType.Image,
       BlockType.Paragraph,
     ]);
+    expect(blocks[1].metadata?.imageFailed).toBe(true);
+    expect(blocks[1].metadata?.failureReason).toBe('error');
+    expect(blocks[1].metadata?.displayName).toBe('missing.png');
+    expect(blocks[1].metadata?.naturalWidth).toBeGreaterThan(0);
+    expect(blocks[1].metadata?.naturalHeight).toBeGreaterThan(0);
   });
 
   test('keeps valid images with natural dimensions and resolved vault path', async () => {

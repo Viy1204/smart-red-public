@@ -22,6 +22,7 @@ import { ExportPipeline, coverFileName, pageFileName, sanitizeFileName } from '.
 import { copyPngBlobToClipboard, copyRichHtmlToClipboard } from './clipboard';
 import { getTemplate, templates } from './templates/gallery';
 import { stripInlineMarkdown } from './templates/utils';
+import { formatImageFailureReason } from './templates/blocks';
 import { buildRenderSegments } from './section-splitter';
 import type { SmartRedSettings } from './settings';
 import {
@@ -76,7 +77,47 @@ const MIN_WECHAT_FONT_SIZE = 14;
 const MAX_WECHAT_FONT_SIZE = 18;
 const PAGE_SAFETY_PX = 0;
 const IMAGE_MAX_HEIGHT = 960;
-const IMAGE_LOAD_TIMEOUT_MS = 1600;
+export const IMAGE_LOAD_TIMEOUT_MS = 5000;
+const FAILED_IMAGE_PLACEHOLDER_WIDTH = 920;
+const FAILED_IMAGE_PLACEHOLDER_HEIGHT = 280;
+
+export type ImageLoadFailureReason = 'timeout' | 'error' | 'invalid_dimensions';
+
+export type ImageLoadResult =
+  | { status: 'ok'; width: number; height: number }
+  | { status: ImageLoadFailureReason };
+
+export type FailedMediaRole = 'body' | 'cover' | 'avatar';
+
+export interface FailedMediaItem {
+  role: FailedMediaRole;
+  rawSrc: string;
+  displayName: string;
+  reason: ImageLoadFailureReason;
+}
+
+export function extractMediaDisplayName(rawSrc: string): string {
+  const trimmed = rawSrc.trim();
+  if (!trimmed) return '';
+  const withoutQuery = trimmed.split(/[?#]/)[0];
+  const segment = withoutQuery.split(/[\\/]/).filter(Boolean).pop() || trimmed;
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+function formatMediaRole(role: FailedMediaRole): string {
+  switch (role) {
+    case 'cover':
+      return '封面图';
+    case 'avatar':
+      return '头像';
+    default:
+      return '正文图';
+  }
+}
 const FLAGSHIP_TEMPLATE_IDS = ['swiss-gallery', 'chromatic-poster', 'ink-editorial'] as const;
 const COVER_LAYOUT_OPTIONS: Array<{ id: CoverLayout; label: string }> = [
   { id: 'classic', label: '经典居中' },
@@ -214,6 +255,9 @@ export class RedView extends ItemView {
   private prevBtn: HTMLButtonElement | null = null;
   private nextBtn: HTMLButtonElement | null = null;
   private wechatNotice: HTMLElement | null = null;
+  private mediaNoticeEl: HTMLElement | null = null;
+  private failedMedia: FailedMediaItem[] = [];
+  private activeImageCleanups = new Set<() => void>();
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -506,6 +550,7 @@ export class RedView extends ItemView {
       window.cancelAnimationFrame(this.pendingRaf);
       this.pendingRaf = null;
     }
+    this.cancelPendingImageLoads();
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
@@ -1677,6 +1722,7 @@ export class RedView extends ItemView {
 
   private async doRefresh(): Promise<void> {
     const seq = ++this.renderSeq;
+    this.cancelPendingImageLoads();
     // Reapply note overrides from plugin settings to prevent bleed between notes.
     this.pluginSettings = this.sourceSettings;
     this.effectiveSettings = null;
@@ -1718,19 +1764,23 @@ export class RedView extends ItemView {
       if (renderKey === this.lastRenderKey) return;
 
       await this.waitForFonts();
-      this.resolvedAvatar = await this.resolveAvatar(currentFile);
+      if (seq !== this.renderSeq) return;
+      const failedMedia: FailedMediaItem[] = [];
+      this.resolvedAvatar = await this.resolveAvatar(currentFile, seq, failedMedia);
+      if (seq !== this.renderSeq) return;
       this.updatePresetButton();
       this.updateTemplateButton();
       this.updateStylePopover();
       this.updateTypographyControls();
       this.updateModeControls();
-      this.resolvedCoverImage = await this.resolveCoverImage(this.documentMeta.cover, currentFile);
+      this.resolvedCoverImage = await this.resolveCoverImage(this.documentMeta.cover, currentFile, seq, failedMedia);
       if (seq !== this.renderSeq) return;
       const rawBlocks = this.parser.parse(content, { softLineBreaks: active.softLineBreaks !== false });
       this.documentTitle = this.extractDocumentTitle(rawBlocks, currentFile);
       const rawTitleBlock = rawBlocks.find((block) => block.type === BlockType.Heading && block.metadata?.level === 1 && block.content.trim());
       this.coverRawTitle = rawTitleBlock?.content.trim() || this.documentTitle;
       if (active.outputMode === 'wechat') {
+        this.failedMedia = [];
         this.lastWeChatResult = compileWeChatArticle({
           title: this.coverRawTitle || this.documentTitle,
           blocks: rawBlocks,
@@ -1750,7 +1800,8 @@ export class RedView extends ItemView {
         return;
       }
       this.lastWeChatResult = null;
-      const blocks = await this.prepareBlocksForRender(rawBlocks, currentFile);
+      const blocks = await this.prepareBlocksForRender(rawBlocks, currentFile, seq, failedMedia);
+      if (seq !== this.renderSeq) return;
       if (blocks.length === 0) {
         this.showEmptyState('没有可渲染的内容');
         return;
@@ -1790,6 +1841,7 @@ export class RedView extends ItemView {
       );
       if (seq !== this.renderSeq) return;
 
+      this.failedMedia = failedMedia;
       this.lastRenderKey = renderKey;
       this.renderCurrentPage();
     } catch (err) {
@@ -1805,20 +1857,51 @@ export class RedView extends ItemView {
     }
   }
 
-  private async resolveAvatar(activeFile: TFile): Promise<string> {
+  private async resolveAvatar(
+    activeFile: TFile,
+    seq = this.renderSeq,
+    failedMedia?: FailedMediaItem[]
+  ): Promise<string> {
     const raw = (this.getRenderSettings().user.avatar || '').trim();
     if (!raw) return '';
     const resolved = this.resolveImageSource(raw, activeFile);
-    const dims = await this.loadImageDimensions(resolved);
-    return dims ? resolved : '';
+    const result = await this.loadImageDimensions(resolved, seq);
+    if (result.status !== 'ok') {
+      if (seq === this.renderSeq) {
+        failedMedia?.push({
+          role: 'avatar',
+          rawSrc: raw,
+          displayName: extractMediaDisplayName(raw),
+          reason: result.status,
+        });
+      }
+      return '';
+    }
+    return resolved;
   }
 
-  private async resolveCoverImage(rawPath: string | undefined, activeFile: TFile): Promise<string> {
+  private async resolveCoverImage(
+    rawPath: string | undefined,
+    activeFile: TFile,
+    seq = this.renderSeq,
+    failedMedia?: FailedMediaItem[]
+  ): Promise<string> {
     const raw = (rawPath || '').trim();
     if (!raw) return '';
     const resolved = this.resolveImageSource(raw, activeFile);
-    const dims = await this.loadImageDimensions(resolved);
-    return dims ? resolved : '';
+    const result = await this.loadImageDimensions(resolved, seq);
+    if (result.status !== 'ok') {
+      if (seq === this.renderSeq) {
+        failedMedia?.push({
+          role: 'cover',
+          rawSrc: raw,
+          displayName: extractMediaDisplayName(raw),
+          reason: result.status,
+        });
+      }
+      return '';
+    }
+    return resolved;
   }
 
   private getAvailableContentHeight(template: Template): number {
@@ -1842,32 +1925,60 @@ export class RedView extends ItemView {
 
   private async prepareBlocksForRender(
     blocks: SemanticBlock[],
-    activeFile: TFile
+    activeFile: TFile,
+    seq = this.renderSeq,
+    failedMedia?: FailedMediaItem[]
   ): Promise<SemanticBlock[]> {
-    const prepared = await Promise.all(
+    return Promise.all(
       blocks.map(async (block) => {
         if (block.type !== BlockType.Image) return block;
-        return this.prepareImageBlock(block, activeFile);
+        return this.prepareImageBlock(block, activeFile, seq, failedMedia);
       })
     );
-    return prepared.filter((block): block is SemanticBlock => block !== null);
   }
 
   private async prepareImageBlock(
     block: SemanticBlock,
-    activeFile: TFile
-  ): Promise<SemanticBlock | null> {
+    activeFile: TFile,
+    seq = this.renderSeq,
+    failedMedia?: FailedMediaItem[]
+  ): Promise<SemanticBlock> {
+    const rawSrc = block.content.trim();
     const resolvedSrc = this.resolveImageSource(block.content, activeFile);
-    const dimensions = await this.loadImageDimensions(resolvedSrc);
-    if (!dimensions) return null;
+    const result = await this.loadImageDimensions(resolvedSrc, seq);
+    if (result.status !== 'ok') {
+      const displayName = extractMediaDisplayName(rawSrc);
+      if (seq === this.renderSeq) {
+        failedMedia?.push({
+          role: 'body',
+          rawSrc,
+          displayName,
+          reason: result.status,
+        });
+      }
+      return {
+        ...block,
+        content: resolvedSrc,
+        metadata: {
+          ...block.metadata,
+          imageFailed: true,
+          failureReason: result.status,
+          rawSrc,
+          displayName,
+          naturalWidth: FAILED_IMAGE_PLACEHOLDER_WIDTH,
+          naturalHeight: FAILED_IMAGE_PLACEHOLDER_HEIGHT,
+        },
+      };
+    }
 
     return {
       ...block,
       content: resolvedSrc,
       metadata: {
         ...block.metadata,
-        naturalWidth: dimensions.width,
-        naturalHeight: dimensions.height,
+        imageFailed: false,
+        naturalWidth: result.width,
+        naturalHeight: result.height,
       },
     };
   }
@@ -1911,31 +2022,66 @@ export class RedView extends ItemView {
     return raw;
   }
 
-  private async loadImageDimensions(src: string): Promise<{ width: number; height: number } | null> {
+  private cancelPendingImageLoads(): void {
+    const cleanups = Array.from(this.activeImageCleanups);
+    this.activeImageCleanups.clear();
+    for (const cancel of cleanups) {
+      cancel();
+    }
+  }
+
+  private async loadImageDimensions(
+    src: string,
+    seq = this.renderSeq
+  ): Promise<ImageLoadResult> {
+    const first = await this.loadImageOnce(src, seq);
+    if (seq !== this.renderSeq) return first;
+    if (first.status === 'timeout' && /^https?:\/\//i.test(src.trim())) {
+      return this.loadImageOnce(src, seq);
+    }
+    return first;
+  }
+
+  private async loadImageOnce(src: string, seq: number): Promise<ImageLoadResult> {
+    if (seq !== this.renderSeq) return { status: 'error' };
     const ImageCtor = (window as Window & { Image?: typeof Image }).Image;
-    if (!ImageCtor) return null;
+    if (!ImageCtor) return { status: 'error' };
 
     return new Promise((resolve) => {
       const img = new ImageCtor();
-      const timer = window.setTimeout(() => {
-        cleanup();
-        resolve(null);
-      }, IMAGE_LOAD_TIMEOUT_MS);
-      const cleanup = () => {
+      let settled = false;
+
+      const finish = (result: ImageLoadResult) => {
+        if (settled) return;
+        settled = true;
         window.clearTimeout(timer);
+        this.activeImageCleanups.delete(cancel);
         img.onload = null;
         img.onerror = null;
+        resolve(result);
       };
+
+      const cancel = () => {
+        finish({ status: 'error' });
+      };
+
+      const timer = window.setTimeout(() => {
+        finish({ status: 'timeout' });
+      }, IMAGE_LOAD_TIMEOUT_MS);
+
+      this.activeImageCleanups.add(cancel);
 
       img.onload = () => {
         const width = img.naturalWidth || img.width;
         const height = img.naturalHeight || img.height;
-        cleanup();
-        resolve(width > 0 && height > 0 ? { width, height } : null);
+        finish(
+          width > 0 && height > 0
+            ? { status: 'ok', width, height }
+            : { status: 'invalid_dimensions' }
+        );
       };
       img.onerror = () => {
-        cleanup();
-        resolve(null);
+        finish({ status: 'error' });
       };
       img.src = src;
     });
@@ -2134,6 +2280,10 @@ export class RedView extends ItemView {
   }
 
   private measureImageBlockHeight(block: SemanticBlock, contentWidth: number): number {
+    if (block.metadata?.imageFailed) {
+      const captionReserve = block.metadata?.alt ? 38 : 0;
+      return FAILED_IMAGE_PLACEHOLDER_HEIGHT + 54 + captionReserve;
+    }
     const naturalWidth = typeof block.metadata?.naturalWidth === 'number'
       ? block.metadata.naturalWidth
       : 0;
@@ -2215,6 +2365,7 @@ export class RedView extends ItemView {
 
     this.previewContainer.empty();
     this.currentPageEl = null;
+    this.mediaNoticeEl = null;
 
     const active = this.getRenderSettings();
     if (active.outputMode === 'wechat' && this.lastWeChatResult) {
@@ -2275,10 +2426,47 @@ export class RedView extends ItemView {
       const pageBlocks = normalizeParagraphFragments(page.decision.blocks);
       this.renderer.renderCard(wrapper, pageBlocks, page.decision, template, this.getRenderContext());
     }
+    this.renderMediaNotice();
     this.updatePreviewScale();
     this.updateFilmstrip();
     this.updateCanvasArrows();
     this.updateNavIndicator();
+  }
+
+  private renderMediaNotice(): void {
+    if (!this.previewContainer || this.failedMedia.length === 0) {
+      this.mediaNoticeEl = null;
+      return;
+    }
+    const itemsSummary = this.failedMedia
+      .map((item) => `${formatMediaRole(item.role)} ${item.displayName}（${formatImageFailureReason(item.reason)}）`)
+      .join('、');
+    const tooltip = this.failedMedia
+      .map((item) => `${formatMediaRole(item.role)}: ${item.rawSrc}（${formatImageFailureReason(item.reason)}）`)
+      .join('\n');
+    const notice = this.previewContainer.createDiv({
+      cls: 'smart-red-media-notice',
+      attr: { title: tooltip, role: 'status' },
+    });
+    notice.createSpan({ cls: 'smart-red-media-notice-icon', text: '⚠' });
+    notice.createSpan({
+      cls: 'smart-red-media-notice-text',
+      text: `含 ${this.failedMedia.length} 张图片加载失败：${itemsSummary}`,
+    });
+    const retryBtn = notice.createEl('button', {
+      cls: 'smart-red-media-retry-btn',
+      text: '重试',
+      attr: { type: 'button', 'aria-label': '重试加载失败的图片' },
+    });
+    retryBtn.addEventListener('click', () => {
+      this.retryFailedMedia();
+    });
+    this.mediaNoticeEl = notice;
+  }
+
+  private retryFailedMedia(): void {
+    this.lastRenderKey = null;
+    void this.doRefresh();
   }
 
   private updateCanvasArrows(): void {
@@ -2507,6 +2695,14 @@ export class RedView extends ItemView {
       : pageFileName(page.decision.pageIndex, this.documentTitle);
   }
 
+  private formatUnresolvedMediaSuffix(): string {
+    if (this.failedMedia.length === 0) return '';
+    const names = this.failedMedia
+      .map((item) => `${formatMediaRole(item.role)} ${item.displayName}`)
+      .join('、');
+    return `（含 ${this.failedMedia.length} 张图片未加载：${names}）`;
+  }
+
   private async copyCurrentPage(): Promise<void> {
     await this.withButtonState(this.copyBtn, 'Copying', async () => {
       const page = this.currentPage();
@@ -2522,7 +2718,7 @@ export class RedView extends ItemView {
         const card = this.createExportCard(exportRoot, page, template);
         const blob = await this.exporter.renderToBlob(card, this.currentPageIndex);
         await copyPngBlobToClipboard(blob);
-        new Notice('已复制当前页图片');
+        new Notice(`已复制当前页图片${this.formatUnresolvedMediaSuffix()}`);
       } catch (err) {
         console.error('Smart RED: copy failed', err);
         new Notice('复制失败，可改用 PNG 导出。');
@@ -2566,7 +2762,7 @@ export class RedView extends ItemView {
         const card = this.createExportCard(exportRoot, page, template);
         const blob = await this.exporter.renderToBlob(card, this.currentPageIndex);
         this.downloadBlob(blob, this.currentPageFileName(page));
-        new Notice('PNG 已导出');
+        new Notice(`PNG 已导出${this.formatUnresolvedMediaSuffix()}`);
       } catch (err) {
         console.error('Smart RED: export failed', err);
         new Notice('导出失败');
@@ -2593,7 +2789,7 @@ export class RedView extends ItemView {
 
         const blob = await this.exporter.exportAllPages(containers, this.documentTitle, hasCover);
         this.downloadBlob(blob, `${sanitizeFileName(this.documentTitle)}.zip`);
-        new Notice('ZIP 已导出');
+        new Notice(`ZIP 已导出${this.formatUnresolvedMediaSuffix()}`);
       } catch (err) {
         console.error('Smart RED: export failed', err);
         new Notice('导出失败');
@@ -2629,6 +2825,8 @@ export class RedView extends ItemView {
   private showEmptyState(message: string): void {
     this.decisions = [];
     this.lastWeChatResult = null;
+    this.failedMedia = [];
+    this.mediaNoticeEl = null;
     this.effectiveSettings = null;
     this.frontmatterMatchedPreset = null;
     this.currentPageIndex = 0;
