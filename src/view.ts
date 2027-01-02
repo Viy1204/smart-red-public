@@ -23,7 +23,13 @@ import { copyPngBlobToClipboard, copyRichHtmlToClipboard } from './clipboard';
 import { getTemplate, templates } from './templates/gallery';
 import { stripInlineMarkdown } from './templates/utils';
 import { buildRenderSegments } from './section-splitter';
-import type { SmartRedSettings } from './settings';
+import {
+  DEFAULT_SETTINGS,
+  SETTINGS_LIMITS,
+  clampSettingNumber,
+  normalizeSettings,
+  type SmartRedSettings,
+} from './settings';
 import {
   DEFAULT_PALETTE,
   THEME_PRESETS,
@@ -66,14 +72,6 @@ import {
 
 export const VIEW_TYPE_SMART_RED = 'smart-red-preview';
 
-const MIN_FONT_SIZE = 24;
-const MAX_FONT_SIZE = 42;
-const MIN_CHROME_FONT_SIZE = 14;
-const MAX_CHROME_FONT_SIZE = 32;
-const MIN_SIDE_PADDING = 40;
-const MAX_SIDE_PADDING = 140;
-const MIN_WECHAT_FONT_SIZE = 14;
-const MAX_WECHAT_FONT_SIZE = 18;
 const PAGE_SAFETY_PX = 0;
 const IMAGE_MAX_HEIGHT = 960;
 const IMAGE_LOAD_TIMEOUT_MS = 1600;
@@ -146,6 +144,8 @@ export class RedView extends ItemView {
   private decisions: PaginationDecision[] = [];
   private currentPageIndex = 0;
   private isLocked = false;
+  private currentFile: TFile | null = null;
+  private lockedFile: TFile | null = null;
   private debouncedRefresh: () => void;
   private pendingRaf: number | null = null;
   private rootContainer: HTMLElement | null = null;
@@ -210,7 +210,6 @@ export class RedView extends ItemView {
   private modeSwitch: HTMLElement | null = null;
   private wechatBarEl: HTMLElement | null = null;
   private wechatDarkBtn: HTMLButtonElement | null = null;
-  private wechatDividerBtn: HTMLButtonElement | null = null;
   private prevBtn: HTMLButtonElement | null = null;
   private nextBtn: HTMLButtonElement | null = null;
   private wechatNotice: HTMLElement | null = null;
@@ -221,13 +220,13 @@ export class RedView extends ItemView {
     onSettingsChange?: (settings: SmartRedSettings) => Promise<void> | void
   ) {
     super(leaf);
-    this.pluginSettings = this.normalizeSettings(settings);
+    this.pluginSettings = normalizeSettings(settings);
     this.sourceSettings = this.pluginSettings;
     this.onSettingsChange = onSettingsChange ?? null;
     this.parser = new MarkdownParser();
     this.renderer = new TemplateRenderer();
     this.exporter = new ExportPipeline({ pixelRatio: this.pluginSettings.exportPixelRatio });
-    this.debouncedRefresh = debounce(() => this.refreshPreview(), 300, true);
+    this.debouncedRefresh = debounce(() => this.requestPreviewRefresh('document'), 300, true);
   }
 
   getViewType(): string {
@@ -375,13 +374,6 @@ export class RedView extends ItemView {
     });
     this.wechatDarkBtn.addEventListener('click', () => { void this.toggleWechatSetting('darkPreview'); });
 
-    this.wechatDividerBtn = this.wechatBarEl.createEl('button', {
-      cls: 'smart-red-tool-btn smart-red-wechat-divider-btn',
-      text: '分页符 · 忽略',
-      attr: { type: 'button', title: '切换 --- 分页符的处理方式' },
-    });
-    this.wechatDividerBtn.addEventListener('click', () => { void this.toggleWechatDivider(); });
-
     const inspectBtn = this.wechatBarEl.createEl('button', {
       cls: 'smart-red-tool-btn smart-red-wechat-inspect-btn',
       text: '发布自检',
@@ -460,18 +452,9 @@ export class RedView extends ItemView {
 
     const vaultModifyRef = (file: TAbstractFile) => {
       if (this.isLocked) return;
-      let activeFile = this.app.workspace.getActiveFile();
-      if (!activeFile || !(activeFile instanceof TFile) || activeFile.extension !== 'md') {
-        const markdownLeaves = this.app.workspace.getLeavesOfType('markdown');
-        if (markdownLeaves.length > 0) {
-          const leafFile = getMarkdownViewFile(markdownLeaves[0].view);
-          if (leafFile) {
-            activeFile = leafFile;
-          }
-        }
-      }
+      const activeFile = this.resolveActiveMarkdownFile();
       if (activeFile && file.path === activeFile.path) {
-        this.debouncedRefresh();
+        this.requestPreviewRefresh('document', true);
       }
     };
     this.registerEvent(this.app.vault.on('modify', vaultModifyRef));
@@ -482,9 +465,8 @@ export class RedView extends ItemView {
     }));
 
     this.registerEvent(this.app.workspace.on('file-open', (file: TFile | null) => {
-      if (this.isLocked) return;
       if (file && file.extension === 'md') {
-        this.refreshPreview();
+        this.requestPreviewRefresh('document');
       }
     }));
 
@@ -513,7 +495,7 @@ export class RedView extends ItemView {
   }
 
   setSettings(settings: SmartRedSettings): void {
-    this.sourceSettings = this.normalizeSettings(settings);
+    this.sourceSettings = normalizeSettings(settings);
     this.pluginSettings = this.sourceSettings;
     this.effectiveSettings = null;
     this.frontmatterMatchedPreset = null;
@@ -525,27 +507,34 @@ export class RedView extends ItemView {
     this.updateModeControls();
     this.renderPresetList();
     this.lastRenderKey = null;
-    if (!this.isLocked) {
-      this.refreshPreview();
-    }
+    this.requestPreviewRefresh('style');
   }
 
   refreshNow(): void {
-    if (!this.isLocked) {
+    this.requestPreviewRefresh('document');
+  }
+
+  private requestPreviewRefresh(reason: 'document' | 'style', debounced = false): void {
+    if (reason === 'document' && this.isLocked) return;
+    if (debounced) {
+      this.debouncedRefresh();
+    } else {
       this.refreshPreview();
     }
   }
 
-  private normalizeSettings(settings: SmartRedSettings): SmartRedSettings {
-    return {
-      ...settings,
-      template: getTemplate(settings.template).name as SmartRedSettings['template'],
-      paletteId: settings.paletteId || 'template',
-      sidePadding: Math.min(160, Math.max(0, Math.round(settings.sidePadding || 0))),
-      avoidWidows: settings.avoidWidows !== false,
-      fontSize: this.clampFontSize(settings.fontSize),
-      chromeFontSize: this.clampChromeFontSize(settings.chromeFontSize),
-    };
+  private resolveActiveMarkdownFile(): TFile | null {
+    let activeFile = this.app.workspace.getActiveFile();
+    if (!activeFile || !(activeFile instanceof TFile) || activeFile.extension !== 'md') {
+      const markdownLeaves = this.app.workspace.getLeavesOfType('markdown');
+      if (markdownLeaves.length > 0) {
+        const leafFile = getMarkdownViewFile(markdownLeaves[0].view);
+        if (leafFile) {
+          activeFile = leafFile;
+        }
+      }
+    }
+    return activeFile instanceof TFile && activeFile.extension === 'md' ? activeFile : null;
   }
 
   private getRenderSettings(): SmartRedSettings {
@@ -598,23 +587,39 @@ export class RedView extends ItemView {
   }
 
   private clampFontSize(fontSize: number): number {
-    if (!Number.isFinite(fontSize)) return 31;
-    return Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, Math.round(fontSize)));
+    return clampSettingNumber(
+      fontSize,
+      SETTINGS_LIMITS.fontSize.min,
+      SETTINGS_LIMITS.fontSize.max,
+      DEFAULT_SETTINGS.fontSize
+    );
   }
 
   private clampChromeFontSize(fontSize: number): number {
-    if (!Number.isFinite(fontSize)) return 22;
-    return Math.min(MAX_CHROME_FONT_SIZE, Math.max(MIN_CHROME_FONT_SIZE, Math.round(fontSize)));
+    return clampSettingNumber(
+      fontSize,
+      SETTINGS_LIMITS.chromeFontSize.min,
+      SETTINGS_LIMITS.chromeFontSize.max,
+      DEFAULT_SETTINGS.chromeFontSize
+    );
   }
 
   private clampSidePadding(sidePadding: number): number {
-    if (!Number.isFinite(sidePadding)) return 76;
-    return Math.min(MAX_SIDE_PADDING, Math.max(MIN_SIDE_PADDING, Math.round(sidePadding)));
+    return clampSettingNumber(
+      sidePadding,
+      SETTINGS_LIMITS.sidePadding.min,
+      SETTINGS_LIMITS.sidePadding.max,
+      76
+    );
   }
 
   private clampWechatFontSize(fontSize: number): number {
-    if (!Number.isFinite(fontSize)) return 15;
-    return Math.min(MAX_WECHAT_FONT_SIZE, Math.max(MIN_WECHAT_FONT_SIZE, Math.round(fontSize)));
+    return clampSettingNumber(
+      fontSize,
+      SETTINGS_LIMITS.wechatBaseFontSize.min,
+      SETTINGS_LIMITS.wechatBaseFontSize.max,
+      DEFAULT_SETTINGS.wechat.baseFontSize
+    );
   }
 
   private getResolvedTokens(active: SmartRedSettings = this.getRenderSettings()) {
@@ -754,9 +759,7 @@ export class RedView extends ItemView {
     this.updateModeControls();
     this.renderPresetList();
     await this.persistSettings();
-    if (!this.isLocked) {
-      this.refreshPreview();
-    }
+    this.requestPreviewRefresh('style');
   }
 
   private async saveCurrentPreset(): Promise<void> {
@@ -879,9 +882,9 @@ export class RedView extends ItemView {
       cls: 'smart-red-range smart-red-font-slider',
       attr: {
         type: 'range',
-        min: String(MIN_FONT_SIZE),
-        max: String(MAX_FONT_SIZE),
-        step: '1',
+        min: String(SETTINGS_LIMITS.fontSize.min),
+        max: String(SETTINGS_LIMITS.fontSize.max),
+        step: String(SETTINGS_LIMITS.fontSize.step),
         'aria-label': '正文字号',
       },
     });
@@ -903,9 +906,9 @@ export class RedView extends ItemView {
       cls: 'smart-red-range smart-red-side-slider',
       attr: {
         type: 'range',
-        min: String(MIN_SIDE_PADDING),
-        max: String(MAX_SIDE_PADDING),
-        step: '2',
+        min: String(SETTINGS_LIMITS.sidePadding.min),
+        max: String(SETTINGS_LIMITS.sidePadding.max),
+        step: String(SETTINGS_LIMITS.sidePadding.step),
         'aria-label': '左右留白',
       },
     });
@@ -997,9 +1000,9 @@ export class RedView extends ItemView {
       cls: 'smart-red-range smart-red-wechat-fs-slider',
       attr: {
         type: 'range',
-        min: String(MIN_WECHAT_FONT_SIZE),
-        max: String(MAX_WECHAT_FONT_SIZE),
-        step: '1',
+        min: String(SETTINGS_LIMITS.wechatBaseFontSize.min),
+        max: String(SETTINGS_LIMITS.wechatBaseFontSize.max),
+        step: String(SETTINGS_LIMITS.wechatBaseFontSize.step),
         'aria-label': '公众号正文字号',
       },
     });
@@ -1284,7 +1287,7 @@ export class RedView extends ItemView {
     this.updateStylePopover();
     this.updatePopoverVisibility();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private updateModeControls(): void {
@@ -1313,11 +1316,6 @@ export class RedView extends ItemView {
         !isDarkPaper && Boolean(this.pluginSettings.wechat.darkPreview)
       );
     }
-    if (this.wechatDividerBtn) {
-      const isHairline = this.pluginSettings.wechat.dividerMode === 'hairline';
-      this.wechatDividerBtn.textContent = isHairline ? '分页符 · 细线' : '分页符 · 忽略';
-      this.wechatDividerBtn.toggleClass('is-active', isHairline);
-    }
     this.updateCanvasArrows();
     this.updateFilmstrip();
   }
@@ -1330,13 +1328,7 @@ export class RedView extends ItemView {
     this.updateModeControls();
     await this.persistSettings();
     this.lastRenderKey = null;
-    this.refreshPreview();
-  }
-
-  private async toggleWechatDivider(): Promise<void> {
-    await this.setWechatDividerMode(
-      this.pluginSettings.wechat.dividerMode === 'hairline' ? 'ignore' : 'hairline'
-    );
+    this.requestPreviewRefresh('style');
   }
 
   private async setWechatDividerMode(mode: 'ignore' | 'hairline'): Promise<void> {
@@ -1349,7 +1341,7 @@ export class RedView extends ItemView {
     this.updateStylePopover();
     await this.persistSettings();
     this.lastRenderKey = null;
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private async setWechatFontSize(value: number): Promise<void> {
@@ -1365,7 +1357,7 @@ export class RedView extends ItemView {
     this.lastRenderKey = null;
     this.updateStylePopover();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private async toggleWechatRefs(): Promise<void> {
@@ -1377,7 +1369,7 @@ export class RedView extends ItemView {
     this.updateStylePopover();
     await this.persistSettings();
     this.lastRenderKey = null;
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private async setFontSize(value: number): Promise<void> {
@@ -1397,7 +1389,7 @@ export class RedView extends ItemView {
     this.updateTypographyControls();
     this.updatePresetButton();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private async changeChromeFontSize(delta: number): Promise<void> {
@@ -1414,7 +1406,7 @@ export class RedView extends ItemView {
     this.updateTypographyControls();
     this.updatePresetButton();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private async setSidePadding(value: number): Promise<void> {
@@ -1435,7 +1427,7 @@ export class RedView extends ItemView {
     this.updateTypographyControls();
     this.updatePresetButton();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private async applyRhythm(id: ReadingRhythmId): Promise<void> {
@@ -1446,7 +1438,7 @@ export class RedView extends ItemView {
     this.updatePresetButton();
     this.updateStylePopover();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private async toggleShowHeader(): Promise<void> {
@@ -1463,7 +1455,7 @@ export class RedView extends ItemView {
     this.updateStylePopover();
     this.updatePresetButton();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private async toggleShowFooter(): Promise<void> {
@@ -1480,7 +1472,7 @@ export class RedView extends ItemView {
     this.updateStylePopover();
     this.updatePresetButton();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private async applyPalette(preset: (typeof THEME_PRESETS)[number]): Promise<void> {
@@ -1499,7 +1491,7 @@ export class RedView extends ItemView {
     this.updateTypographyControls();
     this.updateModeControls();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private updateTemplateButton(): void {
@@ -1558,7 +1550,7 @@ export class RedView extends ItemView {
     this.updateTypographyControls();
     this.updatePresetButton();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private async toggleCover(): Promise<void> {
@@ -1575,7 +1567,7 @@ export class RedView extends ItemView {
     this.updateStylePopover();
     this.updatePresetButton();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private async changeCoverLayout(layout: CoverLayout): Promise<void> {
@@ -1592,7 +1584,7 @@ export class RedView extends ItemView {
     this.updateStylePopover();
     this.updatePresetButton();
     await this.persistSettings();
-    this.refreshPreview();
+    this.requestPreviewRefresh('style');
   }
 
   private toggleLock(): void {
@@ -1604,6 +1596,12 @@ export class RedView extends ItemView {
         'title',
         this.isLocked ? '已锁定预览' : '锁定预览，编辑时不再刷新'
       );
+    }
+    if (this.isLocked) {
+      this.lockedFile = this.currentFile ?? this.resolveActiveMarkdownFile();
+    } else {
+      this.lockedFile = null;
+      this.updateCurrentFile();
     }
   }
 
@@ -1628,23 +1626,12 @@ export class RedView extends ItemView {
     this.updateTypographyControls();
     this.updateModeControls();
     await this.persistSettings();
-    if (!this.isLocked) {
-      this.refreshPreview();
-    }
+    this.requestPreviewRefresh('style');
   }
 
   private updateCurrentFile(): void {
-    let activeFile = this.app.workspace.getActiveFile();
-    if (!activeFile || !(activeFile instanceof TFile) || activeFile.extension !== 'md') {
-      const markdownLeaves = this.app.workspace.getLeavesOfType('markdown');
-      if (markdownLeaves.length > 0) {
-        const leafFile = getMarkdownViewFile(markdownLeaves[0].view);
-        if (leafFile) {
-          activeFile = leafFile;
-        }
-      }
-    }
-    if (activeFile && activeFile instanceof TFile && activeFile.extension === 'md') {
+    const activeFile = this.resolveActiveMarkdownFile();
+    if (activeFile) {
       this.refreshPreview();
     } else {
       this.showEmptyState('打开一篇 Markdown 笔记开始预览');
@@ -1682,21 +1669,15 @@ export class RedView extends ItemView {
     this.effectiveSettings = null;
     this.frontmatterMatchedPreset = null;
     this.updateModeControls();
-    let activeFile = this.app.workspace.getActiveFile();
-    if (!activeFile || !(activeFile instanceof TFile) || activeFile.extension !== 'md') {
-      const markdownLeaves = this.app.workspace.getLeavesOfType('markdown');
-      if (markdownLeaves.length > 0) {
-        const leafFile = getMarkdownViewFile(markdownLeaves[0].view);
-        if (leafFile) {
-          activeFile = leafFile;
-        }
-      }
-    }
-    if (!activeFile || !(activeFile instanceof TFile) || activeFile.extension !== 'md') {
+    const currentFile =
+      this.isLocked && this.lockedFile ? this.lockedFile : this.resolveActiveMarkdownFile();
+    if (!currentFile) {
       this.showEmptyState('打开一篇 Markdown 笔记开始预览');
       return;
     }
-    const currentFile = activeFile;
+    if (!this.isLocked) {
+      this.currentFile = currentFile;
+    }
 
     if (!this.previewContainer) return;
 

@@ -441,7 +441,10 @@ describe('RedView', () => {
     (stylePopover.querySelector('[data-divider-mode="hairline"]') as HTMLButtonElement).click();
     await new Promise((r) => setTimeout(r, 0));
     expect((view as any).pluginSettings.wechat.dividerMode).toBe('hairline');
-    expect(view.containerEl.querySelector('.smart-red-wechat-divider-btn')?.textContent).toBe('分页符 · 细线');
+    expect(view.containerEl.querySelector('.smart-red-wechat-divider-btn')).toBeNull();
+    expect(
+      stylePopover.querySelector('[data-divider-mode="hairline"]')?.classList.contains('is-active')
+    ).toBe(true);
 
     const refsSwitch = stylePopover.querySelector('.smart-red-wechat-refs-switch') as HTMLButtonElement;
     refsSwitch.click();
