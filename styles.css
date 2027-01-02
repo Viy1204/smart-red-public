@@ -2419,6 +2419,12 @@ th {
   text-align: right;
   user-select: none;
 }
+.code-block .tok-keyword { color: var(--code-keyword, var(--accent)); }
+.code-block .tok-string { color: var(--code-string, var(--code)); }
+.code-block .tok-comment { color: var(--code-comment, var(--muted)); font-style: italic; }
+.code-block .tok-number { color: var(--code-number, var(--accent)); }
+.code-block .tok-function { color: var(--code-function, var(--code)); }
+.code-block .tok-operator { color: var(--code-operator, var(--code)); }
 .card-chrome {
   position: absolute;
   z-index: 3;

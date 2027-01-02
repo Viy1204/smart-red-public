@@ -168,7 +168,9 @@ describe("palettes", () => {
     const requiredKeys: Array<keyof SemanticPaletteTokens> = [
       'paper', 'coverPaper', 'surface', 'rule', 'hairline',
       'muted', 'chrome', 'heading', 'body', 'accent', 'accentSoft',
-      'bold', 'highlight', 'h1', 'h2', 'h3', 'codeBg', 'codeText', 'imageBg',
+      'bold', 'highlight', 'h1', 'h2', 'h3', 'codeBg', 'codeText',
+      'codeKeyword', 'codeString', 'codeComment', 'codeNumber',
+      'codeFunction', 'codeOperator', 'imageBg',
     ];
 
     for (const preset of THEME_PRESETS) {
@@ -191,6 +193,12 @@ describe("palettes", () => {
       expect(templateTone(tokens.surface)).toBe(preset.tone);
       expect(templateTone(tokens.codeBg)).toBe(preset.tone);
       expect(contrastRatio(tokens.codeText, tokens.codeBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(tokens.codeKeyword, tokens.codeBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(tokens.codeString, tokens.codeBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(tokens.codeComment, tokens.codeBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(tokens.codeNumber, tokens.codeBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(tokens.codeFunction, tokens.codeBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(tokens.codeOperator, tokens.codeBg)).toBeGreaterThanOrEqual(4.5);
     }
   });
 

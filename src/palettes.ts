@@ -30,7 +30,22 @@ export interface SemanticPaletteTokens {
   h3: string;
   codeBg: string;
   codeText: string;
+  codeKeyword: string;
+  codeString: string;
+  codeComment: string;
+  codeNumber: string;
+  codeFunction: string;
+  codeOperator: string;
   imageBg: string;
+}
+
+export interface CodeSyntaxTokens {
+  codeKeyword: string;
+  codeString: string;
+  codeComment: string;
+  codeNumber: string;
+  codeFunction: string;
+  codeOperator: string;
 }
 
 export const DEFAULT_PALETTE_ID = 'template';
@@ -616,6 +631,29 @@ const DEFAULT_DARK_PAPER = '#16181d';
 const DEFAULT_LIGHT_INK = '#171a1f';
 const DEFAULT_DARK_INK = '#eceae4';
 
+export function deriveCodeSyntaxTokens(
+  codeBg: string,
+  codeText: string,
+  accent: string
+): CodeSyntaxTokens {
+  const darkSurface = templateTone(codeBg) === 'dark';
+  const keywordBase = mixHex(accent, darkSurface ? '#c792ea' : '#7c3aed', 0.35);
+  const stringBase = mixHex(darkSurface ? '#7ee787' : '#1b7f4b', accent, 0.14);
+  const commentBase = mixHex(codeText, codeBg, darkSurface ? 0.38 : 0.36);
+  const numberBase = mixHex(darkSurface ? '#f2a65a' : '#b45309', accent, 0.16);
+  const functionBase = mixHex(darkSurface ? '#79c0ff' : '#1d5bbf', accent, 0.16);
+  const operatorBase = mixHex(codeText, accent, 0.32);
+
+  return {
+    codeKeyword: ensureContrast(keywordBase, codeBg, codeText, 4.5),
+    codeString: ensureContrast(stringBase, codeBg, codeText, 4.5),
+    codeComment: ensureContrast(commentBase, codeBg, codeText, 4.5),
+    codeNumber: ensureContrast(numberBase, codeBg, codeText, 4.5),
+    codeFunction: ensureContrast(functionBase, codeBg, codeText, 4.5),
+    codeOperator: ensureContrast(operatorBase, codeBg, codeText, 4.5),
+  };
+}
+
 // Both rasterizers need concrete colors to match the Shadow DOM preview.
 export function deriveSemanticTokens(
   theme: Partial<TemplateThemeOverrides>,
@@ -682,6 +720,7 @@ export function deriveSemanticTokens(
     body,
     7.0
   );
+  const codeSyntax = deriveCodeSyntaxTokens(codeBg, codeText, accent);
   const imageBg = mixHex(paper, body, isDark ? 0.05 : 0.04);
 
   return {
@@ -703,6 +742,7 @@ export function deriveSemanticTokens(
     h3,
     codeBg,
     codeText,
+    ...codeSyntax,
     imageBg,
   };
 }

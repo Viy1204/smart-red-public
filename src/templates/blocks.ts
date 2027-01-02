@@ -1,4 +1,5 @@
 import { BlockType, type SemanticBlock } from "../types";
+import { isHighlightedLines, type CodeLineTokens, type CodeTokenizer } from "../code-highlighter";
 
 export function escapeHtml(text: string): string {
   return text
@@ -107,12 +108,31 @@ export function renderTable(raw: string): string {
   ].join("");
 }
 
-export function renderCodeBlock(block: SemanticBlock): string {
-  const language = ((block.metadata?.language as string | undefined) || "text").toUpperCase();
+function renderCodeLineTokens(segments: CodeLineTokens): string {
+  if (segments.length === 0) return " ";
+  const html = segments
+    .map((segment) => {
+      const escaped = escapeHtml(segment.text);
+      return segment.role ? `<span class="tok-${segment.role}">${escaped}</span>` : escaped;
+    })
+    .join("");
+  return html || " ";
+}
+
+export function renderCodeBlock(block: SemanticBlock, tokenizeCode?: CodeTokenizer): string {
+  const rawLanguage = (block.metadata?.language as string | undefined) || "";
+  const language = (rawLanguage || "text").toUpperCase();
   const startLine = (block.metadata?.startLineNumber as number | undefined) || 1;
-  const rows = block.content.split("\n").map((line, index) =>
-    `<span class="code-line"><span class="line-num">${startLine + index}</span><span class="code-text">${escapeHtml(line) || " "}</span></span>`
-  );
+  const rawLines = block.content.split("\n");
+  const pretokenized = isHighlightedLines(block.metadata?.highlightedLines, rawLines.length)
+    ? block.metadata?.highlightedLines
+    : null;
+  const tokenized = pretokenized ?? (tokenizeCode ? tokenizeCode(block.content, rawLanguage) : null);
+  const useTokens = tokenized && tokenized.length === rawLines.length ? tokenized : null;
+  const rows = rawLines.map((line, index) => {
+    const lineHtml = useTokens ? renderCodeLineTokens(useTokens[index]) : escapeHtml(line) || " ";
+    return `<span class="code-line"><span class="line-num">${startLine + index}</span><span class="code-text">${lineHtml}</span></span>`;
+  });
   return `<figure class="code-block"><figcaption>${escapeHtml(language)}</figcaption><pre>${rows.join("")}</pre></figure>`;
 }
 
@@ -167,7 +187,7 @@ function renderCallout(block: SemanticBlock): string {
   ].join("");
 }
 
-export function renderBlock(block: SemanticBlock): string {
+export function renderBlock(block: SemanticBlock, tokenizeCode?: CodeTokenizer): string {
   switch (block.type) {
     case BlockType.Heading: {
       const level = Math.min(Math.max((block.metadata?.level as number) || 2, 1), 6);
@@ -176,7 +196,7 @@ export function renderBlock(block: SemanticBlock): string {
     case BlockType.Paragraph:
       return `<p>${renderInlineMarkdown(block.content).replace(/\n/g, "<br />")}</p>`;
     case BlockType.CodeBlock:
-      return renderCodeBlock(block);
+      return renderCodeBlock(block, tokenizeCode);
     case BlockType.Blockquote:
       return `<blockquote>${renderInlineMarkdown(block.content).replace(/\n/g, "<br />")}</blockquote>`;
     case BlockType.Callout:
@@ -210,6 +230,6 @@ export function renderBlock(block: SemanticBlock): string {
   }
 }
 
-export function renderBlocks(blocks: SemanticBlock[]): string {
-  return blocks.map(renderBlock).join("");
+export function renderBlocks(blocks: SemanticBlock[], tokenizeCode?: CodeTokenizer): string {
+  return blocks.map((block) => renderBlock(block, tokenizeCode)).join("");
 }
