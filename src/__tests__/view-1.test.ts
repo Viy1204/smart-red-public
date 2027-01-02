@@ -186,7 +186,9 @@ describe('RedView', () => {
     const initialTemplate = getTemplate(DEFAULT_SETTINGS.template);
     const initialTokens = resolveTemplateSemanticTokens(initialTemplate, DEFAULT_SETTINGS.theme);
 
-    expect(styleBtn.getAttribute('aria-label')).toBe('选择模板');
+    expect(styleBtn.getAttribute('aria-label')).toBe(
+      `${initialTemplate.displayName} · 默认配色，选择模板`
+    );
     expect(styleBtn.querySelector('.smart-red-template-label')?.textContent).toBe(
       `${initialTemplate.displayName} · 默认配色`
     );

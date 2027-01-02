@@ -1,4 +1,5 @@
 import { App, Modal } from 'obsidian';
+import { createA11yId, setPressedState } from './a11y';
 import { templateTone } from './palettes';
 import { templates } from './templates/gallery';
 import type { Template, TemplateCategory } from './templates/types';
@@ -141,14 +142,14 @@ export class TemplateModal extends Modal {
     for (const template of filtered) {
       const isActive = template.name === this.currentTemplateId;
       const card = grid.createEl('button', {
-        cls: `smart-red-template-card${isActive ? ' is-active' : ''}`,
+        cls: 'smart-red-template-card',
         attr: {
           type: 'button',
           'aria-label': template.displayName,
-          'aria-pressed': String(isActive),
           'data-template-id': template.name,
         },
       });
+      setPressedState(card, isActive);
       if (template.category) {
         card.setAttribute('data-template-category', template.category);
       }
@@ -161,10 +162,13 @@ export class TemplateModal extends Modal {
         text: template.displayName,
       });
       if (template.description) {
+        const descId = createA11yId('smart-red-template-desc');
         meta.createSpan({
           cls: 'smart-red-template-desc',
           text: template.description,
+          attr: { id: descId },
         });
+        card.setAttribute('aria-describedby', descId);
       }
 
       if (isActive) {
