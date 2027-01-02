@@ -51,7 +51,10 @@ export function extractFrontmatterMeta(markdown: string): FrontmatterMeta {
       const rawValue = kvMatch[2] ?? '';
 
       if (!scalars.has(key)) {
-        const val = key === 'cover' ? normalizeCoverValue(rawValue) : normalizeYamlValue(rawValue);
+        const val =
+          key === 'cover' || key === 'stylesheet' || key === 'css' || key === 'css_file' || key === 'theme_css'
+            ? normalizeCoverValue(rawValue)
+            : normalizeYamlValue(rawValue);
         if (val) scalars.set(key, val);
       }
     }
@@ -61,11 +64,17 @@ export function extractFrontmatterMeta(markdown: string): FrontmatterMeta {
     const series = scalars.get('series') || scalars.get('kicker');
     const cover = scalars.get('cover');
     const preset = scalars.get('preset');
+    const stylesheet =
+      scalars.get('stylesheet') ||
+      scalars.get('css') ||
+      scalars.get('css_file') ||
+      scalars.get('theme_css');
 
     if (subtitle) meta.subtitle = subtitle;
     if (series) meta.series = series;
     if (cover) meta.cover = cover;
     if (preset) meta.preset = preset;
+    if (stylesheet) meta.stylesheet = stylesheet;
 
     return meta;
   } catch {
