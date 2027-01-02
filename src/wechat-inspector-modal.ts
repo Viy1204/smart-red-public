@@ -22,7 +22,10 @@ export class WeChatInspectorModal extends Modal {
     audit.localImages.forEach((image) => imageList.createEl('li', { text: `${image.fileName}${image.alt ? ` · ${image.alt}` : ''}` }));
     if (!audit.localImages.length) images.createEl('p', { text: '无本地图片' });
     const code = section('HTML');
-    const pre = code.createEl('pre', { cls: 'smart-red-inspector-code' });
+    const pre = code.createEl('pre', {
+      cls: 'smart-red-inspector-code',
+      attr: { tabindex: '0', role: 'region', 'aria-label': '公众号 HTML 源码' },
+    });
     pre.createEl('code', { text: this.result.html });
     const actions = container.createDiv({ cls: 'smart-red-inspector-actions' });
     const button = actions.createEl('button', { text: '复制富文本' });

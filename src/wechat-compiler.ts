@@ -1,5 +1,5 @@
 import { BlockType, FrontmatterMeta, SemanticBlock } from './types';
-import { deriveSemanticTokens, SemanticPaletteTokens, templateTone } from './palettes';
+import { deriveSemanticTokens, ensureContrast, SemanticPaletteTokens, templateTone } from './palettes';
 import { Template } from './templates/types';
 import { escapeHtml, resolveCalloutMeta, stripInlineMarkdown } from './templates/blocks';
 
@@ -83,7 +83,7 @@ export function compileWeChatArticle(input: WeChatCompileInput): WeChatCompileRe
       case BlockType.HorizontalRule: if (trackMetrics) dividerCount += 1; return input.options.dividerMode === 'hairline' ? `<section style="border-top:1px solid ${t.rule};margin:24px 0;height:0;font-size:0;line-height:0;">&nbsp;</section>` : '';
       case BlockType.Spacer: return `<section style="height:${(Number(block.metadata?.gaps) || 1) * 12}px;font-size:0;line-height:0;">&nbsp;</section>`;
       case BlockType.Image: { const alt = String(block.metadata?.alt || ''); const src = content; const fileName = src.split(/[\\/]/).pop() || src; if (/^https?:\/\//i.test(src)) return `<section style="margin:18px 0;text-align:center;"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" style="max-width:100%;height:auto;display:block;margin:0 auto;border-radius:6px;" /></section>`; if (trackMetrics) localImages.push({ rawSrc: src, fileName, alt }); const placeholder = `<section style="margin:18px 0;padding:16px;border:1px dashed ${t.rule};border-radius:6px;background-color:${t.surface};color:${t.muted};font-size:13px;line-height:1.6;text-align:center;">[本地图片待补传：${escapeHtml(fileName)}]${alt ? `<br /><span style="font-size:12px;">${escapeHtml(alt)}</span>` : ''}</section>`; const resolved = input.resolvePreviewImageSrc?.(src) || ''; return { html: placeholder, preview: resolved ? `<section style="margin:18px 0;text-align:center;"><img src="${escapeHtml(resolved)}" alt="${escapeHtml(alt)}" style="max-width:100%;height:auto;display:block;margin:0 auto;border-radius:6px;" /><p style="margin:6px 0 0 0;font-size:12px;color:${t.muted};">本地图片 · 复制后需补传：${escapeHtml(fileName)}</p></section>` : placeholder }; }
-      case BlockType.Callout: { const type = String(block.metadata?.calloutType || ''); const meta = resolveCalloutMeta(type); const title = block.metadata?.calloutTitle ? String(block.metadata.calloutTitle) : meta.defaultTitle; const colors: Record<string, string> = { tip: '#2f9e44', warning: '#e67700', quote: '#7950f2', note: t.accent }; const color = colors[meta.kind] || t.accent; return `<section style="margin:18px 0;padding:14px 16px;border-left:4px solid ${color};background-color:${t.surface};color:${bodyColor};"><p style="margin:0 0 6px 0;font-weight:700;color:${color};">${escapeHtml(title)}</p><p style="margin:0;">${inline(content)}</p></section>`; }
+      case BlockType.Callout: { const type = String(block.metadata?.calloutType || ''); const meta = resolveCalloutMeta(type); const title = block.metadata?.calloutTitle ? String(block.metadata.calloutTitle) : meta.defaultTitle; const isDarkSurface = templateTone(t.surface) === 'dark'; const seeds: Record<string, string> = { tip: isDarkSurface ? '#52c46a' : '#247a35', warning: isDarkSurface ? '#f59f3d' : '#a65400', quote: isDarkSurface ? '#b197fc' : '#6741d9', note: t.accent }; const color = ensureContrast(seeds[meta.kind] || t.accent, t.surface, t.body, 4.6); return `<section style="margin:18px 0;padding:14px 16px;border-left:4px solid ${color};background-color:${t.surface};color:${bodyColor};"><p style="margin:0 0 6px 0;font-weight:700;color:${color};">${escapeHtml(title)}</p><p style="margin:0;">${inline(content)}</p></section>`; }
       default: return `<p style="color:${bodyColor};">${inline(content)}</p>`;
     }
   };
@@ -104,7 +104,7 @@ export function compileWeChatArticle(input: WeChatCompileInput): WeChatCompileRe
   let previewHtml = html;
   {
     t = useDarkPreview
-      ? deriveSemanticTokens({ backgroundColor: '#191919', textColor: '#e6e6e6', h1Color: '#f5f5f5', accentColor: input.tokens.accent, boldColor: '#ffffff', highlightColor: '#4a3228' }, '#191919')
+      ? deriveSemanticTokens({ backgroundColor: '#191919', textColor: '#e6e6e6', h1Color: '#f5f5f5', accentColor: ensureContrast(input.tokens.accent, '#191919', '#f5f5f5', 4.6), boldColor: '#ffffff', highlightColor: '#4a3228' }, '#191919')
       : input.tokens;
     bodyColor = t.body;
     headingColor = t.heading;
