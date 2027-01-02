@@ -77,6 +77,7 @@ const MAX_WECHAT_FONT_SIZE = 18;
 const PAGE_SAFETY_PX = 0;
 const IMAGE_MAX_HEIGHT = 960;
 const IMAGE_LOAD_TIMEOUT_MS = 1600;
+const IMAGE_DIMENSIONS_CACHE_LIMIT = 128;
 const FLAGSHIP_TEMPLATE_IDS = ['swiss-gallery', 'chromatic-poster', 'ink-editorial'] as const;
 const COVER_LAYOUT_OPTIONS: Array<{ id: CoverLayout; label: string }> = [
   { id: 'classic', label: '经典居中' },
@@ -200,6 +201,8 @@ export class RedView extends ItemView {
   private lastRenderKey: string | null = null;
   private resolvedAvatar = '';
   private coverRawTitle = '';
+  private imageDimensionsCache = new Map<string, { width: number; height: number }>();
+  private imageDimensionsInFlight = new Map<string, Promise<{ width: number; height: number } | null>>();
   private lastWeChatResult: WeChatCompileResult | null = null;
   private frontmatterMatchedPreset: BrandPreset | null = null;
   private openPopover: 'preset' | 'style' | 'export' | null = null;
@@ -459,6 +462,7 @@ export class RedView extends ItemView {
     document.addEventListener('keydown', this.documentKeyDownHandler);
 
     const vaultModifyRef = (file: TAbstractFile) => {
+      this.invalidateImageCacheForFile(file);
       if (this.isLocked) return;
       let activeFile = this.app.workspace.getActiveFile();
       if (!activeFile || !(activeFile instanceof TFile) || activeFile.extension !== 'md') {
@@ -510,6 +514,8 @@ export class RedView extends ItemView {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
     }
+    this.imageDimensionsCache.clear();
+    this.imageDimensionsInFlight.clear();
   }
 
   setSettings(settings: SmartRedSettings): void {
@@ -1717,15 +1723,12 @@ export class RedView extends ItemView {
       const renderKey = `${currentFile.path}\0${JSON.stringify(this.pluginSettings)}\0${content}`;
       if (renderKey === this.lastRenderKey) return;
 
-      await this.waitForFonts();
-      this.resolvedAvatar = await this.resolveAvatar(currentFile);
       this.updatePresetButton();
       this.updateTemplateButton();
       this.updateStylePopover();
       this.updateTypographyControls();
       this.updateModeControls();
-      this.resolvedCoverImage = await this.resolveCoverImage(this.documentMeta.cover, currentFile);
-      if (seq !== this.renderSeq) return;
+
       const rawBlocks = this.parser.parse(content, { softLineBreaks: active.softLineBreaks !== false });
       this.documentTitle = this.extractDocumentTitle(rawBlocks, currentFile);
       const rawTitleBlock = rawBlocks.find((block) => block.type === BlockType.Heading && block.metadata?.level === 1 && block.content.trim());
@@ -1749,8 +1752,17 @@ export class RedView extends ItemView {
         this.renderCurrentPage();
         return;
       }
+
+      const [, resolvedAvatar, resolvedCoverImage, blocks] = await Promise.all([
+        this.waitForFonts(),
+        this.resolveAvatar(currentFile),
+        this.resolveCoverImage(this.documentMeta.cover, currentFile),
+        this.prepareBlocksForRender(rawBlocks, currentFile),
+      ]);
+      if (seq !== this.renderSeq) return;
       this.lastWeChatResult = null;
-      const blocks = await this.prepareBlocksForRender(rawBlocks, currentFile);
+      this.resolvedAvatar = resolvedAvatar;
+      this.resolvedCoverImage = resolvedCoverImage;
       if (blocks.length === 0) {
         this.showEmptyState('没有可渲染的内容');
         return;
@@ -1911,11 +1923,64 @@ export class RedView extends ItemView {
     return raw;
   }
 
+  private setCachedImageDimensions(src: string, dims: { width: number; height: number }): void {
+    if (this.imageDimensionsCache.has(src)) {
+      this.imageDimensionsCache.delete(src);
+    } else if (this.imageDimensionsCache.size >= IMAGE_DIMENSIONS_CACHE_LIMIT) {
+      const oldestKey = this.imageDimensionsCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.imageDimensionsCache.delete(oldestKey);
+      }
+    }
+    this.imageDimensionsCache.set(src, dims);
+  }
+
+  private invalidateImageCacheForFile(file: TAbstractFile): void {
+    if (!(file instanceof TFile)) return;
+    if ((file.extension || '').toLowerCase() === 'md') return;
+
+    const candidates = new Set<string>([file.path]);
+    const resourcePath = this.app?.vault?.getResourcePath?.(file);
+    if (resourcePath) {
+      candidates.add(resourcePath);
+    }
+    const resourceBase = resourcePath ? resourcePath.split('?')[0] : '';
+
+    const matches = (key: string): boolean => {
+      if (candidates.has(key)) return true;
+      if (resourceBase && (key === resourceBase || key.startsWith(`${resourceBase}?`))) {
+        return true;
+      }
+      return false;
+    };
+
+    for (const key of Array.from(this.imageDimensionsCache.keys())) {
+      if (matches(key)) {
+        this.imageDimensionsCache.delete(key);
+      }
+    }
+    for (const key of Array.from(this.imageDimensionsInFlight.keys())) {
+      if (matches(key)) {
+        this.imageDimensionsInFlight.delete(key);
+      }
+    }
+  }
+
   private async loadImageDimensions(src: string): Promise<{ width: number; height: number } | null> {
+    const cached = this.imageDimensionsCache.get(src);
+    if (cached) {
+      this.imageDimensionsCache.delete(src);
+      this.imageDimensionsCache.set(src, cached);
+      return cached;
+    }
+
+    const inFlight = this.imageDimensionsInFlight.get(src);
+    if (inFlight) return inFlight;
+
     const ImageCtor = (window as Window & { Image?: typeof Image }).Image;
     if (!ImageCtor) return null;
 
-    return new Promise((resolve) => {
+    const probe = new Promise<{ width: number; height: number } | null>((resolve) => {
       const img = new ImageCtor();
       const timer = window.setTimeout(() => {
         cleanup();
@@ -1939,6 +2004,22 @@ export class RedView extends ItemView {
       };
       img.src = src;
     });
+
+    const tracked = probe
+      .then((dims) => {
+        if (dims && dims.width > 0 && dims.height > 0 && this.imageDimensionsInFlight.get(src) === tracked) {
+          this.setCachedImageDimensions(src, dims);
+        }
+        return dims;
+      })
+      .finally(() => {
+        if (this.imageDimensionsInFlight.get(src) === tracked) {
+          this.imageDimensionsInFlight.delete(src);
+        }
+      });
+
+    this.imageDimensionsInFlight.set(src, tracked);
+    return tracked;
   }
 
   private extractDocumentTitle(blocks: SemanticBlock[], activeFile: TFile): string {

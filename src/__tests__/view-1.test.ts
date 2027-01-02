@@ -734,4 +734,285 @@ describe('RedView', () => {
     expect((view as any).documentMouseDownHandler).toBeNull();
     expect((view as any).documentKeyDownHandler).toBeNull();
   });
+
+  test('WeChat mode doRefresh skips waitForFonts, resolveAvatar, resolveCoverImage, prepareBlocksForRender, and loadImageDimensions', async () => {
+    app.vault.read = async () => '---\ncover: https://example.com/cover.png\n---\n# 公众号标题\n\n正文段落\n\n![图](https://example.com/body.png)';
+    view.setSettings(makeFreshSettings({
+      outputMode: 'wechat',
+      user: { ...DEFAULT_SETTINGS.user, avatar: 'https://example.com/avatar.png' },
+    }));
+    await view.onOpen();
+    if ((view as any).pendingRaf !== null) {
+      window.cancelAnimationFrame((view as any).pendingRaf);
+      (view as any).pendingRaf = null;
+    }
+    (view as any).lastRenderKey = null;
+
+    const waitForFontsSpy = spyOn(view as any, 'waitForFonts');
+    const resolveAvatarSpy = spyOn(view as any, 'resolveAvatar');
+    const resolveCoverSpy = spyOn(view as any, 'resolveCoverImage');
+    const prepareBlocksSpy = spyOn(view as any, 'prepareBlocksForRender');
+    const loadDimsSpy = spyOn(view as any, 'loadImageDimensions');
+
+    await (view as any).doRefresh();
+
+    expect((view as any).lastWeChatResult).not.toBeNull();
+    expect((view as any).decisions).toEqual([]);
+    expect((view as any).currentPageIndex).toBe(0);
+    expect(waitForFontsSpy).not.toHaveBeenCalled();
+    expect(resolveAvatarSpy).not.toHaveBeenCalled();
+    expect(resolveCoverSpy).not.toHaveBeenCalled();
+    expect(prepareBlocksSpy).not.toHaveBeenCalled();
+    expect(loadDimsSpy).not.toHaveBeenCalled();
+  });
+
+  test('Xiaohongshu mode doRefresh launches waitForFonts, resolveAvatar, resolveCoverImage, and prepareBlocksForRender concurrently', async () => {
+    app.vault.read = async () => '---\ncover: https://example.com/cover.png\n---\n# 标题\n\n正文\n\n![图](https://example.com/body.png)';
+    view.setSettings(makeFreshSettings({
+      outputMode: 'xhs',
+      user: { ...DEFAULT_SETTINGS.user, avatar: 'https://example.com/avatar.png' },
+    }));
+    await view.onOpen();
+    if ((view as any).pendingRaf !== null) {
+      window.cancelAnimationFrame((view as any).pendingRaf);
+      (view as any).pendingRaf = null;
+    }
+    (view as any).lastRenderKey = null;
+
+    const started: string[] = [];
+    const resolvers: Array<() => void> = [];
+    const defer = <T>(name: string, value: T) =>
+      new Promise<T>((resolve) => {
+        started.push(name);
+        resolvers.push(() => resolve(value));
+      });
+
+    spyOn(view as any, 'waitForFonts').mockImplementation(() => defer('fonts', undefined));
+    spyOn(view as any, 'resolveAvatar').mockImplementation(() => defer('avatar', 'https://example.com/avatar.png'));
+    spyOn(view as any, 'resolveCoverImage').mockImplementation(() => defer('cover', 'https://example.com/cover.png'));
+    spyOn(view as any, 'prepareBlocksForRender').mockImplementation(() =>
+      defer('blocks', [{ type: BlockType.Paragraph, content: '正文' }])
+    );
+
+    const refreshPromise = (view as any).doRefresh();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(started).toEqual(['fonts', 'avatar', 'cover', 'blocks']);
+    expect(resolvers).toHaveLength(4);
+
+    for (const resolve of resolvers) resolve();
+    await refreshPromise;
+
+    expect((view as any).resolvedAvatar).toBe('https://example.com/avatar.png');
+    expect((view as any).resolvedCoverImage).toBe('https://example.com/cover.png');
+    expect((view as any).lastWeChatResult).toBeNull();
+  });
+
+  test('stale Xiaohongshu doRefresh does not overwrite state after a newer refresh resolves', async () => {
+    app.vault.read = async () => '# 标题\n\n正文';
+    await view.onOpen();
+    if ((view as any).pendingRaf !== null) {
+      window.cancelAnimationFrame((view as any).pendingRaf);
+      (view as any).pendingRaf = null;
+    }
+    (view as any).lastRenderKey = null;
+
+    let releaseFirst!: () => void;
+    let callCount = 0;
+    spyOn(view as any, 'waitForFonts').mockImplementation(() => {
+      callCount++;
+      if (callCount === 1) {
+        return new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      return Promise.resolve();
+    });
+    spyOn(view as any, 'resolveAvatar').mockImplementation(async () =>
+      callCount === 1 ? 'https://example.com/stale-avatar.png' : 'https://example.com/fresh-avatar.png'
+    );
+    spyOn(view as any, 'resolveCoverImage').mockImplementation(async () =>
+      callCount === 1 ? 'https://example.com/stale-cover.png' : 'https://example.com/fresh-cover.png'
+    );
+    spyOn(view as any, 'prepareBlocksForRender').mockImplementation(async () => [
+      { type: BlockType.Paragraph, content: '正文' },
+    ]);
+
+    const first = (view as any).doRefresh();
+    await new Promise((r) => setTimeout(r, 0));
+    const second = (view as any).doRefresh();
+    await second;
+
+    expect((view as any).resolvedAvatar).toBe('https://example.com/fresh-avatar.png');
+    expect((view as any).resolvedCoverImage).toBe('https://example.com/fresh-cover.png');
+
+    releaseFirst();
+    await first;
+
+    expect((view as any).resolvedAvatar).toBe('https://example.com/fresh-avatar.png');
+    expect((view as any).resolvedCoverImage).toBe('https://example.com/fresh-cover.png');
+  });
+
+  test('repeated Xiaohongshu refreshes reuse cached image dimensions without new Image probes', async () => {
+    let imageProbes = 0;
+    class CountingImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      naturalWidth = 800;
+      naturalHeight = 600;
+      width = 800;
+      height = 600;
+      constructor() {
+        imageProbes++;
+      }
+      set src(_value: string) {
+        setTimeout(() => this.onload?.(), 0);
+      }
+    }
+    (window as any).Image = CountingImage;
+    (document as any).fonts = { ready: Promise.resolve() };
+    app.vault.read = async () => '---\ncover: https://example.com/cover.png\n---\n# 标题\n\n![图](https://example.com/body.png)';
+    view.setSettings(makeFreshSettings({
+      outputMode: 'xhs',
+      user: { ...DEFAULT_SETTINGS.user, avatar: 'https://example.com/avatar.png' },
+    }));
+    await view.onOpen();
+    if ((view as any).pendingRaf !== null) {
+      window.cancelAnimationFrame((view as any).pendingRaf);
+      (view as any).pendingRaf = null;
+    }
+    (view as any).lastRenderKey = null;
+    imageProbes = 0;
+
+    await (view as any).doRefresh();
+    expect(imageProbes).toBe(3);
+
+    (view as any).lastRenderKey = null;
+    await (view as any).doRefresh();
+    expect(imageProbes).toBe(3);
+  });
+
+  test('concurrent loadImageDimensions calls share one probe and failures are not cached', async () => {
+    let probes = 0;
+    let shouldFail = true;
+    class MockImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      naturalWidth = 640;
+      naturalHeight = 480;
+      width = 640;
+      height = 480;
+      constructor() {
+        probes++;
+      }
+      set src(_value: string) {
+        setTimeout(() => {
+          if (shouldFail) {
+            this.onerror?.();
+          } else {
+            this.onload?.();
+          }
+        }, 5);
+      }
+    }
+    (window as any).Image = MockImage;
+
+    const [failA, failB] = await Promise.all([
+      (view as any).loadImageDimensions('https://example.com/flaky.png'),
+      (view as any).loadImageDimensions('https://example.com/flaky.png'),
+    ]);
+    expect(failA).toBeNull();
+    expect(failB).toBeNull();
+    expect(probes).toBe(1);
+    expect((view as any).imageDimensionsCache.size).toBe(0);
+    expect((view as any).imageDimensionsInFlight.size).toBe(0);
+
+    shouldFail = false;
+    const [okA, okB] = await Promise.all([
+      (view as any).loadImageDimensions('https://example.com/flaky.png'),
+      (view as any).loadImageDimensions('https://example.com/flaky.png'),
+    ]);
+    expect(okA).toEqual({ width: 640, height: 480 });
+    expect(okB).toEqual({ width: 640, height: 480 });
+    expect(probes).toBe(2);
+    expect((view as any).imageDimensionsCache.size).toBe(1);
+    expect((view as any).imageDimensionsInFlight.size).toBe(0);
+  });
+
+  test('image dimension cache is bounded at 128 entries and cleared in onClose', async () => {
+    class InstantImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      naturalWidth = 100;
+      naturalHeight = 100;
+      width = 100;
+      height = 100;
+      set src(_value: string) {
+        setTimeout(() => this.onload?.(), 0);
+      }
+    }
+    (window as any).Image = InstantImage;
+
+    for (let i = 0; i < 130; i++) {
+      await (view as any).loadImageDimensions(`https://example.com/img-${i}.png`);
+    }
+
+    expect((view as any).imageDimensionsCache.size).toBe(128);
+    expect((view as any).imageDimensionsCache.has('https://example.com/img-0.png')).toBe(false);
+    expect((view as any).imageDimensionsCache.has('https://example.com/img-1.png')).toBe(false);
+    expect((view as any).imageDimensionsCache.has('https://example.com/img-2.png')).toBe(true);
+    expect((view as any).imageDimensionsCache.has('https://example.com/img-129.png')).toBe(true);
+
+    (view as any).imageDimensionsInFlight.set('https://example.com/pending.png', new Promise(() => {}));
+    await view.onClose();
+
+    expect((view as any).imageDimensionsCache.size).toBe(0);
+    expect((view as any).imageDimensionsInFlight.size).toBe(0);
+  });
+
+  test('vault modify event on an image file invalidates its cached dimensions', async () => {
+    let vaultModifyHandler: ((file: any) => void) | null = null;
+    app.vault.on = (event: string, cb: (file: any) => void) => {
+      if (event === 'modify') vaultModifyHandler = cb;
+      return { event, cb };
+    };
+    app.vault.getResourcePath = (file: any) => `app://resource/${file.path}?1`;
+
+    let width = 400;
+    let probes = 0;
+    class DynamicImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      naturalWidth = width;
+      naturalHeight = 300;
+      width = width;
+      height = 300;
+      constructor() {
+        probes++;
+      }
+      set src(_value: string) {
+        setTimeout(() => this.onload?.(), 0);
+      }
+    }
+    (window as any).Image = DynamicImage;
+
+    await view.onOpen();
+    const imgFile = new TFile('assets/photo.png', 'photo.png', 'png');
+    const url = app.vault.getResourcePath(imgFile);
+
+    const first = await (view as any).loadImageDimensions(url);
+    expect(first).toEqual({ width: 400, height: 300 });
+    expect(probes).toBe(1);
+
+    const cached = await (view as any).loadImageDimensions(url);
+    expect(cached).toEqual({ width: 400, height: 300 });
+    expect(probes).toBe(1);
+
+    width = 900;
+    vaultModifyHandler?.(imgFile);
+
+    const reloaded = await (view as any).loadImageDimensions(url);
+    expect(reloaded).toEqual({ width: 900, height: 300 });
+    expect(probes).toBe(2);
+  });
 });
