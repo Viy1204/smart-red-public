@@ -167,6 +167,17 @@ function renderCallout(block: SemanticBlock): string {
   ].join("");
 }
 
+export function formatImageFailureReason(reason?: string): string {
+  switch (reason) {
+    case "timeout":
+      return "加载超时";
+    case "invalid_dimensions":
+      return "图片尺寸无效";
+    default:
+      return "无法加载";
+  }
+}
+
 export function renderBlock(block: SemanticBlock): string {
   switch (block.type) {
     case BlockType.Heading: {
@@ -191,6 +202,25 @@ export function renderBlock(block: SemanticBlock): string {
     }
     case BlockType.Image: {
       const alt = (block.metadata?.alt as string | undefined) || "";
+      if (block.metadata?.imageFailed) {
+        const rawSrc = (block.metadata?.rawSrc as string | undefined) || block.content;
+        const displayName =
+          (block.metadata?.displayName as string | undefined) ||
+          rawSrc.split(/[?#]/)[0].split(/[\\/]/).pop() ||
+          rawSrc;
+        const reason = (block.metadata?.failureReason as string | undefined) || "error";
+        const reasonLabel = formatImageFailureReason(reason);
+        const caption = alt ? `<figcaption>${renderInlineMarkdown(alt)}</figcaption>` : "";
+        return (
+          `<figure class="image-block is-failed" data-failure-reason="${escapeHtml(reason)}">` +
+          `<div class="image-placeholder" role="status">` +
+          `<span class="image-placeholder-badge">图片加载失败</span>` +
+          `<span class="image-placeholder-name">${escapeHtml(displayName)}</span>` +
+          `<span class="image-placeholder-reason">${escapeHtml(reasonLabel)}</span>` +
+          `</div>` +
+          `${caption}</figure>`
+        );
+      }
       const naturalWidth = block.metadata?.naturalWidth;
       const naturalHeight = block.metadata?.naturalHeight;
       let imgAttrs = "";
