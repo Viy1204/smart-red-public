@@ -1273,6 +1273,40 @@ export class RedView extends ItemView {
     }
   }
 
+  private async mutateSettings(
+    update: (settings: SmartRedSettings) => SmartRedSettings,
+    syncUi: () => void,
+    options: {
+      clearPreset?: boolean;
+      invalidateRenderKey?: 'beforePersist' | 'afterPersist';
+      respectLock?: boolean;
+    } = {}
+  ): Promise<void> {
+    const {
+      clearPreset = false,
+      invalidateRenderKey = 'beforePersist',
+      respectLock = false,
+    } = options;
+    if (clearPreset) {
+      this.frontmatterMatchedPreset = null;
+    }
+    const next = update(this.pluginSettings);
+    this.pluginSettings = clearPreset
+      ? { ...next, activePresetId: undefined }
+      : next;
+    if (invalidateRenderKey === 'beforePersist') {
+      this.lastRenderKey = null;
+    }
+    syncUi();
+    await this.persistSettings();
+    if (invalidateRenderKey === 'afterPersist') {
+      this.lastRenderKey = null;
+    }
+    if (!respectLock || !this.isLocked) {
+      this.refreshPreview();
+    }
+  }
+
   private async changeOutputMode(mode: 'xhs' | 'wechat'): Promise<void> {
     if (this.pluginSettings.outputMode === mode) return;
     if (mode === 'wechat' && this.openPopover === 'export') {
@@ -1323,14 +1357,11 @@ export class RedView extends ItemView {
   }
 
   private async toggleWechatSetting(key: 'darkPreview'): Promise<void> {
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      wechat: { ...this.pluginSettings.wechat, [key]: !this.pluginSettings.wechat[key] },
-    };
-    this.updateModeControls();
-    await this.persistSettings();
-    this.lastRenderKey = null;
-    this.refreshPreview();
+    await this.mutateSettings(
+      (s) => ({ ...s, wechat: { ...s.wechat, [key]: !s.wechat[key] } }),
+      () => this.updateModeControls(),
+      { invalidateRenderKey: 'afterPersist' }
+    );
   }
 
   private async toggleWechatDivider(): Promise<void> {
@@ -1341,15 +1372,14 @@ export class RedView extends ItemView {
 
   private async setWechatDividerMode(mode: 'ignore' | 'hairline'): Promise<void> {
     if (this.pluginSettings.wechat.dividerMode === mode) return;
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      wechat: { ...this.pluginSettings.wechat, dividerMode: mode },
-    };
-    this.updateModeControls();
-    this.updateStylePopover();
-    await this.persistSettings();
-    this.lastRenderKey = null;
-    this.refreshPreview();
+    await this.mutateSettings(
+      (s) => ({ ...s, wechat: { ...s.wechat, dividerMode: mode } }),
+      () => {
+        this.updateModeControls();
+        this.updateStylePopover();
+      },
+      { invalidateRenderKey: 'afterPersist' }
+    );
   }
 
   private async setWechatFontSize(value: number): Promise<void> {
@@ -1358,26 +1388,20 @@ export class RedView extends ItemView {
       this.wechatFsLabel.textContent = `${baseFontSize}px`;
     }
     if (baseFontSize === this.pluginSettings.wechat.baseFontSize) return;
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      wechat: { ...this.pluginSettings.wechat, baseFontSize },
-    };
-    this.lastRenderKey = null;
-    this.updateStylePopover();
-    await this.persistSettings();
-    this.refreshPreview();
+    await this.mutateSettings(
+      (s) => ({ ...s, wechat: { ...s.wechat, baseFontSize } }),
+      () => this.updateStylePopover(),
+      { invalidateRenderKey: 'beforePersist' }
+    );
   }
 
   private async toggleWechatRefs(): Promise<void> {
     const next = !(this.pluginSettings.wechat.appendReferences !== false);
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      wechat: { ...this.pluginSettings.wechat, appendReferences: next },
-    };
-    this.updateStylePopover();
-    await this.persistSettings();
-    this.lastRenderKey = null;
-    this.refreshPreview();
+    await this.mutateSettings(
+      (s) => ({ ...s, wechat: { ...s.wechat, appendReferences: next } }),
+      () => this.updateStylePopover(),
+      { invalidateRenderKey: 'afterPersist' }
+    );
   }
 
   private async setFontSize(value: number): Promise<void> {
@@ -1387,34 +1411,28 @@ export class RedView extends ItemView {
       this.fontSizeLabel.textContent = `${fontSize}px`;
     }
     if (fontSize === current) return;
-    this.frontmatterMatchedPreset = null;
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      fontSize,
-      activePresetId: undefined,
-    };
-    this.lastRenderKey = null;
-    this.updateTypographyControls();
-    this.updatePresetButton();
-    await this.persistSettings();
-    this.refreshPreview();
+    await this.mutateSettings(
+      (s) => ({ ...s, fontSize }),
+      () => {
+        this.updateTypographyControls();
+        this.updatePresetButton();
+      },
+      { clearPreset: true, invalidateRenderKey: 'beforePersist' }
+    );
   }
 
   private async changeChromeFontSize(delta: number): Promise<void> {
     const current = getActiveTypography(this.pluginSettings).chromeFontSize;
     const chromeFontSize = this.clampChromeFontSize(current + delta);
     if (chromeFontSize === current) return;
-    this.frontmatterMatchedPreset = null;
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      chromeFontSize,
-      activePresetId: undefined,
-    };
-    this.lastRenderKey = null;
-    this.updateTypographyControls();
-    this.updatePresetButton();
-    await this.persistSettings();
-    this.refreshPreview();
+    await this.mutateSettings(
+      (s) => ({ ...s, chromeFontSize }),
+      () => {
+        this.updateTypographyControls();
+        this.updatePresetButton();
+      },
+      { clearPreset: true, invalidateRenderKey: 'beforePersist' }
+    );
   }
 
   private async setSidePadding(value: number): Promise<void> {
@@ -1425,81 +1443,66 @@ export class RedView extends ItemView {
       this.sidePaddingLabel.textContent = `${sidePadding}px`;
     }
     if (sidePadding === current) return;
-    this.frontmatterMatchedPreset = null;
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      sidePadding,
-      activePresetId: undefined,
-    };
-    this.lastRenderKey = null;
-    this.updateTypographyControls();
-    this.updatePresetButton();
-    await this.persistSettings();
-    this.refreshPreview();
+    await this.mutateSettings(
+      (s) => ({ ...s, sidePadding }),
+      () => {
+        this.updateTypographyControls();
+        this.updatePresetButton();
+      },
+      { clearPreset: true, invalidateRenderKey: 'beforePersist' }
+    );
   }
 
   private async applyRhythm(id: ReadingRhythmId): Promise<void> {
-    this.frontmatterMatchedPreset = null;
-    this.pluginSettings = applyReadingRhythm(this.pluginSettings, id);
-    this.lastRenderKey = null;
-    this.updateTypographyControls();
-    this.updatePresetButton();
-    this.updateStylePopover();
-    await this.persistSettings();
-    this.refreshPreview();
+    await this.mutateSettings(
+      (s) => applyReadingRhythm(s, id),
+      () => {
+        this.updateTypographyControls();
+        this.updatePresetButton();
+        this.updateStylePopover();
+      },
+      { clearPreset: true, invalidateRenderKey: 'beforePersist' }
+    );
   }
 
   private async toggleShowHeader(): Promise<void> {
-    this.frontmatterMatchedPreset = null;
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      activePresetId: undefined,
-      user: {
-        ...this.pluginSettings.user,
-        showHeader: !(this.pluginSettings.user.showHeader !== false),
+    await this.mutateSettings(
+      (s) => ({ ...s, user: { ...s.user, showHeader: !(s.user.showHeader !== false) } }),
+      () => {
+        this.updateStylePopover();
+        this.updatePresetButton();
       },
-    };
-    this.lastRenderKey = null;
-    this.updateStylePopover();
-    this.updatePresetButton();
-    await this.persistSettings();
-    this.refreshPreview();
+      { clearPreset: true, invalidateRenderKey: 'beforePersist' }
+    );
   }
 
   private async toggleShowFooter(): Promise<void> {
-    this.frontmatterMatchedPreset = null;
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      activePresetId: undefined,
-      user: {
-        ...this.pluginSettings.user,
-        showFooter: !(this.pluginSettings.user.showFooter !== false),
+    await this.mutateSettings(
+      (s) => ({ ...s, user: { ...s.user, showFooter: !(s.user.showFooter !== false) } }),
+      () => {
+        this.updateStylePopover();
+        this.updatePresetButton();
       },
-    };
-    this.lastRenderKey = null;
-    this.updateStylePopover();
-    this.updatePresetButton();
-    await this.persistSettings();
-    this.refreshPreview();
+      { clearPreset: true, invalidateRenderKey: 'beforePersist' }
+    );
   }
 
   private async applyPalette(preset: (typeof THEME_PRESETS)[number]): Promise<void> {
-    this.frontmatterMatchedPreset = null;
-    const next: SmartRedSettings = {
-      ...this.pluginSettings,
-      activePresetId: undefined,
-      theme: { ...this.pluginSettings.theme },
-    };
-    applyThemePreset(next, preset);
-    this.pluginSettings = next;
-    this.lastRenderKey = null;
-    this.updateTemplateButton();
-    this.updatePresetButton();
-    this.updateStylePopover();
-    this.updateTypographyControls();
-    this.updateModeControls();
-    await this.persistSettings();
-    this.refreshPreview();
+    await this.mutateSettings(
+      (s) => {
+        const next: SmartRedSettings = { ...s, theme: { ...s.theme } };
+        applyThemePreset(next, preset);
+        return next;
+      },
+      () => {
+        this.updateTemplateButton();
+        this.updatePresetButton();
+        this.updateStylePopover();
+        this.updateTypographyControls();
+        this.updateModeControls();
+      },
+      { clearPreset: true, invalidateRenderKey: 'beforePersist' }
+    );
   }
 
   private updateTemplateButton(): void {
@@ -1548,51 +1551,36 @@ export class RedView extends ItemView {
   }
 
   private async changeFontFamily(fontFamily: string): Promise<void> {
-    this.frontmatterMatchedPreset = null;
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      activePresetId: undefined,
-      theme: { ...this.pluginSettings.theme, fontFamily },
-    };
-    this.lastRenderKey = null;
-    this.updateTypographyControls();
-    this.updatePresetButton();
-    await this.persistSettings();
-    this.refreshPreview();
+    await this.mutateSettings(
+      (s) => ({ ...s, theme: { ...s.theme, fontFamily } }),
+      () => {
+        this.updateTypographyControls();
+        this.updatePresetButton();
+      },
+      { clearPreset: true, invalidateRenderKey: 'beforePersist' }
+    );
   }
 
   private async toggleCover(): Promise<void> {
-    this.frontmatterMatchedPreset = null;
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      activePresetId: undefined,
-      cover: {
-        ...this.pluginSettings.cover,
-        enabled: !this.pluginSettings.cover.enabled,
+    await this.mutateSettings(
+      (s) => ({ ...s, cover: { ...s.cover, enabled: !s.cover.enabled } }),
+      () => {
+        this.updateStylePopover();
+        this.updatePresetButton();
       },
-    };
-    this.lastRenderKey = null;
-    this.updateStylePopover();
-    this.updatePresetButton();
-    await this.persistSettings();
-    this.refreshPreview();
+      { clearPreset: true, invalidateRenderKey: 'beforePersist' }
+    );
   }
 
   private async changeCoverLayout(layout: CoverLayout): Promise<void> {
-    this.frontmatterMatchedPreset = null;
-    this.pluginSettings = {
-      ...this.pluginSettings,
-      activePresetId: undefined,
-      cover: {
-        ...this.pluginSettings.cover,
-        layout,
+    await this.mutateSettings(
+      (s) => ({ ...s, cover: { ...s.cover, layout } }),
+      () => {
+        this.updateStylePopover();
+        this.updatePresetButton();
       },
-    };
-    this.lastRenderKey = null;
-    this.updateStylePopover();
-    this.updatePresetButton();
-    await this.persistSettings();
-    this.refreshPreview();
+      { clearPreset: true, invalidateRenderKey: 'beforePersist' }
+    );
   }
 
   private toggleLock(): void {
@@ -1609,28 +1597,28 @@ export class RedView extends ItemView {
 
   private async changeTemplate(template: string): Promise<void> {
     const nextTemplate = getTemplate(template);
-    this.frontmatterMatchedPreset = null;
-    const next: SmartRedSettings = {
-      ...this.pluginSettings,
-      activePresetId: undefined,
-      template: nextTemplate.name as SmartRedSettings['template'],
-      theme: { ...this.pluginSettings.theme },
-    };
-    const palette = getPalette(next.paletteId);
-    if (palette?.tone && palette.tone !== templateTone(nextTemplate.backgroundColor)) {
-      applyThemePreset(next, DEFAULT_PALETTE);
-    }
-    this.pluginSettings = next;
-    this.lastRenderKey = null;
-    this.updateTemplateButton();
-    this.updatePresetButton();
-    this.updateStylePopover();
-    this.updateTypographyControls();
-    this.updateModeControls();
-    await this.persistSettings();
-    if (!this.isLocked) {
-      this.refreshPreview();
-    }
+    await this.mutateSettings(
+      (s) => {
+        const next: SmartRedSettings = {
+          ...s,
+          template: nextTemplate.name as SmartRedSettings['template'],
+          theme: { ...s.theme },
+        };
+        const palette = getPalette(next.paletteId);
+        if (palette?.tone && palette.tone !== templateTone(nextTemplate.backgroundColor)) {
+          applyThemePreset(next, DEFAULT_PALETTE);
+        }
+        return next;
+      },
+      () => {
+        this.updateTemplateButton();
+        this.updatePresetButton();
+        this.updateStylePopover();
+        this.updateTypographyControls();
+        this.updateModeControls();
+      },
+      { clearPreset: true, invalidateRenderKey: 'beforePersist', respectLock: true }
+    );
   }
 
   private updateCurrentFile(): void {

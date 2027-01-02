@@ -734,4 +734,257 @@ describe('RedView', () => {
     expect((view as any).documentMouseDownHandler).toBeNull();
     expect((view as any).documentKeyDownHandler).toBeNull();
   });
+
+  test('WeChat afterPersist handlers invalidate lastRenderKey after persistSettings and preserve presets', async () => {
+    const cases: Array<{
+      name: string;
+      invoke: (v: any) => Promise<void>;
+      expectedSync: string[];
+    }> = [
+      {
+        name: 'toggleWechatSetting',
+        invoke: (v) => v.toggleWechatSetting('darkPreview'),
+        expectedSync: ['updateModeControls'],
+      },
+      {
+        name: 'setWechatDividerMode',
+        invoke: (v) => v.setWechatDividerMode('hairline'),
+        expectedSync: ['updateModeControls', 'updateStylePopover'],
+      },
+      {
+        name: 'toggleWechatRefs',
+        invoke: (v) => v.toggleWechatRefs(),
+        expectedSync: ['updateStylePopover'],
+      },
+    ];
+
+    for (const tc of cases) {
+      const events: string[] = [];
+      const leaf = new WorkspaceLeaf(app);
+      const localView = new RedView(
+        leaf as any,
+        makeFreshSettings({ activePresetId: 'ai-deep-column' }),
+        async () => {
+          events.push(`persist:${String((localView as any).lastRenderKey)}`);
+        }
+      );
+      (localView as any).app = app;
+      (localView as any).frontmatterMatchedPreset = 'matched-preset';
+      (localView as any).lastRenderKey = 'render-key';
+      (localView as any).isLocked = true;
+      (localView as any).updateModeControls = () => {
+        events.push(`updateModeControls:${String((localView as any).lastRenderKey)}`);
+      };
+      (localView as any).updateStylePopover = () => {
+        events.push(`updateStylePopover:${String((localView as any).lastRenderKey)}`);
+      };
+      (localView as any).refreshPreview = () => {
+        events.push(`refreshPreview:${String((localView as any).lastRenderKey)}`);
+      };
+
+      await tc.invoke(localView as any);
+
+      expect(events, tc.name).toEqual([
+        ...tc.expectedSync.map((fn) => `${fn}:render-key`),
+        'persist:render-key',
+        'refreshPreview:null',
+      ]);
+      expect((localView as any).frontmatterMatchedPreset, tc.name).toBe('matched-preset');
+      expect((localView as any).pluginSettings.activePresetId, tc.name).toBe('ai-deep-column');
+      await localView.onClose();
+    }
+  });
+
+  test('setWechatFontSize invalidates lastRenderKey before UI sync and persistSettings while preserving presets', async () => {
+    const events: string[] = [];
+    const leaf = new WorkspaceLeaf(app);
+    const localView = new RedView(
+      leaf as any,
+      makeFreshSettings({ activePresetId: 'ai-deep-column' }),
+      async () => {
+        events.push(`persist:${String((localView as any).lastRenderKey)}`);
+      }
+    );
+    (localView as any).app = app;
+    (localView as any).frontmatterMatchedPreset = 'matched-preset';
+    (localView as any).lastRenderKey = 'render-key';
+    (localView as any).isLocked = true;
+    (localView as any).updateStylePopover = () => {
+      events.push(`updateStylePopover:${String((localView as any).lastRenderKey)}`);
+    };
+    (localView as any).refreshPreview = () => {
+      events.push(`refreshPreview:${String((localView as any).lastRenderKey)}`);
+    };
+
+    await (localView as any).setWechatFontSize(17);
+
+    expect(events).toEqual([
+      'updateStylePopover:null',
+      'persist:null',
+      'refreshPreview:null',
+    ]);
+    expect((localView as any).frontmatterMatchedPreset).toBe('matched-preset');
+    expect((localView as any).pluginSettings.activePresetId).toBe('ai-deep-column');
+    expect((localView as any).pluginSettings.wechat.baseFontSize).toBe(17);
+
+    events.length = 0;
+    await (localView as any).setWechatFontSize(17);
+    expect(events).toEqual([]);
+    await localView.onClose();
+  });
+
+  test('XHS style, typography, cover, and template handlers clear presets and lastRenderKey before persistSettings and respect lock only for changeTemplate', async () => {
+    const curatedPalette = THEME_PRESETS.find((p) => p.group === 'curated')!;
+    const cases: Array<{
+      name: string;
+      invoke: (v: any) => Promise<void>;
+      expectedSync: string[];
+      respectsLock: boolean;
+    }> = [
+      {
+        name: 'setFontSize',
+        invoke: (v) => v.setFontSize(34),
+        expectedSync: ['updateTypographyControls', 'updatePresetButton'],
+        respectsLock: false,
+      },
+      {
+        name: 'changeChromeFontSize',
+        invoke: (v) => v.changeChromeFontSize(1),
+        expectedSync: ['updateTypographyControls', 'updatePresetButton'],
+        respectsLock: false,
+      },
+      {
+        name: 'setSidePadding',
+        invoke: (v) => v.setSidePadding(100),
+        expectedSync: ['updateTypographyControls', 'updatePresetButton'],
+        respectsLock: false,
+      },
+      {
+        name: 'applyRhythm',
+        invoke: (v) => v.applyRhythm('airy'),
+        expectedSync: ['updateTypographyControls', 'updatePresetButton', 'updateStylePopover'],
+        respectsLock: false,
+      },
+      {
+        name: 'toggleShowHeader',
+        invoke: (v) => v.toggleShowHeader(),
+        expectedSync: ['updateStylePopover', 'updatePresetButton'],
+        respectsLock: false,
+      },
+      {
+        name: 'toggleShowFooter',
+        invoke: (v) => v.toggleShowFooter(),
+        expectedSync: ['updateStylePopover', 'updatePresetButton'],
+        respectsLock: false,
+      },
+      {
+        name: 'applyPalette',
+        invoke: (v) => v.applyPalette(curatedPalette),
+        expectedSync: [
+          'updateTemplateButton',
+          'updatePresetButton',
+          'updateStylePopover',
+          'updateTypographyControls',
+          'updateModeControls',
+        ],
+        respectsLock: false,
+      },
+      {
+        name: 'changeFontFamily',
+        invoke: (v) => v.changeFontFamily('serif'),
+        expectedSync: ['updateTypographyControls', 'updatePresetButton'],
+        respectsLock: false,
+      },
+      {
+        name: 'toggleCover',
+        invoke: (v) => v.toggleCover(),
+        expectedSync: ['updateStylePopover', 'updatePresetButton'],
+        respectsLock: false,
+      },
+      {
+        name: 'changeCoverLayout',
+        invoke: (v) => v.changeCoverLayout('poster'),
+        expectedSync: ['updateStylePopover', 'updatePresetButton'],
+        respectsLock: false,
+      },
+      {
+        name: 'changeTemplate',
+        invoke: (v) => v.changeTemplate('ink-editorial'),
+        expectedSync: [
+          'updateTemplateButton',
+          'updatePresetButton',
+          'updateStylePopover',
+          'updateTypographyControls',
+          'updateModeControls',
+        ],
+        respectsLock: true,
+      },
+    ];
+
+    for (const tc of cases) {
+      for (const isLocked of [true, false]) {
+        const events: string[] = [];
+        const leaf = new WorkspaceLeaf(app);
+        const localView = new RedView(
+          leaf as any,
+          makeFreshSettings({ activePresetId: 'ai-deep-column' }),
+          async () => {
+            events.push(`persist:${String((localView as any).lastRenderKey)}`);
+          }
+        );
+        (localView as any).app = app;
+        (localView as any).frontmatterMatchedPreset = 'matched-preset';
+        (localView as any).lastRenderKey = 'render-key';
+        (localView as any).isLocked = isLocked;
+        for (const fn of [
+          'updateTemplateButton',
+          'updatePresetButton',
+          'updateStylePopover',
+          'updateTypographyControls',
+          'updateModeControls',
+        ]) {
+          (localView as any)[fn] = () => {
+            events.push(`${fn}:${String((localView as any).lastRenderKey)}`);
+          };
+        }
+        (localView as any).refreshPreview = () => {
+          events.push(`refreshPreview:${String((localView as any).lastRenderKey)}`);
+        };
+
+        await tc.invoke(localView as any);
+
+        const expected = [
+          ...tc.expectedSync.map((fn) => `${fn}:null`),
+          'persist:null',
+          ...(tc.respectsLock && isLocked ? [] : ['refreshPreview:null']),
+        ];
+        expect(events, `${tc.name} (isLocked=${String(isLocked)})`).toEqual(expected);
+        expect((localView as any).frontmatterMatchedPreset, tc.name).toBeNull();
+        expect((localView as any).pluginSettings.activePresetId, tc.name).toBeUndefined();
+        await localView.onClose();
+      }
+    }
+  });
+
+  test('settings mutation handlers propagate persistSettings errors without refreshing preview', async () => {
+    const leaf = new WorkspaceLeaf(app);
+    const localView = new RedView(
+      leaf as any,
+      makeFreshSettings(),
+      async () => {
+        throw new Error('persist failed');
+      }
+    );
+    (localView as any).app = app;
+    (localView as any).lastRenderKey = 'render-key';
+    let refreshed = false;
+    (localView as any).refreshPreview = () => {
+      refreshed = true;
+    };
+
+    await expect((localView as any).toggleWechatRefs()).rejects.toThrow('persist failed');
+    expect(refreshed).toBe(false);
+    expect((localView as any).lastRenderKey).toBe('render-key');
+    await localView.onClose();
+  });
 });
