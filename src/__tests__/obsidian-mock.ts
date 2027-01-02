@@ -73,9 +73,11 @@ export class PluginSettingTab {
 }
 
 export class Notice {
+  static history: string[] = [];
   message: string;
   constructor(message: string) {
     this.message = message;
+    Notice.history.push(message);
   }
 }
 

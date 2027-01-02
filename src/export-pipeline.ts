@@ -7,6 +7,40 @@ export function includeStyleProperties(prop: string): boolean {
 	return !prop.startsWith("--");
 }
 
+export type ExportErrorCode =
+	| "RENDER_FAILED"
+	| "EMPTY_BLOB"
+	| "INVALID_MIME"
+	| "BLANK_IMAGE"
+	| "ZIP_FAILED";
+
+export class ExportError extends Error {
+	readonly code: ExportErrorCode;
+	readonly pageNumber?: number;
+	readonly detail?: string;
+
+	constructor(
+		code: ExportErrorCode,
+		message: string,
+		options?: { pageNumber?: number; detail?: string },
+	) {
+		super(message);
+		this.name = "ExportError";
+		this.code = code;
+		this.pageNumber = options?.pageNumber;
+		this.detail = options?.detail;
+		Object.setPrototypeOf(this, new.target.prototype);
+	}
+}
+
+export interface ExportProgress {
+	stage: "rendering" | "zipping";
+	current: number;
+	total: number;
+}
+
+export type ExportProgressCallback = (progress: ExportProgress) => void;
+
 export interface ExportConfig {
 	quality: number;
 	pixelRatio: number;
@@ -99,8 +133,10 @@ export class ExportPipeline {
 		await this.waitForImages(container);
 		const blob = await this.renderToImage(container);
 		if (!blob) {
-			throw new Error(
+			throw new ExportError(
+				"RENDER_FAILED",
 				`Export failed for page ${pageIndex}: both renderers returned null`,
+				{ pageNumber: pageIndex + 1 },
 			);
 		}
 		await this.validateBlob(blob, pageIndex);
@@ -118,10 +154,13 @@ export class ExportPipeline {
 		containers: HTMLElement[],
 		title?: string,
 		hasCover = false,
+		onProgress?: ExportProgressCallback,
 	): Promise<Blob> {
 		const files: Record<string, Uint8Array> = {};
+		const total = containers.length;
 
-		for (let i = 0; i < containers.length; i++) {
+		for (let i = 0; i < total; i++) {
+			onProgress?.({ stage: "rendering", current: i + 1, total });
 			const blob = await this.renderToBlob(containers[i], i);
 			const array = new Uint8Array(await blob.arrayBuffer());
 			const name = hasCover
@@ -132,10 +171,18 @@ export class ExportPipeline {
 			files[name] = array;
 		}
 
+		onProgress?.({ stage: "zipping", current: total, total });
+
 		return new Promise((resolve, reject) => {
 			zip(files, (err, data) => {
 				if (err) {
-					reject(err);
+					reject(
+						new ExportError(
+							"ZIP_FAILED",
+							`ZIP packaging failed: ${err.message}`,
+							{ detail: err.message },
+						),
+					);
 				} else {
 					resolve(new Blob([data], { type: "application/zip" }));
 				}
@@ -189,14 +236,27 @@ export class ExportPipeline {
 	}
 
 	private async validateBlob(blob: Blob, pageIndex: number): Promise<void> {
+		const pageNumber = pageIndex + 1;
 		if (blob.size <= 0) {
-			throw new Error(`Export failed for page ${pageIndex}: renderer returned an empty PNG`);
+			throw new ExportError(
+				"EMPTY_BLOB",
+				`Export failed for page ${pageIndex}: renderer returned an empty PNG`,
+				{ pageNumber },
+			);
 		}
 		if (blob.type && blob.type !== "image/png") {
-			throw new Error(`Export failed for page ${pageIndex}: renderer returned ${blob.type}`);
+			throw new ExportError(
+				"INVALID_MIME",
+				`Export failed for page ${pageIndex}: renderer returned ${blob.type}`,
+				{ pageNumber, detail: blob.type },
+			);
 		}
 		if (await this.isLikelyBlankBlob(blob)) {
-			throw new Error(`Export failed for page ${pageIndex}: renderer returned a blank PNG`);
+			throw new ExportError(
+				"BLANK_IMAGE",
+				`Export failed for page ${pageIndex}: renderer returned a blank PNG`,
+				{ pageNumber },
+			);
 		}
 	}
 

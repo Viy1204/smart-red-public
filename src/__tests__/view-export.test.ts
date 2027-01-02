@@ -3,9 +3,10 @@ import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach, spy
 import { readFileSync } from 'node:fs';
 import { toSvg } from 'html-to-image';
 import { unzipSync } from 'fflate';
-import { RedView } from '../view';
+import { RedView, formatExportErrorMessage } from '../view';
+import { ExportError } from '../export-pipeline';
 import { DEFAULT_SETTINGS } from '../settings';
-import { WorkspaceLeaf } from './obsidian-mock';
+import { App, Notice, TFile, WorkspaceLeaf } from './obsidian-mock';
 
 const browserGlobals = [
   'Element', 'HTMLCanvasElement', 'HTMLVideoElement', 'HTMLIFrameElement',
@@ -49,6 +50,7 @@ describe('view exports', () => {
   });
 
   beforeEach(() => {
+    Notice.history.length = 0;
     originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
     originalClipboardItem = (window as any).ClipboardItem;
     clipboardWrite = mock(async () => {});
@@ -164,4 +166,173 @@ describe('view exports', () => {
       expect(document.body.children.length).toBe(bodyChildCount);
     });
   }
+
+  test('clicking pngBtn or zipBtn closes export menu, disables toolbar controls, and displays Chinese progress on copyBtn', async () => {
+    const app = new App();
+    const leaf = new WorkspaceLeaf(app);
+    const fullView = new RedView(leaf as any, {
+      ...DEFAULT_SETTINGS,
+      template: 'notion',
+      cover: { ...DEFAULT_SETTINGS.cover, enabled: false },
+    });
+    (fullView as any).app = app;
+    await fullView.onOpen();
+    (fullView as any).documentTitle = '进度测试';
+    (fullView as any).decisions = [
+      { pageIndex: 0, blocks: [{ type: 'paragraph', content: '第一页' }], hasContinuation: true },
+      { pageIndex: 1, blocks: [{ type: 'paragraph', content: '第二页' }], hasContinuation: false },
+    ];
+
+    const copyBtn = fullView.containerEl.querySelector('.smart-red-split-main') as HTMLButtonElement;
+    const caretBtn = fullView.containerEl.querySelector('.smart-red-split-caret') as HTMLButtonElement;
+    const exportMenu = fullView.containerEl.querySelector('.smart-red-export-menu') as HTMLElement;
+    const pngBtn = (fullView as any).pngBtn as HTMLButtonElement;
+    const zipBtn = (fullView as any).zipBtn as HTMLButtonElement;
+
+    const observedLabels: string[] = [];
+    const deferredPages = [Promise.withResolvers<Blob>(), Promise.withResolvers<Blob>()];
+    const renderSpy = spyOn((fullView as any).exporter, 'renderToBlob').mockImplementation(
+      async (_el: HTMLElement, pageIndex: number) => {
+        observedLabels.push(copyBtn.textContent ?? '');
+        expect(copyBtn.disabled).toBe(true);
+        expect(caretBtn.disabled).toBe(true);
+        expect(pngBtn.disabled).toBe(true);
+        expect(zipBtn.disabled).toBe(true);
+        return deferredPages[pageIndex].promise;
+      }
+    );
+    const dlSpy = spyOn(fullView as any, 'downloadBlob').mockImplementation(() => {});
+
+    try {
+      caretBtn.click();
+      expect(exportMenu.hidden).toBe(false);
+
+      zipBtn.click();
+      await Promise.resolve();
+
+      expect(exportMenu.hidden).toBe(true);
+      expect(copyBtn.disabled).toBe(true);
+      expect(caretBtn.disabled).toBe(true);
+      expect(copyBtn.textContent).toBe('导出 1/2');
+
+      deferredPages[0].resolve(new Blob(['page1'], { type: 'image/png' }));
+      await Bun.sleep(0);
+      expect(copyBtn.textContent).toBe('导出 2/2');
+
+      deferredPages[1].resolve(new Blob(['page2'], { type: 'image/png' }));
+      await Bun.sleep(20);
+
+      expect(observedLabels).toEqual(['导出 1/2', '导出 2/2']);
+      expect(dlSpy).toHaveBeenCalledTimes(1);
+      expect(copyBtn.disabled).toBe(false);
+      expect(caretBtn.disabled).toBe(false);
+      expect(pngBtn.disabled).toBe(false);
+      expect(zipBtn.disabled).toBe(false);
+      expect(copyBtn.textContent).toBe('复制');
+    } finally {
+      renderSpy.mockRestore();
+      dlSpy.mockRestore();
+      await fullView.onClose();
+    }
+  });
+
+  test('concurrency lock blocks overlapping exports while an export is active', async () => {
+    const gate = Promise.withResolvers<Blob>();
+    render.mockImplementationOnce(() => gate.promise);
+
+    const caretBtn = document.createElement('button');
+    (view as any).exportCaretBtn = caretBtn;
+
+    const firstExport = (view as any).exportCurrentPage();
+    await Promise.resolve();
+
+    expect((view as any).copyBtn.disabled).toBe(true);
+    expect((view as any).copyBtn.textContent).toBe('导出中');
+    expect(caretBtn.disabled).toBe(true);
+
+    (view as any).togglePopover('export');
+    expect((view as any).openPopover).toBeNull();
+
+    await (view as any).copyCurrentPage();
+    await (view as any).exportAllPages();
+    expect(render).toHaveBeenCalledTimes(1);
+
+    gate.resolve(new Blob(['png'], { type: 'image/png' }));
+    await firstExport;
+
+    expect((view as any).copyBtn.disabled).toBe(false);
+    expect((view as any).copyBtn.textContent).toBe('Copy');
+    expect(caretBtn.disabled).toBe(false);
+  });
+
+  test('surfaces actionable Chinese Notice messages with 1-based page numbers for ExportError', async () => {
+    render.mockRejectedValueOnce(
+      new ExportError('BLANK_IMAGE', 'Export failed for page 2: renderer returned a blank PNG', {
+        pageNumber: 3,
+      })
+    );
+    await (view as any).exportAllPages();
+
+    const lastNotice = Notice.history[Notice.history.length - 1];
+    expect(lastNotice).toContain('第 3 页');
+    expect(lastNotice).toContain('空白');
+    expect(lastNotice).toContain('切换模板');
+
+    expect(
+      formatExportErrorMessage(new ExportError('EMPTY_BLOB', 'empty', { pageNumber: 2 }), 'png')
+    ).toContain('第 2 页');
+    expect(
+      formatExportErrorMessage(
+        new ExportError('INVALID_MIME', 'bad mime', { pageNumber: 1, detail: 'image/jpeg' }),
+        'copy'
+      )
+    ).toContain('image/jpeg');
+    expect(
+      formatExportErrorMessage(new ExportError('ZIP_FAILED', 'zip failed'), 'zip')
+    ).toContain('PNG');
+  });
+
+  test('doRefresh error renders summary, hint, and 重新渲染 retry button that triggers a fresh render', async () => {
+    const app = new App();
+    const file = new TFile('broken.md', 'broken.md', 'md');
+    app.workspace.getActiveFile = () => file;
+    let shouldFail = true;
+    app.vault.read = async () => {
+      if (shouldFail) {
+        throw new Error('文档解析异常');
+      }
+      return '# 恢复成功\n\n重新渲染后的正文内容。';
+    };
+
+    const leaf = new WorkspaceLeaf(app);
+    const previewView = new RedView(leaf as any, {
+      ...DEFAULT_SETTINGS,
+      template: 'notion',
+      cover: { ...DEFAULT_SETTINGS.cover, enabled: false },
+    });
+    (previewView as any).app = app;
+    await previewView.onOpen();
+    await (previewView as any).doRefresh();
+
+    const emptyEl = previewView.containerEl.querySelector('.smart-red-empty') as HTMLElement;
+    expect(emptyEl).not.toBeNull();
+    expect(emptyEl.querySelector('.smart-red-empty-title')?.textContent).toBe('预览渲染失败');
+    expect(emptyEl.querySelector('.smart-red-empty-hint')?.textContent).toContain('文档解析异常');
+
+    const retryBtn = emptyEl.querySelector('.smart-red-empty-retry-btn') as HTMLButtonElement;
+    expect(retryBtn).not.toBeNull();
+    expect(retryBtn.textContent).toBe('重新渲染');
+
+    shouldFail = false;
+    const refreshSpy = spyOn(previewView as any, 'refreshPreview');
+    retryBtn.click();
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+
+    await (previewView as any).doRefresh();
+    expect(previewView.containerEl.querySelector('.smart-red-empty')).toBeNull();
+    expect((previewView as any).decisions.length).toBeGreaterThan(0);
+
+    refreshSpy.mockRestore();
+    await previewView.onClose();
+  });
 });

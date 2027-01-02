@@ -1,7 +1,7 @@
 import "./dom-setup";
 import * as images from "html-to-image";
 import { describe, test, expect, beforeEach, spyOn } from "bun:test";
-import { ExportPipeline } from "../export-pipeline";
+import { ExportError, ExportPipeline, type ExportProgress } from "../export-pipeline";
 
 beforeEach(() => {
 	if (!(globalThis as any).document?.fonts) {
@@ -135,3 +135,101 @@ test("timeout releases a stalled decode and late completion cannot clean up twic
     timer.mockRestore();
   }
 }, 1000);
+
+describe("ExportPipeline structured ExportError and progress", () => {
+	test("renderToBlob throws structured ExportError with 1-based pageNumber when renderers return null", async () => {
+		const pipeline = new ExportPipeline() as any;
+		const renderSpy = spyOn(pipeline, "renderToImage").mockResolvedValue(null);
+		try {
+			const container = document.createElement("div");
+			let caught: unknown;
+			try {
+				await pipeline.renderToBlob(container, 2);
+			} catch (err) {
+				caught = err;
+			}
+			expect(caught).toBeInstanceOf(ExportError);
+			const exportErr = caught as ExportError;
+			expect(exportErr.code).toBe("RENDER_FAILED");
+			expect(exportErr.pageNumber).toBe(3);
+		} finally {
+			renderSpy.mockRestore();
+		}
+	});
+
+	test("validateBlob throws EMPTY_BLOB, INVALID_MIME, and BLANK_IMAGE ExportErrors with 1-based pageNumber", async () => {
+		const pipeline = new ExportPipeline() as any;
+		const blankSpy = spyOn(pipeline, "isLikelyBlankBlob");
+		try {
+			let caught: unknown;
+			try {
+				await pipeline.validateBlob(new Blob([], { type: "image/png" }), 0);
+			} catch (err) {
+				caught = err;
+			}
+			expect(caught).toBeInstanceOf(ExportError);
+			expect((caught as ExportError).code).toBe("EMPTY_BLOB");
+			expect((caught as ExportError).pageNumber).toBe(1);
+
+			caught = undefined;
+			try {
+				await pipeline.validateBlob(new Blob(["abc"], { type: "image/jpeg" }), 3);
+			} catch (err) {
+				caught = err;
+			}
+			expect(caught).toBeInstanceOf(ExportError);
+			expect((caught as ExportError).code).toBe("INVALID_MIME");
+			expect((caught as ExportError).pageNumber).toBe(4);
+			expect((caught as ExportError).detail).toBe("image/jpeg");
+
+			blankSpy.mockResolvedValueOnce(true);
+			caught = undefined;
+			try {
+				await pipeline.validateBlob(new Blob(["abc"], { type: "image/png" }), 4);
+			} catch (err) {
+				caught = err;
+			}
+			expect(caught).toBeInstanceOf(ExportError);
+			expect((caught as ExportError).code).toBe("BLANK_IMAGE");
+			expect((caught as ExportError).pageNumber).toBe(5);
+		} finally {
+			blankSpy.mockRestore();
+		}
+	});
+
+	test("exportAllPages invokes onProgress for each rendered card and before zipping", async () => {
+		const pipeline = new ExportPipeline();
+		const renderSpy = spyOn(pipeline, "renderToBlob").mockImplementation(
+			async (_el, pageIndex) => new Blob([`page-${pageIndex}`], { type: "image/png" }),
+		);
+		const events: ExportProgress[] = [];
+		try {
+			const containers = [0, 1, 2].map(() => document.createElement("div"));
+			const zipBlob = await pipeline.exportAllPages(containers, "进度测试", false, (progress) => {
+				events.push({ ...progress });
+			});
+			expect(zipBlob.type).toBe("application/zip");
+			expect(events).toEqual([
+				{ stage: "rendering", current: 1, total: 3 },
+				{ stage: "rendering", current: 2, total: 3 },
+				{ stage: "rendering", current: 3, total: 3 },
+				{ stage: "zipping", current: 3, total: 3 },
+			]);
+		} finally {
+			renderSpy.mockRestore();
+		}
+	});
+
+	test("exportAllPages remains backward compatible when onProgress is omitted", async () => {
+		const pipeline = new ExportPipeline();
+		const renderSpy = spyOn(pipeline, "renderToBlob").mockResolvedValue(
+			new Blob(["ok"], { type: "image/png" }),
+		);
+		try {
+			const zipBlob = await pipeline.exportAllPages([document.createElement("div")], "兼容测试", false);
+			expect(zipBlob.type).toBe("application/zip");
+		} finally {
+			renderSpy.mockRestore();
+		}
+	});
+});
