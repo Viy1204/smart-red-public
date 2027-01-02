@@ -53,6 +53,11 @@ import {
 } from './presets';
 import { compileWeChatArticle, type WeChatCompileResult } from './wechat-compiler';
 import { WeChatInspectorModal } from './wechat-inspector-modal';
+import {
+  loadVaultStylesheet,
+  normalizeCustomCssSettings,
+  resolveEffectiveCustomCss,
+} from './custom-css';
 
 import {
   READING_RHYTHMS,
@@ -199,6 +204,9 @@ export class RedView extends ItemView {
   private renderSeq = 0;
   private lastRenderKey: string | null = null;
   private resolvedAvatar = '';
+  private resolvedVaultCss = '';
+  private activeStylesheetPath: string | null = null;
+  private lastMissingStylesheetNotice: string | null = null;
   private coverRawTitle = '';
   private lastWeChatResult: WeChatCompileResult | null = null;
   private frontmatterMatchedPreset: BrandPreset | null = null;
@@ -470,7 +478,10 @@ export class RedView extends ItemView {
           }
         }
       }
-      if (activeFile && file.path === activeFile.path) {
+      if (
+        (activeFile && file.path === activeFile.path) ||
+        (this.activeStylesheetPath && file.path === this.activeStylesheetPath)
+      ) {
         this.debouncedRefresh();
       }
     };
@@ -545,6 +556,7 @@ export class RedView extends ItemView {
       avoidWidows: settings.avoidWidows !== false,
       fontSize: this.clampFontSize(settings.fontSize),
       chromeFontSize: this.clampChromeFontSize(settings.chromeFontSize),
+      customCss: normalizeCustomCssSettings(settings.customCss),
     };
   }
 
@@ -559,12 +571,14 @@ export class RedView extends ItemView {
 
   private getRenderContext(): TemplateRenderContext {
     const active = this.getRenderSettings();
+    const xhsCustomCss = resolveEffectiveCustomCss(active.customCss, this.resolvedVaultCss, 'xhs');
     return {
       ...getActiveTypography(active),
       user: { ...active.user, avatar: this.resolvedAvatar },
       sectionTitle: this.documentTitle,
       topSafeArea: active.topSafeArea,
       sidePadding: this.effectiveSidePadding(getTemplate(active.template)),
+      ...(xhsCustomCss ? { customCss: xhsCustomCss } : {}),
     };
   }
 
@@ -1714,7 +1728,31 @@ export class RedView extends ItemView {
       this.effectiveSettings = matchedPreset ? applyBrandPreset(this.pluginSettings, matchedPreset) : null;
       const active = this.getRenderSettings();
       let template = getTemplate(active.template);
-      const renderKey = `${currentFile.path}\0${JSON.stringify(this.pluginSettings)}\0${content}`;
+      const customCssSettings = normalizeCustomCssSettings(active.customCss);
+      const targetStylesheetPath =
+        this.documentMeta.stylesheet || customCssSettings.vaultStylesheetPath;
+      let nextVaultCss = '';
+      let nextResolvedStylesheetPath: string | null = null;
+      if (customCssSettings.enabled && targetStylesheetPath) {
+        const loaded = await loadVaultStylesheet(this.app, targetStylesheetPath, currentFile);
+        if (seq !== this.renderSeq) return;
+        nextVaultCss = loaded.css;
+        nextResolvedStylesheetPath = loaded.resolvedPath;
+        if (loaded.error) {
+          const noticeKey = `${targetStylesheetPath}\0${loaded.error}`;
+          if (this.lastMissingStylesheetNotice !== noticeKey) {
+            this.lastMissingStylesheetNotice = noticeKey;
+            new Notice(`Smart RED：${loaded.error}`);
+          }
+        } else {
+          this.lastMissingStylesheetNotice = null;
+        }
+      } else {
+        this.lastMissingStylesheetNotice = null;
+      }
+      this.resolvedVaultCss = nextVaultCss;
+      this.activeStylesheetPath = nextResolvedStylesheetPath;
+      const renderKey = `${currentFile.path}\0${JSON.stringify(this.pluginSettings)}\0${this.resolvedVaultCss}\0${content}`;
       if (renderKey === this.lastRenderKey) return;
 
       await this.waitForFonts();
@@ -1731,6 +1769,11 @@ export class RedView extends ItemView {
       const rawTitleBlock = rawBlocks.find((block) => block.type === BlockType.Heading && block.metadata?.level === 1 && block.content.trim());
       this.coverRawTitle = rawTitleBlock?.content.trim() || this.documentTitle;
       if (active.outputMode === 'wechat') {
+        const wechatCustomCss = resolveEffectiveCustomCss(
+          active.customCss,
+          this.resolvedVaultCss,
+          'wechat'
+        );
         this.lastWeChatResult = compileWeChatArticle({
           title: this.coverRawTitle || this.documentTitle,
           blocks: rawBlocks,
@@ -1742,6 +1785,7 @@ export class RedView extends ItemView {
           }),
           options: active.wechat,
           resolvePreviewImageSrc: (rawSrc) => this.resolveImageSource(rawSrc, currentFile),
+          customCss: wechatCustomCss || undefined,
         });
         this.decisions = [];
         this.currentPageIndex = 0;

@@ -39,6 +39,7 @@ export interface TemplateRenderContext {
   // Reserve room for the platform overlay above the header.
   topSafeArea?: number;
   sidePadding?: number;
+  customCss?: string;
 }
 
 export type CoverLayout = "classic" | "poster" | "split";

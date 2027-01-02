@@ -2227,3 +2227,38 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
     transform: none;
   }
 }
+
+.smart-red-custom-css-editor {
+  width: 100%;
+  min-width: 280px;
+  min-height: 120px;
+  font-family: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.smart-red-custom-css-feedback {
+  margin: 8px 0 12px 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  font-size: var(--font-ui-small, 12px);
+  line-height: 1.5;
+}
+
+.smart-red-custom-css-feedback.is-error {
+  border-color: var(--text-error, #d9483b);
+  color: var(--text-error, #d9483b);
+}
+
+.smart-red-custom-css-feedback.is-warning {
+  border-color: var(--text-warning, #e67700);
+  color: var(--text-warning, #e67700);
+}
+
+.smart-red-custom-css-feedback-item + .smart-red-custom-css-feedback-item {
+  margin-top: 4px;
+}
+

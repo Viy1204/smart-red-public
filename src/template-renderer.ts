@@ -10,6 +10,7 @@ import { fitCoverTitle, resolveCoverLayout } from "./templates/cover";
 import { scaledHeadingSizes } from "./typography";
 import { deriveSemanticTokens, ensureContrast, resolveTemplateSemanticTokens } from "./palettes";
 import { isQuoteCardPage } from "./templates/blocks";
+import { prepareShadowDomCss, scopeCssForLightDom } from "./custom-css";
 
 export function cardColorProperties(tokens: ReturnType<typeof deriveSemanticTokens>) {
   return {
@@ -80,6 +81,8 @@ type ConstructableStyleSheet = CSSStyleSheet & { replaceSync(text: string): void
 type AdoptedShadowRoot = ShadowRoot & { adoptedStyleSheets: CSSStyleSheet[] };
 
 const stylesheetCache = new Map<string, CSSStyleSheet>();
+const customStylesheetCache = new Map<string, CSSStyleSheet>();
+const MAX_CUSTOM_STYLESHEET_CACHE = 32;
 
 function getStylesheet(template: Template): CSSStyleSheet {
   let sheet = stylesheetCache.get(template.name);
@@ -90,6 +93,36 @@ function getStylesheet(template: Template): CSSStyleSheet {
     stylesheetCache.set(template.name, sheet);
   }
   return sheet;
+}
+
+function getCustomStylesheet(rawCss: string | undefined): CSSStyleSheet | null {
+  if (!rawCss || !rawCss.trim()) return null;
+  const prepared = prepareShadowDomCss(rawCss);
+  if (!prepared.css) return null;
+  let sheet = customStylesheetCache.get(prepared.css);
+  if (!sheet) {
+    if (customStylesheetCache.size >= MAX_CUSTOM_STYLESHEET_CACHE) {
+      const oldestKey = customStylesheetCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        customStylesheetCache.delete(oldestKey);
+      }
+    }
+    const next = new CSSStyleSheet() as ConstructableStyleSheet;
+    next.replaceSync(prepared.css);
+    sheet = next;
+    customStylesheetCache.set(prepared.css, sheet);
+  }
+  return sheet;
+}
+
+function appendScopedCustomStyle(container: HTMLElement, rawCss: string | undefined): void {
+  if (!rawCss || !rawCss.trim()) return;
+  const scoped = scopeCssForLightDom(rawCss, ".sr-card");
+  if (!scoped.css) return;
+  const styleEl = document.createElement("style");
+  styleEl.setAttribute("data-smart-red-custom-css", "true");
+  styleEl.textContent = scoped.css;
+  container.appendChild(styleEl);
 }
 
 export class TemplateRenderer {
@@ -216,7 +249,12 @@ export class TemplateRenderer {
   ): ShadowRoot {
     const shadow = container.attachShadow({ mode: "open" }) as AdoptedShadowRoot;
 
-    shadow.adoptedStyleSheets = [getStylesheet(template)];
+    const sheets = [getStylesheet(template)];
+    const customSheet = getCustomStylesheet(context?.customCss);
+    if (customSheet) {
+      sheets.push(customSheet);
+    }
+    shadow.adoptedStyleSheets = sheets;
     shadow.appendChild(this.createCardElement(blocks, page, template, context));
 
     return shadow;
@@ -244,6 +282,7 @@ export class TemplateRenderer {
     const cardEl = this.createCardElement(blocks, page, template, context);
     cardEl.className = `sr-card ${template.cardClassName}${isQuoteCardPage(blocks) ? " is-quote-card" : ""}`;
     container.appendChild(cardEl);
+    appendScopedCustomStyle(container, context?.customCss);
     return cardEl;
   }
 
@@ -296,7 +335,12 @@ export class TemplateRenderer {
     context: CoverRenderContext
   ): ShadowRoot {
     const shadow = container.attachShadow({ mode: "open" }) as AdoptedShadowRoot;
-    shadow.adoptedStyleSheets = [getStylesheet(template)];
+    const sheets = [getStylesheet(template)];
+    const customSheet = getCustomStylesheet(context.customCss);
+    if (customSheet) {
+      sheets.push(customSheet);
+    }
+    shadow.adoptedStyleSheets = sheets;
     const cardEl = this.createCoverCardElement(template, context);
     shadow.appendChild(cardEl);
     this.fitCoverCard(cardEl);
@@ -321,6 +365,7 @@ export class TemplateRenderer {
 
     const cardEl = this.createCoverCardElement(template, context);
     container.appendChild(cardEl);
+    appendScopedCustomStyle(container, context.customCss);
     this.fitCoverCard(cardEl);
     return cardEl;
   }

@@ -179,6 +179,37 @@ export class Setting {
     this.settingEl.appendChild(input);
     return this;
   }
+  addTextArea(cb: any): Setting {
+    const textarea = document.createElement('textarea');
+    const api = {
+      inputEl: textarea,
+      getValue: () => textarea.value,
+      setPlaceholder: (value: string) => { textarea.placeholder = value; return api; },
+      setValue: (v: string) => {
+        textarea.value = v;
+        return api;
+      },
+      onChange: (fn: any) => {
+        textarea.addEventListener('input', () => fn(textarea.value));
+        return api;
+      },
+    };
+    cb(api);
+    this.settingEl.appendChild(textarea);
+    return this;
+  }
+  addButton(cb: any): Setting {
+    const button = document.createElement('button');
+    const api = {
+      buttonEl: button,
+      setButtonText: (value: string) => { button.textContent = value; return api; },
+      setWarning: () => { button.classList.add('mod-warning'); return api; },
+      onClick: (fn: any) => { button.addEventListener('click', fn); return api; },
+    };
+    cb(api);
+    this.settingEl.appendChild(button);
+    return this;
+  }
   addColorPicker(cb: any): Setting {
     const input = document.createElement('input');
     input.type = 'color';

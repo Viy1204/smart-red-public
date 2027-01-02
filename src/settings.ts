@@ -20,6 +20,14 @@ import {
 
 export { THEME_PRESETS, type ThemePreset } from './palettes';
 import {
+  DEFAULT_CUSTOM_CSS_SETTINGS,
+  loadVaultStylesheet,
+  normalizeCustomCssSettings,
+  sanitizeCustomCss,
+  type CustomCssScope,
+  type CustomCssSettings,
+} from './custom-css';
+import {
   getActiveTypography,
   usesOwnPalette,
 } from './typography';
@@ -27,6 +35,7 @@ import {
 export type HeadingSplitLevel = 'h1' | 'h2';
 export type OutputMode = 'xhs' | 'wechat';
 export type { WeChatSettings } from './wechat-compiler';
+export type { CustomCssScope, CustomCssSettings } from './custom-css';
 
 export interface CoverSettings {
   enabled: boolean;
@@ -49,6 +58,7 @@ export interface SmartRedSettings {
   theme: TemplateThemeOverrides;
   paletteId: string;
   cover: CoverSettings;
+  customCss: CustomCssSettings;
   topSafeArea: number;
   sidePadding: number;
   avoidWidows: boolean;
@@ -84,6 +94,7 @@ export const DEFAULT_SETTINGS: SmartRedSettings = {
     hideFirstHeading: true,
     layout: 'auto',
   },
+  customCss: { ...DEFAULT_CUSTOM_CSS_SETTINGS },
   topSafeArea: 0,
   sidePadding: 0,
   avoidWidows: true,
@@ -570,6 +581,202 @@ export class SmartRedSettingTab extends PluginSettingTab {
       () => this.plugin.settings.theme.h3Color ?? '',
       (value) => { this.plugin.settings.theme.h3Color = value; }
     );
+
+    const customCss = normalizeCustomCssSettings(this.plugin.settings.customCss);
+    this.plugin.settings.customCss = customCss;
+
+    const customCssContainer = containerEl.createDiv({ cls: 'smart-red-custom-css-section' });
+    new Setting(customCssContainer).setName('自定义 CSS').setHeading();
+    customCssContainer.createEl('p', {
+      cls: 'setting-item-description',
+      text: '对所有 27 套模板（含 6 套旗舰模板）均可用，规则会自动隔离在卡片与文章范围内，不会影响 Obsidian 界面。笔记 frontmatter 中可填写 stylesheet 单独覆盖当前笔记的样式表。',
+    });
+
+    const feedbackEl = customCssContainer.createDiv({ cls: 'smart-red-custom-css-feedback' });
+    feedbackEl.hidden = true;
+    let validationSeq = 0;
+
+    const runValidation = async (): Promise<void> => {
+      const seq = ++validationSeq;
+      const current = normalizeCustomCssSettings(this.plugin.settings.customCss);
+      const messages: Array<{ level: 'error' | 'warning'; text: string }> = [];
+      const checkWeChat = current.scope === 'both' || current.scope === 'wechat';
+
+      const inspectCss = (raw: string, label: string) => {
+        if (!raw.trim()) return;
+        const xhsCheck = sanitizeCustomCss(raw, { forWeChat: false });
+        for (const err of xhsCheck.errors) {
+          messages.push({ level: 'error', text: `${label}：${err}` });
+        }
+        for (const blocked of xhsCheck.blockedRules) {
+          messages.push({ level: 'warning', text: `${label}：${blocked}` });
+        }
+        if (checkWeChat && !xhsCheck.hasSyntaxError) {
+          const wechatCheck = sanitizeCustomCss(raw, { forWeChat: true });
+          for (const blocked of wechatCheck.blockedRules) {
+            if (!xhsCheck.blockedRules.includes(blocked)) {
+              messages.push({ level: 'warning', text: `${label}：${blocked}` });
+            }
+          }
+        }
+      };
+
+      inspectCss(current.inlineCss, '内联 CSS');
+
+      if (current.vaultStylesheetPath.trim()) {
+        const loaded = await loadVaultStylesheet(this.app, current.vaultStylesheetPath);
+        if (seq !== validationSeq) return;
+        if (loaded.error) {
+          messages.push({ level: 'error', text: loaded.error });
+        } else if (loaded.css.trim()) {
+          inspectCss(loaded.css, `样式表 (${loaded.resolvedPath ?? current.vaultStylesheetPath})`);
+        }
+      }
+
+      if (seq !== validationSeq) return;
+      feedbackEl.empty();
+      if (messages.length === 0) {
+        feedbackEl.hidden = true;
+        return;
+      }
+      feedbackEl.hidden = false;
+      const hasError = messages.some((m) => m.level === 'error');
+      feedbackEl.toggleClass('is-error', hasError);
+      feedbackEl.toggleClass('is-warning', !hasError);
+      for (const item of messages) {
+        feedbackEl.createDiv({
+          cls: `smart-red-custom-css-feedback-item is-${item.level}`,
+          text: item.text,
+        });
+      }
+    };
+
+    new Setting(customCssContainer)
+      .setName('启用自定义 CSS')
+      .setDesc('临时关闭后将回退到模板默认样式，不会清空已填写的规则。')
+      .addToggle((toggle) => {
+        toggle
+          .setValue(customCss.enabled)
+          .onChange(async (value) => {
+            this.plugin.settings.customCss = {
+              ...normalizeCustomCssSettings(this.plugin.settings.customCss),
+              enabled: value,
+            };
+            await this.plugin.saveSettings();
+            this.plugin.refreshView();
+            void runValidation();
+          });
+      });
+
+    new Setting(customCssContainer)
+      .setName('生效范围')
+      .setDesc('选择自定义 CSS 与笔记库样式表应用的输出模式。')
+      .addDropdown((dropdown) => {
+        dropdown
+          .addOption('both', '小红书卡片与公众号')
+          .addOption('xhs', '仅小红书卡片')
+          .addOption('wechat', '仅公众号文章')
+          .setValue(customCss.scope)
+          .onChange(async (value) => {
+            const scope: CustomCssScope =
+              value === 'xhs' || value === 'wechat' ? value : 'both';
+            this.plugin.settings.customCss = {
+              ...normalizeCustomCssSettings(this.plugin.settings.customCss),
+              scope,
+            };
+            await this.plugin.saveSettings();
+            this.plugin.refreshView();
+            void runValidation();
+          });
+      });
+
+    const vaultCssFiles =
+      (
+        this.app?.vault as { getFiles?: () => Array<{ path: string; extension?: string }> } | undefined
+      )
+        ?.getFiles?.()
+        ?.filter((file) => file.extension === 'css' || file.path.toLowerCase().endsWith('.css'))
+        .map((file) => file.path)
+        .sort() ?? [];
+    const datalistId = 'smart-red-vault-stylesheets';
+    if (vaultCssFiles.length > 0) {
+      const datalist = customCssContainer.createEl('datalist', { attr: { id: datalistId } });
+      for (const path of vaultCssFiles) {
+        datalist.createEl('option', { attr: { value: path } });
+      }
+    }
+
+    new Setting(customCssContainer)
+      .setName('笔记库样式表')
+      .setDesc('填写笔记库中的 .css 文件路径，或包含 ```css 代码块的 .md 笔记路径。')
+      .addText((text) => {
+        text
+          .setPlaceholder('例如：styles/brand.css 或 themes/brand.md')
+          .setValue(customCss.vaultStylesheetPath)
+          .onChange(async (value) => {
+            this.plugin.settings.customCss = {
+              ...normalizeCustomCssSettings(this.plugin.settings.customCss),
+              vaultStylesheetPath: value.trim(),
+            };
+            await this.plugin.saveSettings();
+            this.plugin.refreshView();
+            void runValidation();
+          });
+        if (vaultCssFiles.length > 0) {
+          text.inputEl.setAttribute('list', datalistId);
+        }
+      })
+      .addExtraButton((button) =>
+        button
+          .setIcon('x')
+          .setTooltip('清除样式表路径')
+          .onClick(async () => {
+            this.plugin.settings.customCss = {
+              ...normalizeCustomCssSettings(this.plugin.settings.customCss),
+              vaultStylesheetPath: '',
+            };
+            await this.plugin.saveSettings();
+            this.plugin.refreshView();
+            this.display();
+          })
+      );
+
+    new Setting(customCssContainer)
+      .setName('内联自定义 CSS')
+      .setDesc('直接输入 CSS 规则（在笔记库样式表之后生效）；语法错误时自动回退到模板默认样式。')
+      .addTextArea((textArea) => {
+        textArea
+          .setPlaceholder('h1 { border-bottom: 2px solid #c83e2b; }\nblockquote { background: #fff5f5; }')
+          .setValue(customCss.inlineCss)
+          .onChange(async (value) => {
+            this.plugin.settings.customCss = {
+              ...normalizeCustomCssSettings(this.plugin.settings.customCss),
+              inlineCss: value,
+            };
+            await this.plugin.saveSettings();
+            this.plugin.refreshView();
+            void runValidation();
+          });
+        textArea.inputEl.addClass('smart-red-custom-css-editor');
+        textArea.inputEl.rows = 6;
+      });
+
+    new Setting(customCssContainer)
+      .setName('重置自定义 CSS')
+      .setDesc('清空内联自定义 CSS 与笔记库样式表路径，并恢复默认生效范围。')
+      .addButton((button) =>
+        button
+          .setButtonText('重置规则')
+          .setWarning()
+          .onClick(async () => {
+            this.plugin.settings.customCss = { ...DEFAULT_CUSTOM_CSS_SETTINGS };
+            await this.plugin.saveSettings();
+            this.plugin.refreshView();
+            this.display();
+          })
+      );
+
+    void runValidation();
 
     new Setting(containerEl)
       .setName('段落间距')

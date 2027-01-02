@@ -5,6 +5,7 @@ import { getTemplate } from './templates/gallery';
 import { usesOwnPalette } from './typography';
 import { THEME_COLOR_KEYS } from './palettes';
 import { cloneDefaultBrandPresets, normalizeBrandPresets } from './presets';
+import { normalizeCustomCssSettings } from './custom-css';
 
 function normalizeSettings(raw: Partial<SmartRedSettings> & { headingLevel?: unknown }): SmartRedSettings {
   const rawHeadingLevel: unknown = raw.headingLevel;
@@ -62,6 +63,7 @@ function normalizeSettings(raw: Partial<SmartRedSettings> & { headingLevel?: unk
       ...DEFAULT_SETTINGS.cover,
       ...(raw.cover || {}),
     },
+    customCss: normalizeCustomCssSettings(raw.customCss),
     topSafeArea: typeof raw.topSafeArea === 'number' && raw.topSafeArea >= 0
       ? raw.topSafeArea
       : DEFAULT_SETTINGS.topSafeArea,
