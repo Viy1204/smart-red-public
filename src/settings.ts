@@ -2,7 +2,7 @@ import { App, PluginSettingTab, Setting } from 'obsidian';
 import type SmartRedPlugin from './main';
 import { getTemplate, templates } from './templates/gallery';
 import type { TemplateId } from './templates/utils';
-import { cloneDefaultBrandPresets, type BrandPreset } from './presets';
+import { cloneDefaultBrandPresets, normalizeBrandPresets, type BrandPreset } from './presets';
 import type { WeChatSettings } from './wechat-compiler';
 import type {
   CoverLayoutSetting,
@@ -12,6 +12,7 @@ import type {
 import {
   DEFAULT_PALETTE,
   DEFAULT_PALETTE_ID,
+  THEME_COLOR_KEYS,
   THEME_PRESETS,
   applyThemePreset,
   getPalette,
@@ -55,6 +56,25 @@ export interface SmartRedSettings {
   exportPixelRatio: number;
 }
 
+
+export const SETTINGS_LIMITS = {
+  fontSize: { min: 24, max: 42, step: 1 },
+  chromeFontSize: { min: 14, max: 32, step: 1 },
+  sidePadding: { min: 40, max: 140, step: 2, storedMin: 0, storedMax: 160 },
+  wechatBaseFontSize: { min: 14, max: 18, step: 1 },
+  topSafeArea: { min: 0, max: 240, step: 10 },
+  spacing: { min: 12, max: 40, step: 1 },
+} as const;
+
+export function clampSettingNumber(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
 
 export const DEFAULT_SETTINGS: SmartRedSettings = {
   outputMode: 'xhs',
@@ -101,6 +121,95 @@ export const DEFAULT_SETTINGS: SmartRedSettings = {
   },
   exportPixelRatio: 2,
 };
+
+export function normalizeSettings(
+  raw: Partial<SmartRedSettings> & { headingLevel?: unknown }
+): SmartRedSettings {
+  const rawHeadingLevel: unknown = raw.headingLevel;
+  const headingLevel = rawHeadingLevel === 'h1' || rawHeadingLevel === 1 ? 'h1' : 'h2';
+  const exportPixelRatio =
+    typeof raw.exportPixelRatio === 'number'
+      ? raw.exportPixelRatio
+      : DEFAULT_SETTINGS.exportPixelRatio;
+  const template = getTemplate(raw.template ?? DEFAULT_SETTINGS.template)
+    .name as SmartRedSettings['template'];
+  const normalizedPresets = normalizeBrandPresets(raw.brandPresets);
+  const brandPresets =
+    normalizedPresets.length > 0 ? normalizedPresets : cloneDefaultBrandPresets();
+  const hasCustomColors = THEME_COLOR_KEYS.some(
+    (key) => typeof raw.theme?.[key] === 'string' && !!raw.theme[key].trim()
+  );
+  return {
+    ...DEFAULT_SETTINGS,
+    ...raw,
+    outputMode: raw.outputMode === 'wechat' ? 'wechat' : 'xhs',
+    brandPresets,
+    activePresetId:
+      typeof raw.activePresetId === 'string' &&
+      brandPresets.some((p) => p.id === raw.activePresetId)
+        ? raw.activePresetId
+        : undefined,
+    wechat: {
+      ...DEFAULT_SETTINGS.wechat,
+      ...(raw.wechat || {}),
+      dividerMode: raw.wechat?.dividerMode === 'hairline' ? 'hairline' : 'ignore',
+      darkPreview: raw.wechat?.darkPreview === true,
+      appendReferences: raw.wechat?.appendReferences !== false,
+      baseFontSize: clampSettingNumber(
+        raw.wechat?.baseFontSize,
+        SETTINGS_LIMITS.wechatBaseFontSize.min,
+        SETTINGS_LIMITS.wechatBaseFontSize.max,
+        DEFAULT_SETTINGS.wechat.baseFontSize
+      ),
+    },
+    template,
+    paletteId:
+      typeof raw.paletteId === 'string' && raw.paletteId.trim()
+        ? raw.paletteId.trim()
+        : hasCustomColors && !usesOwnPalette(template)
+          ? 'custom'
+          : DEFAULT_SETTINGS.paletteId,
+    sidePadding: clampSettingNumber(
+      raw.sidePadding,
+      SETTINGS_LIMITS.sidePadding.storedMin,
+      SETTINGS_LIMITS.sidePadding.storedMax,
+      DEFAULT_SETTINGS.sidePadding
+    ),
+    avoidWidows: raw.avoidWidows !== false,
+    fontSize: clampSettingNumber(
+      raw.fontSize,
+      SETTINGS_LIMITS.fontSize.min,
+      SETTINGS_LIMITS.fontSize.max,
+      DEFAULT_SETTINGS.fontSize
+    ),
+    chromeFontSize: clampSettingNumber(
+      raw.chromeFontSize,
+      SETTINGS_LIMITS.chromeFontSize.min,
+      SETTINGS_LIMITS.chromeFontSize.max,
+      DEFAULT_SETTINGS.chromeFontSize
+    ),
+    headingLevel,
+    user: {
+      ...DEFAULT_SETTINGS.user,
+      ...(raw.user || {}),
+    },
+    theme: {
+      ...DEFAULT_SETTINGS.theme,
+      ...(raw.theme || {}),
+    },
+    cover: {
+      ...DEFAULT_SETTINGS.cover,
+      ...(raw.cover || {}),
+    },
+    topSafeArea:
+      typeof raw.topSafeArea === 'number' &&
+      Number.isFinite(raw.topSafeArea) &&
+      raw.topSafeArea >= SETTINGS_LIMITS.topSafeArea.min
+        ? raw.topSafeArea
+        : DEFAULT_SETTINGS.topSafeArea,
+    exportPixelRatio,
+  };
+}
 
 export class SmartRedSettingTab extends PluginSettingTab {
   plugin: SmartRedPlugin;
@@ -149,30 +258,6 @@ export class SmartRedSettingTab extends PluginSettingTab {
     const typography = getActiveTypography(this.plugin.settings);
     new Setting(containerEl).setName('模板与排版').setHeading();
 
-    new Setting(containerEl).setName('公众号输出').setHeading();
-    new Setting(containerEl)
-      .setName('默认分页符')
-      .setDesc('公众号文章中水平分隔线的处理方式。')
-      .addDropdown((dropdown) => dropdown
-        .addOption('ignore', '忽略')
-        .addOption('hairline', '细线')
-        .setValue(this.plugin.settings.wechat.dividerMode)
-        .onChange(async (value) => {
-          this.plugin.settings.wechat.dividerMode = value === 'hairline' ? 'hairline' : 'ignore';
-          await this.plugin.saveSettings();
-          this.plugin.refreshView();
-        }));
-    new Setting(containerEl)
-      .setName('附加参考链接')
-      .setDesc('将正文中的外链汇总到文章末尾。')
-      .addToggle((toggle) => toggle
-        .setValue(this.plugin.settings.wechat.appendReferences !== false)
-        .onChange(async (value) => {
-          this.plugin.settings.wechat.appendReferences = value;
-          await this.plugin.saveSettings();
-          this.plugin.refreshView();
-        }));
-
     new Setting(containerEl)
       .setName('模板')
       .setDesc('选择卡片模板；鼠标悬停可查看模板说明。')
@@ -208,7 +293,11 @@ export class SmartRedSettingTab extends PluginSettingTab {
       .setDesc('卡片正文的基础字号（px）')
       .addSlider((slider) => {
         slider
-          .setLimits(24, 42, 1)
+          .setLimits(
+            SETTINGS_LIMITS.fontSize.min,
+            SETTINGS_LIMITS.fontSize.max,
+            SETTINGS_LIMITS.fontSize.step
+          )
           .setValue(typography.fontSize)
           .setDynamicTooltip()
           .onChange(async (value) => {
@@ -223,7 +312,11 @@ export class SmartRedSettingTab extends PluginSettingTab {
       .setDesc('作者、文章标题、页脚和页码的字号')
       .addSlider((slider) => {
         slider
-          .setLimits(14, 36, 1)
+          .setLimits(
+            SETTINGS_LIMITS.chromeFontSize.min,
+            SETTINGS_LIMITS.chromeFontSize.max,
+            SETTINGS_LIMITS.chromeFontSize.step
+          )
           .setValue(typography.chromeFontSize)
           .setDynamicTooltip()
           .onChange(async (value) => {
@@ -251,6 +344,30 @@ export class SmartRedSettingTab extends PluginSettingTab {
     containerEl.createEl('p', {
       text: '单独一行 --- 会开始新的一页。复制导出当前页到剪贴板；PNG 导出当前页；ZIP 导出全部页面。',
     });
+
+    new Setting(containerEl).setName('公众号输出').setHeading();
+    new Setting(containerEl)
+      .setName('默认分页符')
+      .setDesc('公众号文章中水平分隔线的处理方式。')
+      .addDropdown((dropdown) => dropdown
+        .addOption('ignore', '忽略')
+        .addOption('hairline', '细线')
+        .setValue(this.plugin.settings.wechat.dividerMode)
+        .onChange(async (value) => {
+          this.plugin.settings.wechat.dividerMode = value === 'hairline' ? 'hairline' : 'ignore';
+          await this.plugin.saveSettings();
+          this.plugin.refreshView();
+        }));
+    new Setting(containerEl)
+      .setName('附加参考链接')
+      .setDesc('将正文中的外链汇总到文章末尾。')
+      .addToggle((toggle) => toggle
+        .setValue(this.plugin.settings.wechat.appendReferences !== false)
+        .onChange(async (value) => {
+          this.plugin.settings.wechat.appendReferences = value;
+          await this.plugin.saveSettings();
+          this.plugin.refreshView();
+        }));
 
     new Setting(containerEl).setName('作者信息').setHeading();
 
@@ -376,7 +493,11 @@ export class SmartRedSettingTab extends PluginSettingTab {
       .setDesc('在卡片顶部预留的空白（px），避免小红书 AI 内容提示遮住标题')
       .addSlider((slider) =>
         slider
-          .setLimits(0, 240, 10)
+          .setLimits(
+            SETTINGS_LIMITS.topSafeArea.min,
+            SETTINGS_LIMITS.topSafeArea.max,
+            SETTINGS_LIMITS.topSafeArea.step
+          )
           .setValue(this.plugin.settings.topSafeArea ?? 0)
           .setDynamicTooltip()
           .onChange(async (value) => {
@@ -390,7 +511,7 @@ export class SmartRedSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('启用封面')
-      .setDesc('在正文前添加一页大字标题封面（导出为 <标题>-00.png）。正文第一页仍保留标题。')
+      .setDesc('在正文前添加一页大字标题封面（导出为 <标题>-00.png）。默认隐藏正文第一页的第一个一级标题，关闭下方「封面下不重复标题」后可保留。')
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.cover.enabled)
@@ -447,7 +568,7 @@ export class SmartRedSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName('配色方案').setHeading();
     if (ownPalette) {
       containerEl.createEl('p', {
-        text: '默认保留该模板自带的配色与字体搭配。也可以在上方选择其他配色；深色模板建议搭配深色方案。',
+        text: '默认保留该模板自带的配色与字体搭配。也可以在下方选择其他配色；深色模板建议搭配深色方案。',
       });
     }
 
@@ -489,47 +610,29 @@ export class SmartRedSettingTab extends PluginSettingTab {
           });
       });
 
-    new Setting(themeContainer)
-      .setName('文字颜色')
-      .setDesc('可选：正文和标题的文字颜色')
-      .addText((text) => {
-        text
-          .setValue(this.plugin.settings.theme.textColor)
-          .onChange(async (value) => {
-            this.plugin.settings.theme.textColor = value.trim();
-            this.plugin.settings.paletteId = 'custom';
-            await this.plugin.saveSettings();
-            this.plugin.refreshView();
-          });
-      });
+    this.colorSetting(
+      themeContainer,
+      '文字颜色',
+      '可选：正文和标题的文字颜色；可恢复模板默认',
+      () => this.plugin.settings.theme.textColor ?? '',
+      (value) => { this.plugin.settings.theme.textColor = value; }
+    );
 
-    new Setting(themeContainer)
-      .setName('背景颜色')
-      .setDesc('可选：卡片背景颜色')
-      .addText((text) => {
-        text
-          .setValue(this.plugin.settings.theme.backgroundColor)
-          .onChange(async (value) => {
-            this.plugin.settings.theme.backgroundColor = value.trim();
-            this.plugin.settings.paletteId = 'custom';
-            await this.plugin.saveSettings();
-            this.plugin.refreshView();
-          });
-      });
+    this.colorSetting(
+      themeContainer,
+      '背景颜色',
+      '可选：卡片背景颜色；可恢复模板默认',
+      () => this.plugin.settings.theme.backgroundColor ?? '',
+      (value) => { this.plugin.settings.theme.backgroundColor = value; }
+    );
 
-    new Setting(themeContainer)
-      .setName('强调色')
-      .setDesc('可选：链接、分隔线和强调元素的颜色')
-      .addText((text) => {
-        text
-          .setValue(this.plugin.settings.theme.accentColor)
-          .onChange(async (value) => {
-            this.plugin.settings.theme.accentColor = value.trim();
-            this.plugin.settings.paletteId = 'custom';
-            await this.plugin.saveSettings();
-            this.plugin.refreshView();
-          });
-      });
+    this.colorSetting(
+      themeContainer,
+      '强调色',
+      '可选：链接、分隔线和强调元素的颜色；可恢复模板默认',
+      () => this.plugin.settings.theme.accentColor ?? '',
+      (value) => { this.plugin.settings.theme.accentColor = value; }
+    );
 
     this.colorSetting(
       themeContainer,
@@ -576,7 +679,11 @@ export class SmartRedSettingTab extends PluginSettingTab {
       .setDesc('段落之间的间距（px）')
       .addSlider((slider) => {
         slider
-          .setLimits(12, 40, 1)
+          .setLimits(
+            SETTINGS_LIMITS.spacing.min,
+            SETTINGS_LIMITS.spacing.max,
+            SETTINGS_LIMITS.spacing.step
+          )
           .setValue(this.plugin.settings.theme.spacing)
           .setDynamicTooltip()
           .onChange(async (value) => {
@@ -593,8 +700,17 @@ export class SmartRedSettingTab extends PluginSettingTab {
       .setDesc('卡片左右留白（px）；点击右侧按钮恢复模板默认。')
       .addSlider((slider) => {
         slider
-          .setLimits(40, 140, 2)
-          .setValue(Math.min(140, Math.max(40, effectiveSide)))
+          .setLimits(
+            SETTINGS_LIMITS.sidePadding.min,
+            SETTINGS_LIMITS.sidePadding.max,
+            SETTINGS_LIMITS.sidePadding.step
+          )
+          .setValue(
+            Math.min(
+              SETTINGS_LIMITS.sidePadding.max,
+              Math.max(SETTINGS_LIMITS.sidePadding.min, effectiveSide)
+            )
+          )
           .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.sidePadding = value;

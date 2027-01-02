@@ -112,8 +112,14 @@ export class Setting {
     this.settingEl.setAttribute('aria-label', name);
     return this;
   }
-  setDesc(desc: string): Setting { return this; }
-  setHeading(): Setting { return this; }
+  setDesc(desc: string): Setting {
+    this.settingEl.setAttribute('data-desc', desc);
+    return this;
+  }
+  setHeading(): Setting {
+    this.settingEl.setAttribute('data-heading', 'true');
+    return this;
+  }
   addDropdown(cb: any): Setting {
     const select = document.createElement('select');
     const api = {
@@ -196,7 +202,10 @@ export class Setting {
   addExtraButton(cb: any): Setting {
     const button = document.createElement('button');
     const api = {
-      setIcon: () => api,
+      setIcon: (icon?: string) => {
+        if (icon) button.setAttribute('data-icon', icon);
+        return api;
+      },
       setTooltip: (value: string) => { button.title = value; return api; },
       onClick: (fn: any) => { button.addEventListener('click', fn); return api; },
     };
