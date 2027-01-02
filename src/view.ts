@@ -95,12 +95,45 @@ function templateAccentHex(template: Template): string {
 
 export function absolutePathToFileUrl(raw: string): string | null {
   const winAbs = /^[a-zA-Z]:[\\/]/.test(raw);
-  const uncAbs = raw.startsWith('\\\\');
-  const posixAbs = raw.startsWith('/');
-  if (!winAbs && !uncAbs && !posixAbs) return null;
+  const posixAbs = /^\/(?![/\\])/.test(raw);
+  if (!winAbs && !posixAbs) return null;
   const slashed = raw.replace(/\\/g, '/');
   const encoded = encodeURI(slashed).replace(/#/g, '%23').replace(/\?/g, '%3F');
   return winAbs ? `file:///${encoded}` : `file://${encoded}`;
+}
+
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function isDisallowedLocalPath(raw: string): boolean {
+  const candidates = [raw, safeDecodeURIComponent(raw)];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    if (/^[/\\]/.test(candidate)) return true;
+    if (/^[a-zA-Z]:/.test(candidate)) return true;
+  }
+  return false;
+}
+
+function normalizeVaultPath(input: string, baseDir: string): string | null {
+  const slashed = input.replace(/\\/g, '/');
+  if (slashed.startsWith('/') || /^[a-zA-Z]:/.test(slashed)) return null;
+  const parts = baseDir ? baseDir.split('/').filter(Boolean) : [];
+  for (const segment of slashed.split('/')) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..') {
+      if (parts.length === 0) return null;
+      parts.pop();
+    } else {
+      parts.push(segment);
+    }
+  }
+  return parts.length > 0 ? parts.join('/') : null;
 }
 
 const FONT_OPTIONS = [
@@ -1808,7 +1841,8 @@ export class RedView extends ItemView {
   private async resolveAvatar(activeFile: TFile): Promise<string> {
     const raw = (this.getRenderSettings().user.avatar || '').trim();
     if (!raw) return '';
-    const resolved = this.resolveImageSource(raw, activeFile);
+    const resolved = this.resolveImageSource(raw, activeFile, { allowLocalFile: true });
+    if (!resolved) return '';
     const dims = await this.loadImageDimensions(resolved);
     return dims ? resolved : '';
   }
@@ -1817,6 +1851,7 @@ export class RedView extends ItemView {
     const raw = (rawPath || '').trim();
     if (!raw) return '';
     const resolved = this.resolveImageSource(raw, activeFile);
+    if (!resolved) return '';
     const dims = await this.loadImageDimensions(resolved);
     return dims ? resolved : '';
   }
@@ -1858,6 +1893,7 @@ export class RedView extends ItemView {
     activeFile: TFile
   ): Promise<SemanticBlock | null> {
     const resolvedSrc = this.resolveImageSource(block.content, activeFile);
+    if (!resolvedSrc) return null;
     const dimensions = await this.loadImageDimensions(resolvedSrc);
     if (!dimensions) return null;
 
@@ -1872,46 +1908,72 @@ export class RedView extends ItemView {
     };
   }
 
-  private resolveImageSource(src: string, activeFile: TFile): string {
+  private resolveImageSource(
+    src: string,
+    activeFile: TFile,
+    options?: { allowLocalFile?: boolean }
+  ): string {
     const raw = src.trim();
-    if (/^(https?:|data:|blob:|file:|app:)/i.test(raw)) return raw;
+    if (!raw) return '';
+    const allowLocalFile = options?.allowLocalFile === true;
 
-    const fileUrl = absolutePathToFileUrl(raw);
-    if (fileUrl) return fileUrl;
+    if (/^(https?:\/\/|app:\/\/|blob:)/i.test(raw)) return raw;
+    if (/^data:image\/(png|jpe?g|gif|webp|avif|bmp);/i.test(raw)) return raw;
+
+    if (/^file:/i.test(raw)) {
+      if (!allowLocalFile) return '';
+      return /^file:\/\/(\/|localhost\/)/i.test(raw) ? raw : '';
+    }
+
+    if (allowLocalFile) {
+      const fileUrl = absolutePathToFileUrl(raw);
+      if (fileUrl) return fileUrl;
+    }
+
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) return '';
+    if (isDisallowedLocalPath(raw)) return '';
 
     const vault = this.app?.vault;
     const metadataCache = this.app?.metadataCache;
+    const baseDir = activeFile.path.includes('/')
+      ? activeFile.path.slice(0, activeFile.path.lastIndexOf('/'))
+      : '';
 
-    const linkDest = metadataCache?.getFirstLinkpathDest?.(
-      decodeURIComponent(raw.replace(/\\/g, '/')),
-      activeFile.path
-    );
+    const decoded = safeDecodeURIComponent(raw);
+    const decodedFromRoot = normalizeVaultPath(decoded, '');
+    const decodedFromBase = baseDir ? normalizeVaultPath(decoded, baseDir) : null;
+    if (decodedFromRoot === null && decodedFromBase === null) return '';
+
+    const linkTarget = decoded.replace(/\\/g, '/').includes('..')
+      ? (decodedFromBase ?? decodedFromRoot!)
+      : decoded.replace(/\\/g, '/');
+    const linkDest = metadataCache?.getFirstLinkpathDest?.(linkTarget, activeFile.path);
     if (linkDest && vault?.getResourcePath) {
       return vault.getResourcePath(linkDest);
     }
 
-    const baseDir = activeFile.path.includes('/')
-      ? activeFile.path.slice(0, activeFile.path.lastIndexOf('/'))
-      : '';
-    const normalizedRaw = raw.replace(/\\/g, '/').replace(/^\.\/+/, '');
     const candidates = [
-      normalizedRaw,
-      decodeURIComponent(normalizedRaw),
-      baseDir ? `${baseDir}/${normalizedRaw}` : normalizedRaw,
-      baseDir ? `${baseDir}/${decodeURIComponent(normalizedRaw)}` : decodeURIComponent(normalizedRaw),
-    ];
+      normalizeVaultPath(raw, ''),
+      decodedFromRoot,
+      baseDir ? normalizeVaultPath(raw, baseDir) : null,
+      decodedFromBase,
+    ].filter((candidate): candidate is string => candidate !== null);
 
+    const seen = new Set<string>();
     for (const candidate of candidates) {
+      if (seen.has(candidate)) continue;
+      seen.add(candidate);
       const file = vault?.getAbstractFileByPath?.(candidate);
       if (file instanceof TFile && vault?.getResourcePath) {
         return vault.getResourcePath(file);
       }
     }
 
-    return raw;
+    return '';
   }
 
   private async loadImageDimensions(src: string): Promise<{ width: number; height: number } | null> {
+    if (!src) return null;
     const ImageCtor = (window as Window & { Image?: typeof Image }).Image;
     if (!ImageCtor) return null;
 
