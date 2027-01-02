@@ -680,20 +680,33 @@ export class RedView extends ItemView {
     const activeId = activePreset?.id;
 
     for (const preset of this.pluginSettings.brandPresets) {
+      const isActive = preset.id === activeId;
       const card = this.presetListEl.createDiv({
-        cls: `smart-red-preset-card${preset.id === activeId ? ' is-active' : ''}`,
+        cls: `smart-red-preset-card${isActive ? ' is-active' : ''}`,
         attr: {
           'data-preset-id': preset.id,
-          role: 'button',
-          tabindex: '0',
         },
       });
-      const dot = card.createSpan({ cls: 'smart-red-preset-card-dot' });
+      const mainBtn = card.createEl('button', {
+        cls: 'smart-red-preset-card-main',
+        attr: {
+          type: 'button',
+          'aria-pressed': isActive ? 'true' : 'false',
+        },
+      });
+      const dot = mainBtn.createSpan({
+        cls: 'smart-red-preset-card-dot',
+        attr: { 'aria-hidden': 'true' },
+      });
       dot.style.backgroundColor = getPresetAccentColor(preset);
 
-      const body = card.createDiv({ cls: 'smart-red-preset-card-body' });
-      body.createDiv({ cls: 'smart-red-preset-card-name', text: preset.name });
-      body.createDiv({ cls: 'smart-red-preset-card-recipe', text: formatPresetRecipe(preset) });
+      const body = mainBtn.createSpan({ cls: 'smart-red-preset-card-body' });
+      body.createSpan({ cls: 'smart-red-preset-card-name', text: preset.name });
+      body.createSpan({ cls: 'smart-red-preset-card-recipe', text: formatPresetRecipe(preset) });
+
+      mainBtn.addEventListener('click', () => {
+        void this.applyPreset(preset);
+      });
 
       const delBtn = card.createEl('button', {
         cls: 'smart-red-preset-card-del',
@@ -704,8 +717,8 @@ export class RedView extends ItemView {
           'aria-label': `删除 ${preset.name}`,
         },
       });
-      delBtn.addEventListener('click', (event: MouseEvent) => {
-        event.stopPropagation();
+      delBtn.addEventListener('click', () => {
+        const deletedIndex = this.pluginSettings.brandPresets.findIndex((item) => item.id === preset.id);
         this.pluginSettings = {
           ...this.pluginSettings,
           brandPresets: deleteBrandPreset(this.pluginSettings.brandPresets, preset.id),
@@ -720,20 +733,21 @@ export class RedView extends ItemView {
         void this.persistSettings().then(() => {
           this.renderPresetList();
           this.updatePresetButton();
+          if (this.presetPopoverEl && !this.presetPopoverEl.hidden) {
+            const remainingButtons = this.presetListEl?.querySelectorAll<HTMLButtonElement>(
+              '.smart-red-preset-card-main'
+            );
+            if (remainingButtons && remainingButtons.length > 0) {
+              const targetIndex =
+                deletedIndex >= 0
+                  ? Math.min(deletedIndex, remainingButtons.length - 1)
+                  : 0;
+              remainingButtons[targetIndex]?.focus();
+            } else {
+              this.presetInputEl?.focus();
+            }
+          }
         });
-      });
-
-      const apply = async () => {
-        await this.applyPreset(preset);
-      };
-      card.addEventListener('click', () => {
-        void apply();
-      });
-      card.addEventListener('keydown', (event: KeyboardEvent) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          void apply();
-        }
       });
     }
   }
