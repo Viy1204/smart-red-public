@@ -38,8 +38,8 @@ function* markdown(dir = ''): Generator<string> {
 function checkExamples(file: string, text: string) {
   for (const [, command] of text.matchAll(/(?:^[ \t]*(?:[-*>$] )?|`)((?:bun|npm|node|npx)\s+[^`\r\n]+)/gm)) {
     const cmd = command.trim();
-    const script = /^npm (?:run )?([\w:-]+)$/.exec(cmd);
-    if (script && (cmd.startsWith('npm run ') || cmd === 'npm test')) {
+    const script = /^(?:npm|bun) (?:run )?([\w:-]+)$/.exec(cmd);
+    if (script && (cmd.startsWith('npm run ') || cmd.startsWith('bun run ') || cmd === 'npm test')) {
       ok(Object.hasOwn(pkg.scripts, script[1]), file + ': ' + cmd);
     } else {
       ok([full, 'bun install --frozen-lockfile', 'npx skills add Viy1204/smart-red-public',

@@ -7,6 +7,7 @@
     "dev": "node esbuild.config.mjs",
     "build": "bun --no-env-file --no-install --preload ./src/__tests__/bun-preload.ts scripts/build-template-css.mjs && node esbuild.config.mjs production",
     "test": "bun --no-env-file --no-install test",
+    "typecheck": "tsc --noEmit",
     "preview:sidebar": "bun --no-env-file --no-install --preload ./src/__tests__/bun-preload.ts scripts/preview-sidebar.ts",
     "preview:sidebar:shot": "bun --no-env-file --no-install --preload ./src/__tests__/bun-preload.ts scripts/preview-sidebar.ts --screenshot"
   },
