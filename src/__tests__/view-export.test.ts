@@ -5,7 +5,10 @@ import { toSvg } from 'html-to-image';
 import { unzipSync } from 'fflate';
 import { RedView } from '../view';
 import { DEFAULT_SETTINGS } from '../settings';
-import { WorkspaceLeaf } from './obsidian-mock';
+import { ExportPageError } from '../export-pipeline';
+import { renderBlock } from '../templates/blocks';
+import { BlockType } from '../types';
+import { TFile, WorkspaceLeaf } from './obsidian-mock';
 
 const browserGlobals = [
   'Element', 'HTMLCanvasElement', 'HTMLVideoElement', 'HTMLIFrameElement',
@@ -164,4 +167,185 @@ describe('view exports', () => {
       expect(document.body.children.length).toBe(bodyChildCount);
     });
   }
+
+  test('image timeout preserves block with placeholder metadata, renders .image-block-error, and uses deterministic height', async () => {
+    const originalImage = (window as any).Image;
+    const originalSetTimeout = window.setTimeout;
+    class HangingImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_value: string) {}
+    }
+    (window as any).Image = HangingImage;
+    const timerSpy = spyOn(window, 'setTimeout').mockImplementation((fn: any, ms?: number) => {
+      if (ms === 1600) {
+        fn();
+        return 1 as any;
+      }
+      return originalSetTimeout(fn, ms);
+    });
+
+    try {
+      const blocks = await (view as any).prepareBlocksForRender(
+        [{ type: BlockType.Image, content: 'assets/slow-chart.png', metadata: { alt: '图表说明' } }],
+        new TFile('notes/demo.md', 'demo.md', 'md')
+      );
+
+      expect(blocks).toHaveLength(1);
+      expect(blocks[0].type).toBe(BlockType.Image);
+      expect(blocks[0].metadata.loadError).toBe('timeout');
+      expect(blocks[0].metadata.rawSrc).toBe('assets/slow-chart.png');
+
+      const html = renderBlock(blocks[0]);
+      expect(html).toContain('class="image-block-error"');
+      expect(html).toContain('data-load-error="timeout"');
+      expect(html).toContain('slow-chart.png');
+      expect(html).toContain('加载超时（&gt;1.6s）');
+      expect(html).not.toContain('<img ');
+
+      const measuredHeight = (view as any).measureImageBlockHeight(blocks[0], 900);
+      expect(measuredHeight).toBe(240 + 54 + 38);
+    } finally {
+      timerSpy.mockRestore();
+      (window as any).Image = originalImage;
+    }
+  });
+
+  test('cover and avatar image failures show non-blocking notices naming the unresolved source', async () => {
+    const originalImage = (window as any).Image;
+    class BrokenImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_value: string) {
+        queueMicrotask(() => this.onerror?.());
+      }
+    }
+    (window as any).Image = BrokenImage;
+    const noticeSpy = spyOn(view as any, 'showNotice').mockImplementation(() => {});
+
+    try {
+      (view as any).pluginSettings.user.avatar = 'missing-avatar.png';
+      const file = new TFile('notes/demo.md', 'demo.md', 'md');
+      expect(await (view as any).resolveAvatar(file)).toBe('');
+      expect(await (view as any).resolveCoverImage('missing-cover.jpg', file)).toBe('');
+
+      const notices = noticeSpy.mock.calls.map((call) => call[0]);
+      expect(notices.some((msg: string) => msg.includes('头像图片加载失败') && msg.includes('missing-avatar.png'))).toBe(true);
+      expect(notices.some((msg: string) => msg.includes('封面图片加载失败') && msg.includes('missing-cover.jpg'))).toBe(true);
+    } finally {
+      noticeSpy.mockRestore();
+      (window as any).Image = originalImage;
+    }
+  });
+
+  test('updateFilmstrip shows thumbnail warning badge and jump chip for pages with failed images', () => {
+    const dock = document.createElement('div');
+    (view as any).filmstripDockEl = dock;
+    (view as any).filmstripExpanded = true;
+    (view as any).currentPageIndex = 0;
+    (view as any).decisions = [
+      {
+        pageIndex: 0,
+        blocks: [{ type: BlockType.Paragraph, content: '第一页正常正文' }],
+        hasContinuation: true,
+        isOverflow: true,
+      },
+      {
+        pageIndex: 1,
+        blocks: [
+          {
+            type: BlockType.Image,
+            content: 'broken.png',
+            metadata: { loadError: 'load_error', rawSrc: 'broken.png' },
+          },
+        ],
+        hasContinuation: false,
+      },
+    ];
+    const renderSpy = spyOn(view as any, 'renderCurrentPage').mockImplementation(() => {});
+    try {
+      (view as any).updateFilmstrip();
+
+      const thumbs = dock.querySelectorAll('.smart-red-thumb-item');
+      expect(thumbs).toHaveLength(2);
+      expect(thumbs[0].querySelector('.smart-red-thumb-image-error-badge')).toBeNull();
+      expect(thumbs[1].classList.contains('is-image-error')).toBe(true);
+      expect(thumbs[1].querySelector('.smart-red-thumb-image-error-badge')).not.toBeNull();
+
+      const overflowChip = dock.querySelector('.smart-red-filmstrip-overflow');
+      const imgChip = dock.querySelector('.smart-red-filmstrip-image-error') as HTMLButtonElement | null;
+      expect(overflowChip).not.toBeNull();
+      expect(imgChip).not.toBeNull();
+      expect(imgChip?.textContent).toBe('第 2 页图片失败');
+
+      imgChip?.click();
+      expect((view as any).currentPageIndex).toBe(1);
+      expect(renderSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      renderSpy.mockRestore();
+    }
+  });
+
+  test('exportAllPages displays live per-page progress and clears status on completion', async () => {
+    const statusEl = document.createElement('div');
+    (view as any).exportStatusEl = statusEl;
+    (view as any).pluginSettings.cover.enabled = true;
+    const progressSnapshots: string[] = [];
+    const origSetProgress = (view as any).setExportProgress.bind(view);
+    const progressSpy = spyOn(view as any, 'setExportProgress').mockImplementation((action: any, msg: string) => {
+      progressSnapshots.push(msg);
+      origSetProgress(action, msg);
+    });
+
+    try {
+      await (view as any).exportAllPages();
+      expect(progressSnapshots.some((msg) => msg.includes('导出中 1/2（封面）'))).toBe(true);
+      expect(progressSnapshots.some((msg) => msg.includes('导出中 2/2（第 1 页）'))).toBe(true);
+      expect(statusEl.hidden).toBe(true);
+      expect((view as any).zipBtn.textContent).toBe('ZIP');
+    } finally {
+      progressSpy.mockRestore();
+    }
+  });
+
+  test('ExportPageError formats localized page label and reason, supports retry, and resets on clearExportStatus', async () => {
+    const statusEl = document.createElement('div');
+    (view as any).exportStatusEl = statusEl;
+    (view as any).pluginSettings.cover.enabled = true;
+    const noticeSpy = spyOn(view as any, 'showNotice').mockImplementation(() => {});
+
+    try {
+      render.mockRejectedValueOnce(
+        new ExportPageError(0, 'blank_png', 'Export failed for page 0: renderer returned a blank PNG')
+      );
+      await (view as any).exportCurrentPage();
+
+      expect(statusEl.hidden).toBe(false);
+      expect(statusEl.classList.contains('is-error')).toBe(true);
+      expect(statusEl.textContent).toContain('PNG 导出失败（封面）：生成的图片为空白');
+      expect(noticeSpy).toHaveBeenCalledWith('PNG 导出失败（封面）：生成的图片为空白');
+
+      const retryBtn = statusEl.querySelector('.smart-red-export-retry-btn') as HTMLButtonElement | null;
+      expect(retryBtn).not.toBeNull();
+      expect(download).not.toHaveBeenCalled();
+
+      await (view as any).retryLastExport();
+      expect(download).toHaveBeenCalledTimes(1);
+      expect(statusEl.hidden).toBe(true);
+
+      render.mockResolvedValueOnce(new Blob(['cover'], { type: 'image/png' }));
+      render.mockRejectedValueOnce(
+        new ExportPageError(1, 'empty_png', 'Export failed for page 1: renderer returned an empty PNG')
+      );
+      await (view as any).exportAllPages();
+      expect(statusEl.hidden).toBe(false);
+      expect(statusEl.textContent).toContain('ZIP 导出失败（第 1 页）：生成的 PNG 为空');
+
+      (view as any).clearExportStatus();
+      expect(statusEl.hidden).toBe(true);
+      expect((view as any).lastExportRetry).toBeNull();
+    } finally {
+      noticeSpy.mockRestore();
+    }
+  });
 });

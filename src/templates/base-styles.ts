@@ -139,6 +139,50 @@ hr {
   font-size: 22px;
   font-family: var(--caption);
 }
+.image-block-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 240px;
+  padding: 28px 32px;
+  border: 2px dashed rgba(217, 119, 6, 0.55);
+  border-radius: 12px;
+  background: rgba(217, 119, 6, 0.08);
+  text-align: center;
+}
+.image-block-error-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 119, 6, 0.42);
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+  font-family: var(--caption);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.image-block-error-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--heading);
+  font-family: var(--mono);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.image-block-error-reason {
+  color: var(--muted);
+  font-family: var(--caption);
+  font-size: 22px;
+  line-height: 1.35;
+}
 table {
   width: 100%;
   border-collapse: collapse;

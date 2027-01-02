@@ -18,7 +18,15 @@ import {
   computeHeaderReserve,
   footerReservePx,
 } from './template-renderer';
-import { ExportPipeline, coverFileName, pageFileName, sanitizeFileName } from './export-pipeline';
+import {
+  ExportPipeline,
+  ExportPageError,
+  coverFileName,
+  pageFileName,
+  sanitizeFileName,
+  type ExportErrorReason,
+  type ExportProgressEvent,
+} from './export-pipeline';
 import { copyPngBlobToClipboard, copyRichHtmlToClipboard } from './clipboard';
 import { getTemplate, templates } from './templates/gallery';
 import { stripInlineMarkdown } from './templates/utils';
@@ -76,7 +84,15 @@ const MIN_WECHAT_FONT_SIZE = 14;
 const MAX_WECHAT_FONT_SIZE = 18;
 const PAGE_SAFETY_PX = 0;
 const IMAGE_MAX_HEIGHT = 960;
+const IMAGE_ERROR_PLACEHOLDER_HEIGHT = 240;
 const IMAGE_LOAD_TIMEOUT_MS = 1600;
+
+export type ImageLoadErrorReason = 'timeout' | 'load_error' | 'invalid_dimensions';
+export type ImageDimensionsResult =
+  | { ok: true; width: number; height: number }
+  | { ok: false; reason: ImageLoadErrorReason };
+
+type ExportActionKind = 'copy' | 'png' | 'zip';
 const FLAGSHIP_TEMPLATE_IDS = ['swiss-gallery', 'chromatic-poster', 'ink-editorial'] as const;
 const COVER_LAYOUT_OPTIONS: Array<{ id: CoverLayout; label: string }> = [
   { id: 'classic', label: '经典居中' },
@@ -214,6 +230,16 @@ export class RedView extends ItemView {
   private prevBtn: HTMLButtonElement | null = null;
   private nextBtn: HTMLButtonElement | null = null;
   private wechatNotice: HTMLElement | null = null;
+  private exportStatusEl: HTMLElement | null = null;
+  private exportStatus: {
+    kind: 'progress' | 'error';
+    action: ExportActionKind;
+    message: string;
+  } | null = null;
+  private lastExportRetry: (() => Promise<void>) | null = null;
+  private exportInFlight = false;
+  private lastAvatarError: { raw: string; reason: ImageLoadErrorReason } | null = null;
+  private lastCoverImageError: { raw: string; reason: ImageLoadErrorReason } | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -400,6 +426,11 @@ export class RedView extends ItemView {
       }
     });
 
+    this.exportStatusEl = this.stageEl.createDiv({
+      cls: 'smart-red-export-status',
+      attr: { hidden: '', role: 'status', 'aria-live': 'polite' },
+    });
+
     this.previewContainer = this.stageEl.createDiv({
       cls: 'smart-red-preview-container',
     });
@@ -484,6 +515,7 @@ export class RedView extends ItemView {
     this.registerEvent(this.app.workspace.on('file-open', (file: TFile | null) => {
       if (this.isLocked) return;
       if (file && file.extension === 'md') {
+        if (!this.exportInFlight) this.clearExportStatus();
         this.refreshPreview();
       }
     }));
@@ -525,6 +557,7 @@ export class RedView extends ItemView {
     this.updateModeControls();
     this.renderPresetList();
     this.lastRenderKey = null;
+    if (!this.exportInFlight) this.clearExportStatus();
     if (!this.isLocked) {
       this.refreshPreview();
     }
@@ -1645,8 +1678,10 @@ export class RedView extends ItemView {
       }
     }
     if (activeFile && activeFile instanceof TFile && activeFile.extension === 'md') {
+      if (!this.exportInFlight) this.clearExportStatus();
       this.refreshPreview();
     } else {
+      if (!this.exportInFlight) this.clearExportStatus();
       this.showEmptyState('打开一篇 Markdown 笔记开始预览');
     }
   }
@@ -1716,6 +1751,10 @@ export class RedView extends ItemView {
       let template = getTemplate(active.template);
       const renderKey = `${currentFile.path}\0${JSON.stringify(this.pluginSettings)}\0${content}`;
       if (renderKey === this.lastRenderKey) return;
+
+      if (!this.exportInFlight) this.clearExportStatus();
+      this.lastAvatarError = null;
+      this.lastCoverImageError = null;
 
       await this.waitForFonts();
       this.resolvedAvatar = await this.resolveAvatar(currentFile);
@@ -1805,20 +1844,48 @@ export class RedView extends ItemView {
     }
   }
 
+  private formatImageLoadErrorReason(reason: ImageLoadErrorReason): string {
+    switch (reason) {
+      case 'timeout':
+        return '加载超时（>1.6s）';
+      case 'invalid_dimensions':
+        return '图片尺寸无效';
+      case 'load_error':
+      default:
+        return '图片加载失败';
+    }
+  }
+
+  private showNotice(message: string): void {
+    new Notice(message);
+  }
+
   private async resolveAvatar(activeFile: TFile): Promise<string> {
     const raw = (this.getRenderSettings().user.avatar || '').trim();
     if (!raw) return '';
     const resolved = this.resolveImageSource(raw, activeFile);
-    const dims = await this.loadImageDimensions(resolved);
-    return dims ? resolved : '';
+    const result = await this.loadImageDimensions(resolved);
+    if (!result.ok) {
+      this.lastAvatarError = { raw, reason: result.reason };
+      this.showNotice(`头像图片加载失败（${this.formatImageLoadErrorReason(result.reason)}）：${raw}`);
+      return '';
+    }
+    this.lastAvatarError = null;
+    return resolved;
   }
 
   private async resolveCoverImage(rawPath: string | undefined, activeFile: TFile): Promise<string> {
     const raw = (rawPath || '').trim();
     if (!raw) return '';
     const resolved = this.resolveImageSource(raw, activeFile);
-    const dims = await this.loadImageDimensions(resolved);
-    return dims ? resolved : '';
+    const result = await this.loadImageDimensions(resolved);
+    if (!result.ok) {
+      this.lastCoverImageError = { raw, reason: result.reason };
+      this.showNotice(`封面图片加载失败（${this.formatImageLoadErrorReason(result.reason)}）：${raw}`);
+      return '';
+    }
+    this.lastCoverImageError = null;
+    return resolved;
   }
 
   private getAvailableContentHeight(template: Template): number {
@@ -1844,30 +1911,39 @@ export class RedView extends ItemView {
     blocks: SemanticBlock[],
     activeFile: TFile
   ): Promise<SemanticBlock[]> {
-    const prepared = await Promise.all(
+    return Promise.all(
       blocks.map(async (block) => {
         if (block.type !== BlockType.Image) return block;
         return this.prepareImageBlock(block, activeFile);
       })
     );
-    return prepared.filter((block): block is SemanticBlock => block !== null);
   }
 
   private async prepareImageBlock(
     block: SemanticBlock,
     activeFile: TFile
-  ): Promise<SemanticBlock | null> {
+  ): Promise<SemanticBlock> {
     const resolvedSrc = this.resolveImageSource(block.content, activeFile);
-    const dimensions = await this.loadImageDimensions(resolvedSrc);
-    if (!dimensions) return null;
+    const result = await this.loadImageDimensions(resolvedSrc);
+    if (!result.ok) {
+      return {
+        ...block,
+        content: resolvedSrc,
+        metadata: {
+          ...block.metadata,
+          loadError: result.reason,
+          rawSrc: block.content,
+        },
+      };
+    }
 
     return {
       ...block,
       content: resolvedSrc,
       metadata: {
         ...block.metadata,
-        naturalWidth: dimensions.width,
-        naturalHeight: dimensions.height,
+        naturalWidth: result.width,
+        naturalHeight: result.height,
       },
     };
   }
@@ -1911,31 +1987,38 @@ export class RedView extends ItemView {
     return raw;
   }
 
-  private async loadImageDimensions(src: string): Promise<{ width: number; height: number } | null> {
+  private async loadImageDimensions(src: string): Promise<ImageDimensionsResult> {
     const ImageCtor = (window as Window & { Image?: typeof Image }).Image;
-    if (!ImageCtor) return null;
+    if (!ImageCtor || !src.trim()) {
+      return { ok: false, reason: 'load_error' };
+    }
 
     return new Promise((resolve) => {
       const img = new ImageCtor();
-      const timer = window.setTimeout(() => {
-        cleanup();
-        resolve(null);
-      }, IMAGE_LOAD_TIMEOUT_MS);
+      let timer = 0;
       const cleanup = () => {
         window.clearTimeout(timer);
         img.onload = null;
         img.onerror = null;
       };
+      timer = window.setTimeout(() => {
+        cleanup();
+        resolve({ ok: false, reason: 'timeout' });
+      }, IMAGE_LOAD_TIMEOUT_MS);
 
       img.onload = () => {
         const width = img.naturalWidth || img.width;
         const height = img.naturalHeight || img.height;
         cleanup();
-        resolve(width > 0 && height > 0 ? { width, height } : null);
+        resolve(
+          width > 0 && height > 0
+            ? { ok: true, width, height }
+            : { ok: false, reason: 'invalid_dimensions' }
+        );
       };
       img.onerror = () => {
         cleanup();
-        resolve(null);
+        resolve({ ok: false, reason: 'load_error' });
       };
       img.src = src;
     });
@@ -2134,6 +2217,10 @@ export class RedView extends ItemView {
   }
 
   private measureImageBlockHeight(block: SemanticBlock, contentWidth: number): number {
+    const captionReserve = block.metadata?.alt ? 38 : 0;
+    if (typeof block.metadata?.loadError === 'string' && block.metadata.loadError) {
+      return IMAGE_ERROR_PLACEHOLDER_HEIGHT + 54 + captionReserve;
+    }
     const naturalWidth = typeof block.metadata?.naturalWidth === 'number'
       ? block.metadata.naturalWidth
       : 0;
@@ -2143,7 +2230,6 @@ export class RedView extends ItemView {
     const imageHeight = naturalWidth > 0 && naturalHeight > 0
       ? Math.min(IMAGE_MAX_HEIGHT, Math.round((contentWidth / naturalWidth) * naturalHeight))
       : IMAGE_MAX_HEIGHT;
-    const captionReserve = block.metadata?.alt ? 38 : 0;
     return imageHeight + 54 + captionReserve;
   }
 
@@ -2295,6 +2381,15 @@ export class RedView extends ItemView {
     }
   }
 
+  private pageHasImageError(page: PageModel): boolean {
+    return (
+      page.kind === 'content' &&
+      page.decision.blocks.some(
+        (block) => block.type === BlockType.Image && typeof block.metadata?.loadError === 'string' && block.metadata.loadError.length > 0
+      )
+    );
+  }
+
   private updateFilmstrip(): void {
     if (!this.filmstripDockEl) return;
     this.filmstripDockEl.empty();
@@ -2307,6 +2402,7 @@ export class RedView extends ItemView {
     }
 
     const overflow = pages.findIndex((page) => page.kind === 'content' && page.decision.isOverflow);
+    const firstImageError = pages.findIndex((page) => this.pageHasImageError(page));
 
     if (this.filmstripExpanded) {
       const tokens = this.getResolvedTokens(active);
@@ -2320,8 +2416,9 @@ export class RedView extends ItemView {
 
       pages.forEach((page, index) => {
         const isOverflow = page.kind === 'content' && Boolean(page.decision.isOverflow);
+        const hasImageError = this.pageHasImageError(page);
         const item = track.createEl('button', {
-          cls: `smart-red-thumb-item${index === this.currentPageIndex ? ' is-active' : ''}${isOverflow ? ' is-overflow' : ''}`,
+          cls: `smart-red-thumb-item${index === this.currentPageIndex ? ' is-active' : ''}${isOverflow ? ' is-overflow' : ''}${hasImageError ? ' is-image-error' : ''}`,
           attr: { type: 'button', 'data-page-index': String(index) },
         });
         const card = item.createDiv({
@@ -2336,6 +2433,13 @@ export class RedView extends ItemView {
           cls: 'smart-red-thumb-snippet',
           text: cleanSnippet.slice(0, 36),
         });
+        if (hasImageError) {
+          card.createSpan({
+            cls: 'smart-red-thumb-image-error-badge',
+            text: '!',
+            attr: { title: '该页包含加载失败的图片', 'aria-label': '图片加载失败' },
+          });
+        }
         if (isOverflow) {
           card.createSpan({
             cls: 'smart-red-thumb-overflow-dot',
@@ -2378,7 +2482,7 @@ export class RedView extends ItemView {
       cls: 'smart-red-pill-dot',
       attr: { 'aria-hidden': 'true' },
     });
-    pillDot.hidden = overflow < 0;
+    pillDot.hidden = overflow < 0 && firstImageError < 0;
     pill.createSpan({
       cls: 'smart-red-pill-sep',
       text: '·',
@@ -2401,6 +2505,17 @@ export class RedView extends ItemView {
       });
       chip.addEventListener('click', () => {
         this.currentPageIndex = overflow;
+        this.renderCurrentPage();
+      });
+    }
+    if (firstImageError >= 0) {
+      const imgChip = pillRow.createEl('button', {
+        cls: 'smart-red-filmstrip-image-error',
+        text: `第 ${firstImageError + 1} 页图片失败`,
+        attr: { type: 'button', title: '点击跳转到图片加载失败页' },
+      });
+      imgChip.addEventListener('click', () => {
+        this.currentPageIndex = firstImageError;
         this.renderCurrentPage();
       });
     }
@@ -2470,6 +2585,16 @@ export class RedView extends ItemView {
     return exportRoot;
   }
 
+  private setButtonLabel(button: HTMLButtonElement | null, text: string): void {
+    if (!button) return;
+    const labelEl = button.querySelector('.smart-red-menu-item-title') as HTMLElement | null;
+    if (labelEl) {
+      labelEl.textContent = text;
+    } else {
+      button.textContent = text;
+    }
+  }
+
   private async withButtonState(
     button: HTMLButtonElement | null,
     loadingText: string,
@@ -2477,27 +2602,135 @@ export class RedView extends ItemView {
   ): Promise<void> {
     const labelEl = button?.querySelector('.smart-red-menu-item-title') as HTMLElement | null;
     const originalText = (labelEl ?? button)?.textContent ?? '';
+    this.exportInFlight = true;
     if (button) {
       button.disabled = true;
       button.addClass('is-loading');
-      if (labelEl) {
-        labelEl.textContent = loadingText;
-      } else {
-        button.textContent = loadingText;
-      }
+      this.setButtonLabel(button, loadingText);
     }
     try {
       await task();
     } finally {
+      this.exportInFlight = false;
       if (button) {
         button.disabled = false;
         button.removeClass('is-loading');
-        if (labelEl) {
-          labelEl.textContent = originalText;
-        } else {
-          button.textContent = originalText;
-        }
+        this.setButtonLabel(button, originalText);
       }
+    }
+  }
+
+  private formatExportPageLabel(pageIndex: number, hasCover: boolean): string {
+    if (pageIndex < 0) return 'ZIP 打包';
+    if (hasCover) {
+      return pageIndex === 0 ? '封面' : `第 ${pageIndex} 页`;
+    }
+    return `第 ${pageIndex + 1} 页`;
+  }
+
+  private formatExportErrorReason(reason: ExportErrorReason): string {
+    switch (reason) {
+      case 'renderer_null':
+        return '渲染器未能生成图片';
+      case 'empty_png':
+        return '生成的 PNG 为空';
+      case 'invalid_mime':
+        return '输出格式不是 PNG';
+      case 'blank_png':
+        return '生成的图片为空白';
+      case 'zip_failed':
+        return 'ZIP 打包失败';
+    }
+  }
+
+  private formatExportErrorMessage(
+    action: ExportActionKind,
+    err: unknown,
+    hasCover: boolean,
+    fallbackPageIndex: number
+  ): string {
+    const actionLabel =
+      action === 'copy' ? '复制失败' : action === 'zip' ? 'ZIP 导出失败' : 'PNG 导出失败';
+    if (err instanceof ExportPageError) {
+      const reasonText = this.formatExportErrorReason(err.reason);
+      if (err.reason === 'zip_failed') {
+        return `${actionLabel}：${reasonText}`;
+      }
+      const pageLabel = this.formatExportPageLabel(err.pageIndex, hasCover);
+      return `${actionLabel}（${pageLabel}）：${reasonText}`;
+    }
+    const pageLabel = this.formatExportPageLabel(fallbackPageIndex, hasCover);
+    const detail = err instanceof Error && err.message ? err.message : '未知错误';
+    return action === 'copy'
+      ? `${actionLabel}（${pageLabel}）：${detail}，可重试或改用 PNG 导出`
+      : `${actionLabel}（${pageLabel}）：${detail}`;
+  }
+
+  private setExportProgress(action: ExportActionKind, message: string): void {
+    this.exportStatus = { kind: 'progress', action, message };
+    this.lastExportRetry = null;
+    this.renderExportStatus();
+  }
+
+  private setExportError(
+    action: ExportActionKind,
+    message: string,
+    retry: () => Promise<void>
+  ): void {
+    this.exportStatus = { kind: 'error', action, message };
+    this.lastExportRetry = retry;
+    this.renderExportStatus();
+  }
+
+  private clearExportStatus(): void {
+    this.exportStatus = null;
+    this.lastExportRetry = null;
+    this.renderExportStatus();
+  }
+
+  private async retryLastExport(): Promise<void> {
+    if (this.exportInFlight || !this.lastExportRetry) return;
+    const retry = this.lastExportRetry;
+    await retry();
+  }
+
+  private renderExportStatus(): void {
+    if (!this.exportStatusEl) return;
+    this.exportStatusEl.empty();
+    if (!this.exportStatus) {
+      this.exportStatusEl.hidden = true;
+      this.exportStatusEl.removeClass('is-progress');
+      this.exportStatusEl.removeClass('is-error');
+      return;
+    }
+
+    this.exportStatusEl.hidden = false;
+    this.exportStatusEl.toggleClass('is-progress', this.exportStatus.kind === 'progress');
+    this.exportStatusEl.toggleClass('is-error', this.exportStatus.kind === 'error');
+    this.exportStatusEl.createSpan({
+      cls: 'smart-red-export-status-text',
+      text: this.exportStatus.message,
+      attr: { title: this.exportStatus.message },
+    });
+
+    if (this.exportStatus.kind === 'error') {
+      const actions = this.exportStatusEl.createDiv({ cls: 'smart-red-export-status-actions' });
+      if (this.lastExportRetry) {
+        const retryBtn = actions.createEl('button', {
+          cls: 'smart-red-export-retry-btn',
+          text: '重试',
+          attr: { type: 'button' },
+        });
+        retryBtn.addEventListener('click', () => {
+          void this.retryLastExport();
+        });
+      }
+      const dismissBtn = actions.createEl('button', {
+        cls: 'smart-red-export-dismiss-btn',
+        text: '×',
+        attr: { type: 'button', 'aria-label': '关闭提示', title: '关闭提示' },
+      });
+      dismissBtn.addEventListener('click', () => this.clearExportStatus());
     }
   }
 
@@ -2508,24 +2741,33 @@ export class RedView extends ItemView {
   }
 
   private async copyCurrentPage(): Promise<void> {
-    await this.withButtonState(this.copyBtn, 'Copying', async () => {
+    await this.withButtonState(this.copyBtn, '复制中', async () => {
+      const pages = this.getPages();
       const page = this.currentPage();
       if (!page) {
-        new Notice('没有可复制的页面');
+        this.showNotice('没有可复制的页面');
         return;
       }
+
+      const hasCover = pages[0]?.kind === 'cover';
+      const pageIndex = this.currentPageIndex;
+      const pageLabel = this.formatExportPageLabel(pageIndex, hasCover);
+      this.setExportProgress('copy', `复制中（${pageLabel}）...`);
 
       const template = getTemplate(this.getRenderSettings().template);
       const exportRoot = this.createExportRoot('smart-red-export-root', template.backgroundColor);
 
       try {
         const card = this.createExportCard(exportRoot, page, template);
-        const blob = await this.exporter.renderToBlob(card, this.currentPageIndex);
+        const blob = await this.exporter.renderToBlob(card, pageIndex);
         await copyPngBlobToClipboard(blob);
-        new Notice('已复制当前页图片');
+        this.clearExportStatus();
+        this.showNotice('已复制当前页图片');
       } catch (err) {
         console.error('Smart RED: copy failed', err);
-        new Notice('复制失败，可改用 PNG 导出。');
+        const message = this.formatExportErrorMessage('copy', err, hasCover, pageIndex);
+        this.setExportError('copy', message, () => this.copyCurrentPage());
+        this.showNotice(message);
       } finally {
         exportRoot.remove();
       }
@@ -2552,24 +2794,33 @@ export class RedView extends ItemView {
   }
 
   private async exportCurrentPage(): Promise<void> {
-    await this.withButtonState(this.pngBtn, 'Exporting', async () => {
+    await this.withButtonState(this.pngBtn, '导出中', async () => {
+      const pages = this.getPages();
       const page = this.currentPage();
       if (!page) {
-        new Notice('没有可导出的页面');
+        this.showNotice('没有可导出的页面');
         return;
       }
+
+      const hasCover = pages[0]?.kind === 'cover';
+      const pageIndex = this.currentPageIndex;
+      const pageLabel = this.formatExportPageLabel(pageIndex, hasCover);
+      this.setExportProgress('png', `导出中（${pageLabel}）...`);
 
       const template = getTemplate(this.getRenderSettings().template);
       const exportRoot = this.createExportRoot('smart-red-export-root', template.backgroundColor);
 
       try {
         const card = this.createExportCard(exportRoot, page, template);
-        const blob = await this.exporter.renderToBlob(card, this.currentPageIndex);
+        const blob = await this.exporter.renderToBlob(card, pageIndex);
         this.downloadBlob(blob, this.currentPageFileName(page));
-        new Notice('PNG 已导出');
+        this.clearExportStatus();
+        this.showNotice('PNG 已导出');
       } catch (err) {
         console.error('Smart RED: export failed', err);
-        new Notice('导出失败');
+        const message = this.formatExportErrorMessage('png', err, hasCover, pageIndex);
+        this.setExportError('png', message, () => this.exportCurrentPage());
+        this.showNotice(message);
       } finally {
         exportRoot.remove();
       }
@@ -2577,10 +2828,10 @@ export class RedView extends ItemView {
   }
 
   private async exportAllPages(): Promise<void> {
-    await this.withButtonState(this.zipBtn, 'Exporting', async () => {
+    await this.withButtonState(this.zipBtn, '导出中', async () => {
       const pages = this.getPages();
       if (pages.length === 0) {
-        new Notice('没有可导出的页面');
+        this.showNotice('没有可导出的页面');
         return;
       }
 
@@ -2590,13 +2841,34 @@ export class RedView extends ItemView {
 
       try {
         const containers = pages.map((page) => this.createExportCard(exportRoot, page, template));
+        const onProgress = (progress: ExportProgressEvent) => {
+          if (progress.stage === 'zipping') {
+            const label = `打包中 ${progress.total}/${progress.total}`;
+            this.setButtonLabel(this.zipBtn, label);
+            this.setExportProgress('zip', `${label}...`);
+            return;
+          }
+          const step = progress.stage === 'rendering' ? progress.pageIndex + 1 : progress.completed;
+          const label = `导出中 ${step}/${progress.total}`;
+          const pageLabel = this.formatExportPageLabel(progress.pageIndex, hasCover);
+          this.setButtonLabel(this.zipBtn, label);
+          this.setExportProgress('zip', `${label}（${pageLabel}）`);
+        };
 
-        const blob = await this.exporter.exportAllPages(containers, this.documentTitle, hasCover);
+        const blob = await this.exporter.exportAllPages(
+          containers,
+          this.documentTitle,
+          hasCover,
+          onProgress
+        );
         this.downloadBlob(blob, `${sanitizeFileName(this.documentTitle)}.zip`);
-        new Notice('ZIP 已导出');
+        this.clearExportStatus();
+        this.showNotice('ZIP 已导出');
       } catch (err) {
         console.error('Smart RED: export failed', err);
-        new Notice('导出失败');
+        const message = this.formatExportErrorMessage('zip', err, hasCover, 0);
+        this.setExportError('zip', message, () => this.exportAllPages());
+        this.showNotice(message);
       } finally {
         exportRoot.remove();
       }
