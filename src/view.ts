@@ -52,6 +52,12 @@ import {
   type BrandPreset,
 } from './presets';
 import { compileWeChatArticle, type WeChatCompileResult } from './wechat-compiler';
+import {
+  createPrismTokenizer,
+  getPrismInstance,
+  tokenizeCodeBlock,
+  type CodeTokenizer,
+} from './code-highlighter';
 import { WeChatInspectorModal } from './wechat-inspector-modal';
 
 import {
@@ -1727,6 +1733,9 @@ export class RedView extends ItemView {
       this.resolvedCoverImage = await this.resolveCoverImage(this.documentMeta.cover, currentFile);
       if (seq !== this.renderSeq) return;
       const rawBlocks = this.parser.parse(content, { softLineBreaks: active.softLineBreaks !== false });
+      const hasCodeBlocks = rawBlocks.some((block) => block.type === BlockType.CodeBlock);
+      const tokenizeCode = hasCodeBlocks ? createPrismTokenizer(await getPrismInstance()) : undefined;
+      if (seq !== this.renderSeq) return;
       this.documentTitle = this.extractDocumentTitle(rawBlocks, currentFile);
       const rawTitleBlock = rawBlocks.find((block) => block.type === BlockType.Heading && block.metadata?.level === 1 && block.content.trim());
       this.coverRawTitle = rawTitleBlock?.content.trim() || this.documentTitle;
@@ -1742,6 +1751,7 @@ export class RedView extends ItemView {
           }),
           options: active.wechat,
           resolvePreviewImageSrc: (rawSrc) => this.resolveImageSource(rawSrc, currentFile),
+          tokenizeCode,
         });
         this.decisions = [];
         this.currentPageIndex = 0;
@@ -1750,7 +1760,7 @@ export class RedView extends ItemView {
         return;
       }
       this.lastWeChatResult = null;
-      const blocks = await this.prepareBlocksForRender(rawBlocks, currentFile);
+      const blocks = await this.prepareBlocksForRender(rawBlocks, currentFile, tokenizeCode);
       if (blocks.length === 0) {
         this.showEmptyState('没有可渲染的内容');
         return;
@@ -1842,10 +1852,14 @@ export class RedView extends ItemView {
 
   private async prepareBlocksForRender(
     blocks: SemanticBlock[],
-    activeFile: TFile
+    activeFile: TFile,
+    tokenizeCode?: CodeTokenizer
   ): Promise<SemanticBlock[]> {
     const prepared = await Promise.all(
       blocks.map(async (block) => {
+        if (block.type === BlockType.CodeBlock) {
+          return tokenizeCodeBlock(block, tokenizeCode);
+        }
         if (block.type !== BlockType.Image) return block;
         return this.prepareImageBlock(block, activeFile);
       })

@@ -2,13 +2,19 @@ import { BlockType, FrontmatterMeta, SemanticBlock } from './types';
 import { deriveSemanticTokens, SemanticPaletteTokens, templateTone } from './palettes';
 import { Template } from './templates/types';
 import { escapeHtml, resolveCalloutMeta, stripInlineMarkdown } from './templates/blocks';
+import {
+  isHighlightedLines,
+  type CodeLineTokens,
+  type CodeTokenizer,
+  type SyntaxTokenRole,
+} from './code-highlighter';
 
 export type WeChatDividerMode = 'ignore' | 'hairline';
 export interface WeChatSettings { dividerMode: WeChatDividerMode; darkPreview: boolean; baseFontSize: number; appendReferences: boolean; }
 export interface WeChatReference { index: number; label: string; url: string; }
 export interface WeChatLocalImageNotice { rawSrc: string; fileName: string; alt: string; }
 export interface WeChatAuditReport { hasStyleTag: boolean; hasClassAttr: boolean; hasCssVar: boolean; hasUnsafeLocalSrc: boolean; dividerCount: number; references: WeChatReference[]; localImages: WeChatLocalImageNotice[]; codeSpaceProtectedCount: number; }
-export interface WeChatCompileInput { title: string; blocks: SemanticBlock[]; meta?: FrontmatterMeta; template: Template; tokens: SemanticPaletteTokens; options: WeChatSettings; resolvePreviewImageSrc?: (rawSrc: string) => string; }
+export interface WeChatCompileInput { title: string; blocks: SemanticBlock[]; meta?: FrontmatterMeta; template: Template; tokens: SemanticPaletteTokens; options: WeChatSettings; resolvePreviewImageSrc?: (rawSrc: string) => string; tokenizeCode?: CodeTokenizer; }
 export interface WeChatCompileResult { html: string; previewHtml: string; plainText: string; audit: WeChatAuditReport; }
 
 type RenderedPart = string | { html: string; preview: string };
@@ -71,13 +77,70 @@ export function compileWeChatArticle(input: WeChatCompileInput): WeChatCompileRe
     return value.replace(placeholderRe, (_m, index: string) => placeholders[Number(index)]);
   };
 
+  const tokenColorFor = (role: SyntaxTokenRole): string => {
+    switch (role) {
+      case 'keyword': return t.codeKeyword;
+      case 'string': return t.codeString;
+      case 'comment': return t.codeComment;
+      case 'number': return t.codeNumber;
+      case 'function': return t.codeFunction;
+      case 'operator': return t.codeOperator;
+    }
+  };
+
+  const renderWeChatCodeBlock = (block: SemanticBlock): string => {
+    const rawLang = typeof block.metadata?.language === 'string' ? block.metadata.language.trim() : '';
+    const showHeader = rawLang.length > 0 && rawLang.toLowerCase() !== 'text';
+    const rawLines = block.content.split('\n');
+    const pretokenized = isHighlightedLines(block.metadata?.highlightedLines, rawLines.length)
+      ? block.metadata?.highlightedLines
+      : null;
+    const tokenized = pretokenized ?? (input.tokenizeCode ? input.tokenizeCode(block.content, rawLang) : null);
+    const useTokens: CodeLineTokens[] | null = tokenized && tokenized.length === rawLines.length ? tokenized : null;
+
+    const lines = rawLines.map((rawLine, index) => {
+      const segments: CodeLineTokens = useTokens ? useTokens[index] : [{ text: rawLine }];
+      let atLineStart = true;
+      let prevEndedWithSpace = false;
+      return segments.map((segment) => {
+        const expanded = segment.text.replace(/\t/g, '    ');
+        let escaped = escapeHtml(expanded);
+        if (atLineStart) {
+          escaped = escaped.replace(/^ +/, (spaces) => {
+            if (trackMetrics) codeSpaceProtectedCount += spaces.length;
+            return '&nbsp;'.repeat(spaces.length);
+          });
+          if (expanded.trim().length > 0) atLineStart = false;
+        } else if (prevEndedWithSpace && /^ (?! )/.test(escaped)) {
+          if (trackMetrics) codeSpaceProtectedCount += 1;
+          escaped = '&nbsp;' + escaped.slice(1);
+        }
+        escaped = escaped.replace(/ {2,}/g, (spaces) => {
+          if (trackMetrics) codeSpaceProtectedCount += spaces.length;
+          return '&nbsp;'.repeat(spaces.length);
+        });
+        prevEndedWithSpace = expanded.endsWith(' ');
+        if (!segment.role) return escaped;
+        const color = tokenColorFor(segment.role);
+        const fontStyle = segment.role === 'comment' ? 'font-style:italic;' : '';
+        return `<span style="color:${color};${fontStyle}">${escaped}</span>`;
+      }).join('');
+    });
+
+    const headerHtml = showHeader
+      ? `<p style="margin:0;padding:8px 16px 6px 16px;font-family:Menlo,Monaco,Consolas,monospace;font-size:11px;line-height:1.2;letter-spacing:0.08em;text-transform:uppercase;color:${t.codeComment};background-color:${t.codeBg};border-bottom:1px solid ${t.hairline};border-radius:6px 6px 0 0;">${escapeHtml(rawLang.toUpperCase())}</p>`
+      : '';
+    const preRadius = showHeader ? '0 0 6px 6px' : '6px';
+    return `<section style="margin:16px 0;">${headerHtml}<pre style="margin:0;padding:14px 16px;overflow-x:auto;white-space:pre;font-family:Menlo,Monaco,Consolas,monospace;font-size:13px;line-height:1.6;background-color:${t.codeBg};color:${t.codeText};border-radius:${preRadius};"><code>${lines.join('<br />')}</code></pre></section>`;
+  };
+
   const render = (block: SemanticBlock): RenderedPart => {
     const content = block.content;
     switch (block.type) {
       case BlockType.Heading: { const level = Math.min(6, Math.max(1, Number(block.metadata?.level) || 2)); const size = fs + (level === 1 ? 7 : level === 2 ? 4 : level === 3 ? 2 : 1); const extra = level === 2 ? `border-left:3px solid ${t.accent};padding-left:10px;` : level === 3 ? `border-bottom:2px solid ${t.accentSoft};padding-bottom:4px;` : ''; return `<h${level} style="font-size:${size}px;line-height:1.4;color:${level === 1 ? t.h1 : level === 2 ? t.h2 : level === 3 ? t.h3 : headingColor};${extra}margin:20px 0 12px 0;">${inline(content)}</h${level}>`; }
       case BlockType.Paragraph: return `<p style="font-size:${fs}px;line-height:1.8;color:${bodyColor};margin:0 0 16px 0;letter-spacing:0.02em;">${inline(content).replace(/\n/g, '<br />')}</p>`;
       case BlockType.Blockquote: return `<section style="margin:16px 0;padding:14px 16px;border-left:3px solid ${t.accent};background-color:${t.surface};color:${t.muted};">${inline(content)}</section>`;
-      case BlockType.CodeBlock: { const lines = escapeHtml(content).replace(/\t/g, '    ').split('\n').map((line) => line.replace(/^ +/g, (spaces) => { if (trackMetrics) codeSpaceProtectedCount += spaces.length; return '&nbsp;'.repeat(spaces.length); }).replace(/ {2,}/g, (spaces) => { if (trackMetrics) codeSpaceProtectedCount += spaces.length; return '&nbsp;'.repeat(spaces.length); })); return `<section style="margin:16px 0;"><pre style="margin:0;padding:14px 16px;overflow-x:auto;white-space:pre;font-family:Menlo,Monaco,Consolas,monospace;font-size:13px;line-height:1.6;background-color:${t.codeBg};color:${t.codeText};border-radius:6px;"><code>${lines.join('<br />')}</code></pre></section>`; }
+      case BlockType.CodeBlock: return renderWeChatCodeBlock(block);
       case BlockType.List: { const ordered = /^\s*\d+\./m.test(content); const items = content.split('\n').filter(Boolean).map((item) => item.replace(/^\s*([-*+]\s+|\d+\.\s+)/, '')); return `<section style="margin:12px 0 16px 0;">${items.map((item, index) => `<p style="margin:0 0 6px 0;color:${bodyColor};line-height:1.75;"><span style="color:${t.accent};font-weight:700;">${ordered ? `${index + 1}.` : '•'}</span> ${inline(item)}</p>`).join('')}</section>`; }
       case BlockType.Table: { const rows = content.split('\n').filter((line) => !/^\s*\|?[\s:-]+\|[\s|:-]*$/.test(line)); const cells = (row: string) => row.split('|').filter(Boolean).map((cell) => cell.trim()); return `<section style="overflow-x:auto;margin:16px 0;"><table style="width:100%;border-collapse:collapse;"><thead><tr>${(cells(rows[0] || '')).map((cell) => `<th style="border:1px solid ${t.rule};padding:8px;text-align:left;background-color:${t.surface};color:${headingColor};font-weight:700;">${inline(cell)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map((row) => `<tr>${cells(row).map((cell) => `<td style="border:1px solid ${t.rule};padding:8px;color:${bodyColor};">${inline(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`; }
       case BlockType.HorizontalRule: if (trackMetrics) dividerCount += 1; return input.options.dividerMode === 'hairline' ? `<section style="border-top:1px solid ${t.rule};margin:24px 0;height:0;font-size:0;line-height:0;">&nbsp;</section>` : '';

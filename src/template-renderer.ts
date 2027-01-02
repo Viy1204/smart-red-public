@@ -8,7 +8,12 @@ import type {
 } from "./templates/types";
 import { fitCoverTitle, resolveCoverLayout } from "./templates/cover";
 import { scaledHeadingSizes } from "./typography";
-import { deriveSemanticTokens, ensureContrast, resolveTemplateSemanticTokens } from "./palettes";
+import {
+  deriveCodeSyntaxTokens,
+  deriveSemanticTokens,
+  ensureContrast,
+  resolveTemplateSemanticTokens,
+} from "./palettes";
 import { isQuoteCardPage } from "./templates/blocks";
 
 export function cardColorProperties(tokens: ReturnType<typeof deriveSemanticTokens>) {
@@ -35,6 +40,12 @@ export function cardColorProperties(tokens: ReturnType<typeof deriveSemanticToke
     "--hairline": tokens.hairline,
     "--code-bg": tokens.codeBg,
     "--code": tokens.codeText,
+    "--code-keyword": tokens.codeKeyword,
+    "--code-string": tokens.codeString,
+    "--code-comment": tokens.codeComment,
+    "--code-number": tokens.codeNumber,
+    "--code-function": tokens.codeFunction,
+    "--code-operator": tokens.codeOperator,
   };
 }
 
@@ -189,6 +200,25 @@ export class TemplateRenderer {
     if (tokens) {
       cardEl.setCssStyles({ backgroundColor: tokens.paper });
       cardEl.setCssProps(cardColorProperties(tokens));
+    } else {
+      const codeBgMatch = template.styles.match(/--code-bg\s*:\s*(#[0-9a-fA-F]{6})/);
+      const codeTextMatch = template.styles.match(/--code\s*:\s*(#[0-9a-fA-F]{6})/);
+      const accentMatch = template.styles.match(/--accent\s*:\s*(#[0-9a-fA-F]{6})/);
+      if (codeBgMatch && codeTextMatch) {
+        const syntax = deriveCodeSyntaxTokens(
+          codeBgMatch[1],
+          codeTextMatch[1],
+          theme?.accentColor || accentMatch?.[1] || codeTextMatch[1]
+        );
+        cardEl.setCssProps({
+          "--code-keyword": syntax.codeKeyword,
+          "--code-string": syntax.codeString,
+          "--code-comment": syntax.codeComment,
+          "--code-number": syntax.codeNumber,
+          "--code-function": syntax.codeFunction,
+          "--code-operator": syntax.codeOperator,
+        });
+      }
     }
     if (typeof theme?.spacing === "number" && theme.spacing > 0) {
       cardEl.setCssProps({ "--para-gap": `${theme.spacing}px` });

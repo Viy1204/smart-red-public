@@ -228,6 +228,10 @@ export function sanitizeHTMLToDom(html: string): DocumentFragment {
   return range.createContextualFragment(html);
 }
 
+export async function loadPrism(): Promise<any> {
+  return null;
+}
+
 export class App {
   vault: any;
   workspace: any;

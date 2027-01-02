@@ -247,6 +247,10 @@ function trySplitCodeBlock(
     ? block.metadata.startLineNumber
     : 1;
   const isContinuation = block.metadata?.isCodeContinuation === true;
+  const rawHighlighted = block.metadata?.highlightedLines;
+  const highlightedLines = Array.isArray(rawHighlighted) && rawHighlighted.length === codeLines.length
+    ? rawHighlighted
+    : null;
 
   const firstPart = (k: number): SemanticBlock => ({
     ...block,
@@ -257,6 +261,7 @@ function trySplitCodeBlock(
       continuationMarker: isContinuation ? "↩ continued" : undefined,
       startLineNumber,
       endLineNumber: startLineNumber + k - 1,
+      ...(highlightedLines ? { highlightedLines: highlightedLines.slice(0, k) } : {}),
     },
   });
 
@@ -273,6 +278,7 @@ function trySplitCodeBlock(
       isCodeContinuation: true,
       continuationMarker: "↩ continued",
       startLineNumber: startLineNumber + best,
+      ...(highlightedLines ? { highlightedLines: highlightedLines.slice(best) } : {}),
     },
   };
   return { first: firstPart(best), second };
