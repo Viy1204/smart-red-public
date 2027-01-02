@@ -1,5 +1,5 @@
-import type { SemanticBlock } from "../types";
-import type { PaginationDecision } from "../pagination-engine";
+import type { SemanticBlock } from '../types';
+import type { PaginationDecision } from '../pagination-engine';
 import type {
   CoverRenderContext,
   Template,
@@ -8,22 +8,30 @@ import type {
   TemplatePaletteMode,
   TemplateRenderContext,
   TemplateTypographyMode,
-} from "./types";
+} from './types';
 import {
   layoutArticleCard,
   layoutTitleCover,
   type ChromeTopRenderer,
   type TemplateId,
-} from "./utils";
-import { HEADER_RESERVE_BASE_PX, FOOTER_CONTENT_RESERVE_PX } from "../template-renderer";
-import { BASE_STYLES } from "./base-styles";
+} from './utils';
+import {
+  HEADER_RESERVE_BASE_PX,
+  FOOTER_CONTENT_RESERVE_PX,
+} from '../template-renderer';
+import { BASE_STYLES } from './base-styles';
 import {
   swissGalleryTemplate,
   chromaticPosterTemplate,
   inkEditorialTemplate,
-} from "./presets/flagship";
+} from './presets/flagship';
 
-export { BASE_STYLES, swissGalleryTemplate, chromaticPosterTemplate, inkEditorialTemplate };
+export {
+  BASE_STYLES,
+  swissGalleryTemplate,
+  chromaticPosterTemplate,
+  inkEditorialTemplate,
+};
 
 const SYSTEM_SANS = `-apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
 const SYSTEM_SERIF = `"Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif`;
@@ -84,7 +92,7 @@ ${BASE_STYLES}
   position: absolute;
   pointer-events: none;
 }
-${config.extras || ""}
+${config.extras || ''}
 `;
 
   return {
@@ -106,9 +114,16 @@ ${config.extras || ""}
       el: HTMLElement,
       blocks: SemanticBlock[],
       page: PaginationDecision,
-      context?: TemplateRenderContext
+      context?: TemplateRenderContext,
     ): void {
-      layoutArticleCard(el, blocks, page, config.chrome, context, config.chromeTop);
+      layoutArticleCard(
+        el,
+        blocks,
+        page,
+        config.chrome,
+        context,
+        config.chromeTop,
+      );
     },
     layoutCover(el: HTMLElement, context: CoverRenderContext): void {
       layoutTitleCover(el, context);
@@ -117,19 +132,19 @@ ${config.extras || ""}
 }
 
 export const editorialTemplate = makeTemplate({
-  name: "editorial",
-  displayName: "编辑纸",
-  description: "温暖纸张与细网格，适合深度长文。",
-  category: "editorial",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-editorial-card",
+  name: 'editorial',
+  displayName: '编辑纸',
+  description: '温暖纸张与细网格，适合深度长文。',
+  category: 'editorial',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-editorial-card',
   padding: 78,
   baseFontSize: 31,
   lineHeightRatio: 1.72,
-  backgroundColor: "#F7F1E6",
-  chrome: { eyebrow: "Field notes", volume: "Smart RED" },
+  backgroundColor: '#F7F1E6',
+  chrome: { eyebrow: 'Field notes', volume: 'Smart RED' },
   vars: `
     --paper: #f7f1e6;
     --heading: #211d18;
@@ -187,19 +202,19 @@ export const editorialTemplate = makeTemplate({
 });
 
 export const monochromeTemplate = makeTemplate({
-  name: "monochrome",
-  displayName: "黑白报告",
-  description: "黑白研究报告，信息密度高。",
-  category: "brief",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-monochrome-card",
+  name: 'monochrome',
+  displayName: '黑白报告',
+  description: '黑白研究报告，信息密度高。',
+  category: 'brief',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-monochrome-card',
   padding: 74,
   baseFontSize: 30,
   lineHeightRatio: 1.68,
-  backgroundColor: "#F7F3E9",
-  chrome: { eyebrow: "Ivory ledger", volume: "Research card" },
+  backgroundColor: '#F7F3E9',
+  chrome: { eyebrow: 'Ivory ledger', volume: 'Research card' },
   vars: `
     --paper: #f7f3e9;
     --heading: #111111;
@@ -244,19 +259,19 @@ export const monochromeTemplate = makeTemplate({
 });
 
 export const neoGridTemplate = makeTemplate({
-  name: "neo-grid",
-  displayName: "新网格",
-  description: "设计网格与荧光高亮，适合结构化观点。",
-  category: "brief",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "poster",
-  className: "sr-neo-grid-card",
+  name: 'neo-grid',
+  displayName: '新网格',
+  description: '设计网格与荧光高亮，适合结构化观点。',
+  category: 'brief',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'poster',
+  className: 'sr-neo-grid-card',
   padding: 64,
   baseFontSize: 29,
   lineHeightRatio: 1.62,
-  backgroundColor: "#F8F5E8",
-  chrome: { eyebrow: "Signal / grid", volume: "XHS layout" },
+  backgroundColor: '#F8F5E8',
+  chrome: { eyebrow: 'Signal / grid', volume: 'XHS layout' },
   vars: `
     --paper: #f8f5e8;
     --heading: #101010;
@@ -307,19 +322,19 @@ export const neoGridTemplate = makeTemplate({
 });
 
 export const warmZineTemplate = makeTemplate({
-  name: "warm-zine",
-  displayName: "暖调小志",
-  description: "手作小志质感，适合个人叙事。",
-  category: "editorial",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-warm-zine-card",
+  name: 'warm-zine',
+  displayName: '暖调小志',
+  description: '手作小志质感，适合个人叙事。',
+  category: 'editorial',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-warm-zine-card',
   padding: 72,
   baseFontSize: 31,
   lineHeightRatio: 1.7,
-  backgroundColor: "#F2D982",
-  chrome: { eyebrow: "Pinned essay", volume: "Smart RED" },
+  backgroundColor: '#F2D982',
+  chrome: { eyebrow: 'Pinned essay', volume: 'Smart RED' },
   vars: `
     --paper: #f2d982;
     --heading: #18372f;
@@ -374,19 +389,19 @@ export const warmZineTemplate = makeTemplate({
 });
 
 export const noirMagazineTemplate = makeTemplate({
-  name: "noir-magazine",
-  displayName: "深夜杂志",
-  description: "深色杂志版式，适合夜间与强情绪内容。",
-  category: "magazine",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "poster",
-  className: "sr-noir-card",
+  name: 'noir-magazine',
+  displayName: '深夜杂志',
+  description: '深色杂志版式，适合夜间与强情绪内容。',
+  category: 'magazine',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'poster',
+  className: 'sr-noir-card',
   padding: 76,
   baseFontSize: 30,
   lineHeightRatio: 1.68,
-  backgroundColor: "#10100F",
-  chrome: { eyebrow: "After hours", volume: "Noir issue" },
+  backgroundColor: '#10100F',
+  chrome: { eyebrow: 'After hours', volume: 'Noir issue' },
   vars: `
     --paper: #10100f;
     --heading: #fff3df;
@@ -438,19 +453,19 @@ export const noirMagazineTemplate = makeTemplate({
 });
 
 export const ivoryEssayTemplate = makeTemplate({
-  name: "ivory-essay",
-  displayName: "象牙随笔",
-  description: "象牙纸面，适合长篇阅读。",
-  category: "editorial",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-ivory-essay-card",
+  name: 'ivory-essay',
+  displayName: '象牙随笔',
+  description: '象牙纸面，适合长篇阅读。',
+  category: 'editorial',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-ivory-essay-card',
   padding: 76,
   baseFontSize: 31,
   lineHeightRatio: 1.7,
-  backgroundColor: "#FBF7EE",
-  chrome: { eyebrow: "Longform", volume: "Smart RED" },
+  backgroundColor: '#FBF7EE',
+  chrome: { eyebrow: 'Longform', volume: 'Smart RED' },
   vars: `
     --paper: #fbf7ee;
     --heading: #24211c;
@@ -495,19 +510,19 @@ export const ivoryEssayTemplate = makeTemplate({
 });
 
 export const redLedgerTemplate = makeTemplate({
-  name: "red-ledger",
-  displayName: "红册",
-  description: "红色账本感，适合清单与复盘。",
-  category: "brief",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-red-ledger-card",
+  name: 'red-ledger',
+  displayName: '红册',
+  description: '红色账本感，适合清单与复盘。',
+  category: 'brief',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-red-ledger-card',
   padding: 70,
   baseFontSize: 30,
   lineHeightRatio: 1.66,
-  backgroundColor: "#F8EEE8",
-  chrome: { eyebrow: "Ledger", volume: "Smart RED" },
+  backgroundColor: '#F8EEE8',
+  chrome: { eyebrow: 'Ledger', volume: 'Smart RED' },
   vars: `
     --paper: #f8eee8;
     --heading: #371b17;
@@ -549,19 +564,19 @@ export const redLedgerTemplate = makeTemplate({
 });
 
 export const slateJournalTemplate = makeTemplate({
-  name: "slate-journal",
-  displayName: "石板手记",
-  description: "石板灰手记，冷静克制。",
-  category: "editorial",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-slate-journal-card",
+  name: 'slate-journal',
+  displayName: '石板手记',
+  description: '石板灰手记，冷静克制。',
+  category: 'editorial',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-slate-journal-card',
   padding: 72,
   baseFontSize: 30,
   lineHeightRatio: 1.68,
-  backgroundColor: "#E9ECE8",
-  chrome: { eyebrow: "Journal", volume: "Smart RED" },
+  backgroundColor: '#E9ECE8',
+  chrome: { eyebrow: 'Journal', volume: 'Smart RED' },
   vars: `
     --paper: #e9ece8;
     --heading: #1d2628;
@@ -601,19 +616,19 @@ export const slateJournalTemplate = makeTemplate({
 });
 
 export const pearlMagazineTemplate = makeTemplate({
-  name: "pearl-magazine",
-  displayName: "珍珠杂志",
-  description: "珍珠白杂志，轻盈精致。",
-  category: "magazine",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-pearl-magazine-card",
+  name: 'pearl-magazine',
+  displayName: '珍珠杂志',
+  description: '珍珠白杂志，轻盈精致。',
+  category: 'magazine',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-pearl-magazine-card',
   padding: 76,
   baseFontSize: 31,
   lineHeightRatio: 1.7,
-  backgroundColor: "#F6F3EF",
-  chrome: { eyebrow: "Magazine", volume: "Smart RED" },
+  backgroundColor: '#F6F3EF',
+  chrome: { eyebrow: 'Magazine', volume: 'Smart RED' },
   vars: `
     --paper: #f6f3ef;
     --heading: #222225;
@@ -656,19 +671,19 @@ export const pearlMagazineTemplate = makeTemplate({
 });
 
 export const inkReportTemplate = makeTemplate({
-  name: "ink-report",
-  displayName: "墨色报告",
-  description: "墨色报告，正式克制。",
-  category: "brief",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-ink-report-card",
+  name: 'ink-report',
+  displayName: '墨色报告',
+  description: '墨色报告，正式克制。',
+  category: 'brief',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-ink-report-card',
   padding: 72,
   baseFontSize: 30,
   lineHeightRatio: 1.68,
-  backgroundColor: "#F4F1EA",
-  chrome: { eyebrow: "Report", volume: "Smart RED" },
+  backgroundColor: '#F4F1EA',
+  chrome: { eyebrow: 'Report', volume: 'Smart RED' },
   vars: `
     --paper: #f4f1ea;
     --heading: #171717;
@@ -715,19 +730,19 @@ export const inkReportTemplate = makeTemplate({
 // --- Brand-inspired templates (palettes/type from awesome-design-md) ---
 
 export const claudeTemplate = makeTemplate({
-  name: "claude",
-  displayName: "Claude · 暖奶油",
-  description: "奶油纸面、衬线标题与珊瑚色强调。",
-  category: "brand",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-claude-card",
+  name: 'claude',
+  displayName: 'Claude · 暖奶油',
+  description: '奶油纸面、衬线标题与珊瑚色强调。',
+  category: 'brand',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-claude-card',
   padding: 78,
   baseFontSize: 31,
   lineHeightRatio: 1.72,
-  backgroundColor: "#FAF9F5",
-  chrome: { eyebrow: "Anthropic", volume: "Claude" },
+  backgroundColor: '#FAF9F5',
+  chrome: { eyebrow: 'Anthropic', volume: 'Claude' },
   vars: `
     --paper: #faf9f5;
     --heading: #141413;
@@ -781,19 +796,19 @@ export const claudeTemplate = makeTemplate({
 });
 
 export const minimaxTemplate = makeTemplate({
-  name: "minimax",
-  displayName: "MiniMax · 极简",
-  description: "纯白近黑，角落多彩渐变。",
-  category: "brand",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "poster",
-  className: "sr-minimax-card",
+  name: 'minimax',
+  displayName: 'MiniMax · 极简',
+  description: '纯白近黑，角落多彩渐变。',
+  category: 'brand',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'poster',
+  className: 'sr-minimax-card',
   padding: 74,
   baseFontSize: 30,
   lineHeightRatio: 1.66,
-  backgroundColor: "#FFFFFF",
-  chrome: { eyebrow: "MiniMax", volume: "Intelligence" },
+  backgroundColor: '#FFFFFF',
+  chrome: { eyebrow: 'MiniMax', volume: 'Intelligence' },
   vars: `
     --paper: #ffffff;
     --heading: #0a0a0a;
@@ -838,19 +853,19 @@ export const minimaxTemplate = makeTemplate({
 });
 
 export const xaiTemplate = makeTemplate({
-  name: "xai",
-  displayName: "xAI · 暮色",
-  description: "近黑画布、日落渐变与等宽标题。",
-  category: "brand",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "poster",
-  className: "sr-xai-card",
+  name: 'xai',
+  displayName: 'xAI · 暮色',
+  description: '近黑画布、日落渐变与等宽标题。',
+  category: 'brand',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'poster',
+  className: 'sr-xai-card',
   padding: 76,
   baseFontSize: 30,
   lineHeightRatio: 1.66,
-  backgroundColor: "#0A0A0A",
-  chrome: { eyebrow: "xAI", volume: "Frontier" },
+  backgroundColor: '#0A0A0A',
+  chrome: { eyebrow: 'xAI', volume: 'Frontier' },
   vars: `
     --paper: #0a0a0a;
     --heading: #ffffff;
@@ -892,19 +907,19 @@ export const xaiTemplate = makeTemplate({
 });
 
 export const lovableTemplate = makeTemplate({
-  name: "lovable",
-  displayName: "Lovable · 暖纸",
-  description: "暖羊皮纸与圆润人文字体。",
-  category: "brand",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-lovable-card",
+  name: 'lovable',
+  displayName: 'Lovable · 暖纸',
+  description: '暖羊皮纸与圆润人文字体。',
+  category: 'brand',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-lovable-card',
   padding: 80,
   baseFontSize: 31,
   lineHeightRatio: 1.74,
-  backgroundColor: "#F7F4ED",
-  chrome: { eyebrow: "Lovable", volume: "Build" },
+  backgroundColor: '#F7F4ED',
+  chrome: { eyebrow: 'Lovable', volume: 'Build' },
   vars: `
     --paper: #f7f4ed;
     --heading: #1c1c1c;
@@ -959,19 +974,19 @@ export const lovableTemplate = makeTemplate({
 });
 
 export const notionTemplate = makeTemplate({
-  name: "notion",
-  displayName: "Notion · 三色",
-  description: "三色柔和标题块与灰色提示框。",
-  category: "brand",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-notion-card",
+  name: 'notion',
+  displayName: 'Notion · 三色',
+  description: '三色柔和标题块与灰色提示框。',
+  category: 'brand',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-notion-card',
   padding: 74,
   baseFontSize: 30,
   lineHeightRatio: 1.7,
-  backgroundColor: "#FFFFFF",
-  chrome: { eyebrow: "Notion", volume: "Workspace" },
+  backgroundColor: '#FFFFFF',
+  chrome: { eyebrow: 'Notion', volume: 'Workspace' },
   vars: `
     --paper: #ffffff;
     --heading: #1a1a1a;
@@ -1063,19 +1078,19 @@ export const notionTemplate = makeTemplate({
 });
 
 export const figmaTemplate = makeTemplate({
-  name: "figma",
-  displayName: "Figma · 霓虹",
-  description: "黑白编辑器与霓虹高亮标题。",
-  category: "brand",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "poster",
-  className: "sr-figma-card",
+  name: 'figma',
+  displayName: 'Figma · 霓虹',
+  description: '黑白编辑器与霓虹高亮标题。',
+  category: 'brand',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'poster',
+  className: 'sr-figma-card',
   padding: 72,
   baseFontSize: 30,
   lineHeightRatio: 1.64,
-  backgroundColor: "#FFFFFF",
-  chrome: { eyebrow: "Figma", volume: "Design" },
+  backgroundColor: '#FFFFFF',
+  chrome: { eyebrow: 'Figma', volume: 'Design' },
   vars: `
     --paper: #ffffff;
     --heading: #000000;
@@ -1136,19 +1151,19 @@ export const figmaTemplate = makeTemplate({
 });
 
 export const appleTemplate = makeTemplate({
-  name: "apple",
-  displayName: "Apple · 留白",
-  description: "超大紧排标题与充足留白。",
-  category: "brand",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-apple-card",
+  name: 'apple',
+  displayName: 'Apple · 留白',
+  description: '超大紧排标题与充足留白。',
+  category: 'brand',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-apple-card',
   padding: 88,
   baseFontSize: 32,
   lineHeightRatio: 1.7,
-  backgroundColor: "#FFFFFF",
-  chrome: { eyebrow: "Apple", volume: "Newsroom" },
+  backgroundColor: '#FFFFFF',
+  chrome: { eyebrow: 'Apple', volume: 'Newsroom' },
   vars: `
     --paper: #ffffff;
     --heading: #1d1d1f;
@@ -1198,19 +1213,19 @@ export const appleTemplate = makeTemplate({
 });
 
 export const theVergeTemplate = makeTemplate({
-  name: "the-verge",
-  displayName: "The Verge · 酸绿",
-  description: "近黑底色、酸薄荷与紫外强调。",
-  category: "brand",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "poster",
-  className: "sr-the-verge-card",
+  name: 'the-verge',
+  displayName: 'The Verge · 酸绿',
+  description: '近黑底色、酸薄荷与紫外强调。',
+  category: 'brand',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'poster',
+  className: 'sr-the-verge-card',
   padding: 74,
   baseFontSize: 30,
   lineHeightRatio: 1.62,
-  backgroundColor: "#131313",
-  chrome: { eyebrow: "The Verge", volume: "StoryStream" },
+  backgroundColor: '#131313',
+  chrome: { eyebrow: 'The Verge', volume: 'StoryStream' },
   vars: `
     --paper: #131313;
     --heading: #ffffff;
@@ -1256,19 +1271,19 @@ export const theVergeTemplate = makeTemplate({
 });
 
 export const wiredTemplate = makeTemplate({
-  name: "wired",
-  displayName: "Wired · 黑白",
-  description: "黑白杂志、高瘦衬线刊头与首字下沉。",
-  category: "brand",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "split",
-  className: "sr-wired-card",
+  name: 'wired',
+  displayName: 'Wired · 黑白',
+  description: '黑白杂志、高瘦衬线刊头与首字下沉。',
+  category: 'brand',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'split',
+  className: 'sr-wired-card',
   padding: 76,
   baseFontSize: 31,
   lineHeightRatio: 1.74,
-  backgroundColor: "#FFFFFF",
-  chrome: { eyebrow: "Wired", volume: "连线" },
+  backgroundColor: '#FFFFFF',
+  chrome: { eyebrow: 'Wired', volume: '连线' },
   vars: `
     --paper: #ffffff;
     --heading: #000000;
@@ -1327,19 +1342,19 @@ export const wiredTemplate = makeTemplate({
 
 // Warm Sun adapts the warm theme from note-to-red.
 export const warmSunTemplate = makeTemplate({
-  name: "warm-sun",
-  displayName: "暖阳文艺",
-  description: "暖阳纸色，适合温和的随笔。",
-  category: "editorial",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-warm-sun-card",
+  name: 'warm-sun',
+  displayName: '暖阳文艺',
+  description: '暖阳纸色，适合温和的随笔。',
+  category: 'editorial',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-warm-sun-card',
   padding: 78,
   baseFontSize: 31,
   lineHeightRatio: 1.75,
-  backgroundColor: "#FFFAF5",
-  chrome: { eyebrow: "暖阳手记", volume: "Smart RED" },
+  backgroundColor: '#FFFAF5',
+  chrome: { eyebrow: '暖阳手记', volume: 'Smart RED' },
   vars: `
     --paper: #fffaf5;
     --heading: #8b4513;
@@ -1409,19 +1424,19 @@ const memoChromeTop: ChromeTopRenderer = () => `
 `;
 
 export const memoTemplate = makeTemplate({
-  name: "memo",
-  displayName: "备忘录",
-  description: "仿系统备忘录，轻松日常。",
-  category: "brief",
-  paletteMode: "legacy-custom",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-memo-card",
+  name: 'memo',
+  displayName: '备忘录',
+  description: '仿系统备忘录，轻松日常。',
+  category: 'brief',
+  paletteMode: 'legacy-custom',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-memo-card',
   padding: 72,
   baseFontSize: 31,
   lineHeightRatio: 1.7,
-  backgroundColor: "#FCF4E5",
-  chrome: { eyebrow: "备忘录", volume: "Smart RED" },
+  backgroundColor: '#FCF4E5',
+  chrome: { eyebrow: '备忘录', volume: 'Smart RED' },
   chromeTop: memoChromeTop,
   headerReserveMinPx: 110,
   vars: `
@@ -1489,19 +1504,19 @@ export const memoTemplate = makeTemplate({
 });
 
 export const dataBriefTemplate = makeTemplate({
-  name: "data-brief",
-  displayName: "数据简报",
-  description: "结构清楚的简报版式，适合分析、复盘和含表格的文章。",
-  category: "featured",
-  paletteMode: "semantic",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-data-brief-card",
+  name: 'data-brief',
+  displayName: '数据简报',
+  description: '结构清楚的简报版式，适合分析、复盘和含表格的文章。',
+  category: 'featured',
+  paletteMode: 'semantic',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-data-brief-card',
   padding: 72,
   baseFontSize: 33,
   lineHeightRatio: 1.66,
-  backgroundColor: "#F2F5F4",
-  chrome: { eyebrow: "工作简报", volume: "Smart RED" },
+  backgroundColor: '#F2F5F4',
+  chrome: { eyebrow: '工作简报', volume: 'Smart RED' },
   vars: `
     --paper: #f2f5f4;
     --heading: #17322d;
@@ -1604,19 +1619,19 @@ export const dataBriefTemplate = makeTemplate({
 });
 
 export const letterTemplate = makeTemplate({
-  name: "letter",
-  displayName: "手写信笺",
-  description: "纸面与手写体气质，适合叙事、个人故事和长信。",
-  category: "featured",
-  paletteMode: "semantic",
-  typographyMode: "fixed",
-  defaultCoverLayout: "classic",
-  className: "sr-letter-card",
+  name: 'letter',
+  displayName: '手写信笺',
+  description: '纸面与手写体气质，适合叙事、个人故事和长信。',
+  category: 'featured',
+  paletteMode: 'semantic',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'classic',
+  className: 'sr-letter-card',
   padding: 84,
   baseFontSize: 33,
   lineHeightRatio: 1.9,
-  backgroundColor: "#FBF7EF",
-  chrome: { eyebrow: "手记", volume: "Smart RED" },
+  backgroundColor: '#FBF7EF',
+  chrome: { eyebrow: '手记', volume: 'Smart RED' },
   vars: `
     --paper: #fbf7ef;
     --heading: #2f2a24;
@@ -1708,19 +1723,19 @@ export const letterTemplate = makeTemplate({
 });
 
 export const dossierTemplate = makeTemplate({
-  name: "dossier",
-  displayName: "档案夹",
-  description: "案卷式版式，适合案例复盘、调查和带备注的长文。",
-  category: "featured",
-  paletteMode: "semantic",
-  typographyMode: "fixed",
-  defaultCoverLayout: "split",
-  className: "sr-dossier-card",
+  name: 'dossier',
+  displayName: '档案夹',
+  description: '案卷式版式，适合案例复盘、调查和带备注的长文。',
+  category: 'featured',
+  paletteMode: 'semantic',
+  typographyMode: 'fixed',
+  defaultCoverLayout: 'split',
+  className: 'sr-dossier-card',
   padding: 70,
   baseFontSize: 31,
   lineHeightRatio: 1.7,
-  backgroundColor: "#EEECE6",
-  chrome: { eyebrow: "案卷", volume: "Smart RED" },
+  backgroundColor: '#EEECE6',
+  chrome: { eyebrow: '案卷', volume: 'Smart RED' },
   vars: `
     --paper: #eeece6;
     --heading: #1c242a;
@@ -1836,24 +1851,24 @@ export const templates = [
 ] as const;
 
 export const templateMap: Record<TemplateId, Template> = {
-  "swiss-gallery": swissGalleryTemplate,
-  "chromatic-poster": chromaticPosterTemplate,
-  "ink-editorial": inkEditorialTemplate,
-  "data-brief": dataBriefTemplate,
+  'swiss-gallery': swissGalleryTemplate,
+  'chromatic-poster': chromaticPosterTemplate,
+  'ink-editorial': inkEditorialTemplate,
+  'data-brief': dataBriefTemplate,
   letter: letterTemplate,
   dossier: dossierTemplate,
   editorial: editorialTemplate,
   monochrome: monochromeTemplate,
-  "neo-grid": neoGridTemplate,
-  "warm-zine": warmZineTemplate,
-  "warm-sun": warmSunTemplate,
+  'neo-grid': neoGridTemplate,
+  'warm-zine': warmZineTemplate,
+  'warm-sun': warmSunTemplate,
   memo: memoTemplate,
-  "noir-magazine": noirMagazineTemplate,
-  "ivory-essay": ivoryEssayTemplate,
-  "red-ledger": redLedgerTemplate,
-  "slate-journal": slateJournalTemplate,
-  "pearl-magazine": pearlMagazineTemplate,
-  "ink-report": inkReportTemplate,
+  'noir-magazine': noirMagazineTemplate,
+  'ivory-essay': ivoryEssayTemplate,
+  'red-ledger': redLedgerTemplate,
+  'slate-journal': slateJournalTemplate,
+  'pearl-magazine': pearlMagazineTemplate,
+  'ink-report': inkReportTemplate,
   claude: claudeTemplate,
   minimax: minimaxTemplate,
   xai: xaiTemplate,
@@ -1861,10 +1876,12 @@ export const templateMap: Record<TemplateId, Template> = {
   notion: notionTemplate,
   figma: figmaTemplate,
   apple: appleTemplate,
-  "the-verge": theVergeTemplate,
+  'the-verge': theVergeTemplate,
   wired: wiredTemplate,
 };
 
 export function getTemplate(id: string | undefined): Template {
-  return templateMap[(id as TemplateId) || "swiss-gallery"] || swissGalleryTemplate;
+  return (
+    templateMap[(id as TemplateId) || 'swiss-gallery'] || swissGalleryTemplate
+  );
 }

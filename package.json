@@ -6,17 +6,27 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "bun --no-env-file --no-install --preload ./src/__tests__/bun-preload.ts scripts/build-template-css.mjs && node esbuild.config.mjs production",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "prepare": "lefthook install",
     "test": "bun --no-env-file --no-install test",
     "preview:sidebar": "bun --no-env-file --no-install --preload ./src/__tests__/bun-preload.ts scripts/preview-sidebar.ts",
     "preview:sidebar:shot": "bun --no-env-file --no-install --preload ./src/__tests__/bun-preload.ts scripts/preview-sidebar.ts --screenshot"
   },
-  "keywords": ["obsidian", "plugin", "xiaohongshu"],
+  "keywords": [
+    "obsidian",
+    "plugin",
+    "xiaohongshu"
+  ],
   "author": "",
   "license": "MIT",
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@types/node": "^16.11.6",
     "esbuild": "^0.17.3",
     "happy-dom": "^21.0.4",
+    "lefthook": "^2.3.3",
     "obsidian": "latest",
     "typescript": "4.7.4"
   },

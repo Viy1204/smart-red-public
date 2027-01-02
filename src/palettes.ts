@@ -411,63 +411,144 @@ export const THEME_PRESETS: ThemePreset[] = [
     label: '深夜备忘 (深)',
     tone: 'dark',
     group: 'classic',
-    theme: { textColor: '#f2f2f7', backgroundColor: '#1c1c1e', accentColor: '#0a84ff', boldColor: '#0a84ff', highlightColor: '#183656', h1Color: '#f2f2f7', h2Color: '#f2f2f7', h3Color: '#f2f2f7' },
+    theme: {
+      textColor: '#f2f2f7',
+      backgroundColor: '#1c1c1e',
+      accentColor: '#0a84ff',
+      boldColor: '#0a84ff',
+      highlightColor: '#183656',
+      h1Color: '#f2f2f7',
+      h2Color: '#f2f2f7',
+      h3Color: '#f2f2f7',
+    },
   },
   {
     id: 'ntr-minimal',
     label: '极简白',
     tone: 'light',
     group: 'classic',
-    theme: { textColor: '#333333', backgroundColor: '#ffffff', accentColor: '#6c9eb8', boldColor: '#4a4a4a', highlightColor: '#dae7ed', h1Color: '#333333', h2Color: '#333333', h3Color: '#333333' },
+    theme: {
+      textColor: '#333333',
+      backgroundColor: '#ffffff',
+      accentColor: '#6c9eb8',
+      boldColor: '#4a4a4a',
+      highlightColor: '#dae7ed',
+      h1Color: '#333333',
+      h2Color: '#333333',
+      h3Color: '#333333',
+    },
   },
   {
     id: 'ntr-elegant',
     label: '优雅紫黑 (深)',
     tone: 'dark',
     group: 'classic',
-    theme: { textColor: '#c4b8dd', backgroundColor: '#1a1721', accentColor: '#b490ff', boldColor: '#b490ff', highlightColor: '#413559', h1Color: '#e2d9f3', h2Color: '#e2d9f3', h3Color: '#e2d9f3' },
+    theme: {
+      textColor: '#c4b8dd',
+      backgroundColor: '#1a1721',
+      accentColor: '#b490ff',
+      boldColor: '#b490ff',
+      highlightColor: '#413559',
+      h1Color: '#e2d9f3',
+      h2Color: '#e2d9f3',
+      h3Color: '#e2d9f3',
+    },
   },
   {
     id: 'ntr-cyber',
     label: '赛博朋克',
     tone: 'light',
     group: 'classic',
-    theme: { textColor: '#333333', backgroundColor: '#ffffff', accentColor: '#00ffaa', boldColor: '#ff00ff', highlightColor: '#bfffea', h1Color: '#ff00ff', h2Color: '#ff00ff', h3Color: '#ff00ff' },
+    theme: {
+      textColor: '#333333',
+      backgroundColor: '#ffffff',
+      accentColor: '#00ffaa',
+      boldColor: '#ff00ff',
+      highlightColor: '#bfffea',
+      h1Color: '#ff00ff',
+      h2Color: '#ff00ff',
+      h3Color: '#ff00ff',
+    },
   },
   {
     id: 'ntr-forest',
     label: '森林清晨 (深)',
     tone: 'dark',
     group: 'classic',
-    theme: { textColor: '#e8f5e9', backgroundColor: '#1a2420', accentColor: '#2ecc71', boldColor: '#2ecc71', highlightColor: '#1f4e34', h1Color: '#2ecc71', h2Color: '#2ecc71', h3Color: '#2ecc71' },
+    theme: {
+      textColor: '#e8f5e9',
+      backgroundColor: '#1a2420',
+      accentColor: '#2ecc71',
+      boldColor: '#2ecc71',
+      highlightColor: '#1f4e34',
+      h1Color: '#2ecc71',
+      h2Color: '#2ecc71',
+      h3Color: '#2ecc71',
+    },
   },
   {
     id: 'ntr-ocean',
     label: '深海之境 (深)',
     tone: 'dark',
     group: 'classic',
-    theme: { textColor: '#e6f7ff', backgroundColor: '#0a192f', accentColor: '#40a9ff', boldColor: '#40a9ff', highlightColor: '#183d63', h1Color: '#40a9ff', h2Color: '#40a9ff', h3Color: '#40a9ff' },
+    theme: {
+      textColor: '#e6f7ff',
+      backgroundColor: '#0a192f',
+      accentColor: '#40a9ff',
+      boldColor: '#40a9ff',
+      highlightColor: '#183d63',
+      h1Color: '#40a9ff',
+      h2Color: '#40a9ff',
+      h3Color: '#40a9ff',
+    },
   },
   {
     id: 'ntr-sakura',
     label: '樱花飞舞 (深)',
     tone: 'dark',
     group: 'classic',
-    theme: { textColor: '#fff5f7', backgroundColor: '#1f1a1d', accentColor: '#ff69b4', boldColor: '#ff69b4', highlightColor: '#572e43', h1Color: '#ffb6c1', h2Color: '#ffb6c1', h3Color: '#ffb6c1' },
+    theme: {
+      textColor: '#fff5f7',
+      backgroundColor: '#1f1a1d',
+      accentColor: '#ff69b4',
+      boldColor: '#ff69b4',
+      highlightColor: '#572e43',
+      h1Color: '#ffb6c1',
+      h2Color: '#ffb6c1',
+      h3Color: '#ffb6c1',
+    },
   },
   {
     id: 'ntr-starry',
     label: '星空梦境 (深)',
     tone: 'dark',
     group: 'classic',
-    theme: { textColor: '#f0e6ff', backgroundColor: '#0d0f1a', accentColor: '#9b59b6', boldColor: '#9b59b6', highlightColor: '#312241', h1Color: '#9370db', h2Color: '#9370db', h3Color: '#9370db' },
+    theme: {
+      textColor: '#f0e6ff',
+      backgroundColor: '#0d0f1a',
+      accentColor: '#9b59b6',
+      boldColor: '#9b59b6',
+      highlightColor: '#312241',
+      h1Color: '#9370db',
+      h2Color: '#9370db',
+      h3Color: '#9370db',
+    },
   },
   {
     id: 'ntr-yueling',
     label: '悦灵雅棕 (深)',
     tone: 'dark',
     group: 'classic',
-    theme: { textColor: '#ffffff', backgroundColor: '#1c1c1e', accentColor: '#c57512', boldColor: '#c57512', highlightColor: '#46321b', h1Color: '#f2f2f7', h2Color: '#f2f2f7', h3Color: '#f2f2f7' },
+    theme: {
+      textColor: '#ffffff',
+      backgroundColor: '#1c1c1e',
+      accentColor: '#c57512',
+      boldColor: '#c57512',
+      highlightColor: '#46321b',
+      h1Color: '#f2f2f7',
+      h2Color: '#f2f2f7',
+      h3Color: '#f2f2f7',
+    },
   },
 ];
 
@@ -477,7 +558,7 @@ export function getPalette(id: string | undefined): ThemePreset | undefined {
 
 export function applyThemePreset(
   settings: { paletteId?: string; theme: TemplateThemeOverrides },
-  preset: ThemePreset
+  preset: ThemePreset,
 ): void {
   for (const key of THEME_COLOR_KEYS) {
     (settings.theme as unknown as Record<string, string>)[key] = '';
@@ -515,7 +596,7 @@ function parseColorToRgb(input: string | undefined): RgbTuple | null {
   }
 
   const rgbMatch = raw.match(
-    /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*[\d.]+)?\s*\)$/i
+    /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*[\d.]+)?\s*\)$/i,
   );
   if (rgbMatch) {
     return [
@@ -548,7 +629,7 @@ function mixHex(hexA: string, hexB: string, weightB: number): string {
   return toHex(
     a[0] + (b[0] - a[0]) * t,
     a[1] + (b[1] - a[1]) * t,
-    a[2] + (b[2] - a[2]) * t
+    a[2] + (b[2] - a[2]) * t,
   );
 }
 
@@ -578,7 +659,7 @@ export function ensureContrast(
   candidateHex: string,
   bgHex: string,
   anchorHex: string,
-  minRatio: number
+  minRatio: number,
 ): string {
   if (contrastRatio(candidateHex, bgHex) >= minRatio) {
     return candidateHex;
@@ -619,7 +700,7 @@ const DEFAULT_DARK_INK = '#eceae4';
 // Both rasterizers need concrete colors to match the Shadow DOM preview.
 export function deriveSemanticTokens(
   theme: Partial<TemplateThemeOverrides>,
-  fallbackPaper?: string
+  fallbackPaper?: string,
 ): SemanticPaletteTokens {
   const explicitPaper = normalizeHex(theme.backgroundColor);
   const fallback = normalizeHex(fallbackPaper);
@@ -656,7 +737,7 @@ export function deriveSemanticTokens(
   const surface = mixHex(
     mixHex(paper, body, isDark ? 0.075 : 0.04),
     accent,
-    isDark ? 0.03 : 0.025
+    isDark ? 0.03 : 0.025,
   );
   const hairline = mixHex(paper, body, isDark ? 0.16 : 0.12);
   const rule = mixHex(paper, body, isDark ? 0.26 : 0.22);
@@ -667,20 +748,20 @@ export function deriveSemanticTokens(
   const chromeBase = mixHex(
     mixHex(body, paper, isDark ? 0.38 : 0.4),
     accent,
-    0.08
+    0.08,
   );
   const chrome = ensureContrast(chromeBase, paper, body, 4.5);
 
   const codeBg = mixHex(
     mixHex(paper, body, isDark ? 0.07 : 0.055),
     accent,
-    isDark ? 0.02 : 0.02
+    isDark ? 0.02 : 0.02,
   );
   const codeText = ensureContrast(
     mixHex(body, accent, 0.08),
     codeBg,
     body,
-    7.0
+    7.0,
   );
   const imageBg = mixHex(paper, body, isDark ? 0.05 : 0.04);
 
@@ -707,10 +788,22 @@ export function deriveSemanticTokens(
   };
 }
 
-export function resolveTemplateSemanticTokens(template: { styles: string; backgroundColor?: string }, theme: Partial<TemplateThemeOverrides> = {}): SemanticPaletteTokens {
+export function resolveTemplateSemanticTokens(
+  template: { styles: string; backgroundColor?: string },
+  theme: Partial<TemplateThemeOverrides> = {},
+): SemanticPaletteTokens {
   const parsed: Record<string, string> = {};
-  for (const key of ['paper','body','heading','accent','strong-color','highlight-color']) {
-    const m = template.styles.match(new RegExp(`--${key}\\s*:\\s*(#[0-9a-fA-F]{6})`));
+  for (const key of [
+    'paper',
+    'body',
+    'heading',
+    'accent',
+    'strong-color',
+    'highlight-color',
+  ]) {
+    const m = template.styles.match(
+      new RegExp(`--${key}\\s*:\\s*(#[0-9a-fA-F]{6})`),
+    );
     if (m) parsed[key] = m[1];
   }
   const filteredTheme: Partial<TemplateThemeOverrides> = {};
@@ -721,7 +814,15 @@ export function resolveTemplateSemanticTokens(template: { styles: string; backgr
       (filteredTheme as Record<string, unknown>)[key] = value;
     }
   }
-  return deriveSemanticTokens({ backgroundColor: parsed.paper || template.backgroundColor, textColor: parsed.body, h1Color: parsed.heading, accentColor: parsed.accent, boldColor: parsed['strong-color'], highlightColor: parsed['highlight-color'], ...filteredTheme });
+  return deriveSemanticTokens({
+    backgroundColor: parsed.paper || template.backgroundColor,
+    textColor: parsed.body,
+    h1Color: parsed.heading,
+    accentColor: parsed.accent,
+    boldColor: parsed['strong-color'],
+    highlightColor: parsed['highlight-color'],
+    ...filteredTheme,
+  });
 }
 
 export function templateTone(background: string): PaletteTone {

@@ -12,9 +12,15 @@ export class ItemView {
   registerEvent(ref: any): void {
     this.registeredEvents.push(ref);
   }
-  getViewType(): string { return ''; }
-  getDisplayText(): string { return ''; }
-  getIcon(): string { return ''; }
+  getViewType(): string {
+    return '';
+  }
+  getDisplayText(): string {
+    return '';
+  }
+  getIcon(): string {
+    return '';
+  }
   async onOpen(): Promise<void> {}
   async onClose(): Promise<void> {}
 }
@@ -52,7 +58,9 @@ export class Plugin {
     this.app = app || {};
   }
   onunload(): void {}
-  async loadData(): Promise<any> { return {}; }
+  async loadData(): Promise<any> {
+    return {};
+  }
   async saveData(data: any): Promise<void> {}
   registerView(type: string, fn: any): void {}
   addCommand(cmd: any): void {}
@@ -112,8 +120,12 @@ export class Setting {
     this.settingEl.setAttribute('aria-label', name);
     return this;
   }
-  setDesc(desc: string): Setting { return this; }
-  setHeading(): Setting { return this; }
+  setDesc(desc: string): Setting {
+    return this;
+  }
+  setHeading(): Setting {
+    return this;
+  }
   addDropdown(cb: any): Setting {
     const select = document.createElement('select');
     const api = {
@@ -148,7 +160,10 @@ export class Setting {
         input.step = String(step);
         return api;
       },
-      setValue: (v: number) => { input.value = String(v); return api; },
+      setValue: (v: number) => {
+        input.value = String(v);
+        return api;
+      },
       setDynamicTooltip: () => api,
       onChange: (fn: any) => {
         input.addEventListener('input', () => fn(parseInt(input.value, 10)));
@@ -165,7 +180,10 @@ export class Setting {
     const api = {
       inputEl: input,
       getValue: () => input.value,
-      setPlaceholder: (value: string) => { input.placeholder = value; return api; },
+      setPlaceholder: (value: string) => {
+        input.placeholder = value;
+        return api;
+      },
       setValue: (v: string) => {
         input.value = v;
         return api;
@@ -183,7 +201,10 @@ export class Setting {
     const input = document.createElement('input');
     input.type = 'color';
     const api = {
-      setValue: (value: string) => { input.value = value; return api; },
+      setValue: (value: string) => {
+        input.value = value;
+        return api;
+      },
       onChange: (fn: any) => {
         input.addEventListener('input', () => fn(input.value));
         return api;
@@ -197,8 +218,14 @@ export class Setting {
     const button = document.createElement('button');
     const api = {
       setIcon: () => api,
-      setTooltip: (value: string) => { button.title = value; return api; },
-      onClick: (fn: any) => { button.addEventListener('click', fn); return api; },
+      setTooltip: (value: string) => {
+        button.title = value;
+        return api;
+      },
+      onClick: (fn: any) => {
+        button.addEventListener('click', fn);
+        return api;
+      },
     };
     cb(api);
     this.settingEl.appendChild(button);

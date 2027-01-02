@@ -1,5 +1,15 @@
 import './dom-setup';
-import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach, spyOn, mock } from 'bun:test';
+import {
+  describe,
+  test,
+  expect,
+  beforeAll,
+  afterAll,
+  beforeEach,
+  afterEach,
+  spyOn,
+  mock,
+} from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { toSvg } from 'html-to-image';
 import { unzipSync } from 'fflate';
@@ -8,9 +18,16 @@ import { DEFAULT_SETTINGS } from '../settings';
 import { WorkspaceLeaf } from './obsidian-mock';
 
 const browserGlobals = [
-  'Element', 'HTMLCanvasElement', 'HTMLVideoElement', 'HTMLIFrameElement',
-  'HTMLTextAreaElement', 'HTMLInputElement', 'HTMLSelectElement',
-  'HTMLImageElement', 'SVGImageElement', 'XMLSerializer',
+  'Element',
+  'HTMLCanvasElement',
+  'HTMLVideoElement',
+  'HTMLIFrameElement',
+  'HTMLTextAreaElement',
+  'HTMLInputElement',
+  'HTMLSelectElement',
+  'HTMLImageElement',
+  'SVGImageElement',
+  'XMLSerializer',
 ];
 
 class TestClipboardItem {
@@ -32,11 +49,20 @@ describe('view exports', () => {
 
   beforeAll(() => {
     for (const name of browserGlobals) {
-      originalGlobals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-      Object.defineProperty(globalThis, name, { configurable: true, value: (window as any)[name] });
+      originalGlobals.set(
+        name,
+        Object.getOwnPropertyDescriptor(globalThis, name),
+      );
+      Object.defineProperty(globalThis, name, {
+        configurable: true,
+        value: (window as any)[name],
+      });
     }
     style = document.createElement('style');
-    style.textContent = readFileSync(new URL('../../styles.css.base', import.meta.url), 'utf8');
+    style.textContent = readFileSync(
+      new URL('../../styles.css.base', import.meta.url),
+      'utf8',
+    );
     document.head.appendChild(style);
   });
 
@@ -49,7 +75,10 @@ describe('view exports', () => {
   });
 
   beforeEach(() => {
-    originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    originalNavigator = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'navigator',
+    );
     originalClipboardItem = (window as any).ClipboardItem;
     clipboardWrite = mock(async () => {});
     Object.defineProperty(globalThis, 'navigator', {
@@ -64,28 +93,42 @@ describe('view exports', () => {
       cover: { ...DEFAULT_SETTINGS.cover, enabled: false },
     });
     (view as any).documentTitle = '导出测试';
-    (view as any).decisions = [{
-      pageIndex: 0,
-      blocks: [{ type: 'paragraph', content: '需要导出的正文内容。' }],
-      hasContinuation: false,
-    }];
-    for (const [field, text] of [['copyBtn', 'Copy'], ['pngBtn', 'PNG'], ['zipBtn', 'ZIP']]) {
+    (view as any).decisions = [
+      {
+        pageIndex: 0,
+        blocks: [{ type: 'paragraph', content: '需要导出的正文内容。' }],
+        hasContinuation: false,
+      },
+    ];
+    for (const [field, text] of [
+      ['copyBtn', 'Copy'],
+      ['pngBtn', 'PNG'],
+      ['zipBtn', 'ZIP'],
+    ]) {
       const button = document.createElement('button');
       button.textContent = text;
       (view as any)[field] = button;
     }
     captures = [];
     bodyChildCount = document.body.children.length;
-    render = spyOn((view as any).exporter, 'renderToBlob').mockImplementation(async (element: HTMLElement) => {
-      const svg = await toSvg(element, { width: 1080, height: 1440, skipFonts: true });
-      const doc = new (window as any).DOMParser().parseFromString(
-        decodeURIComponent(svg.split(',')[1]), 'text/html'
-      );
-      const root = doc.querySelector('foreignObject').firstElementChild as HTMLElement;
-      const blob = new Blob([svg], { type: 'image/png' });
-      captures.push({ root, blob });
-      return blob;
-    });
+    render = spyOn((view as any).exporter, 'renderToBlob').mockImplementation(
+      async (element: HTMLElement) => {
+        const svg = await toSvg(element, {
+          width: 1080,
+          height: 1440,
+          skipFonts: true,
+        });
+        const doc = new (window as any).DOMParser().parseFromString(
+          decodeURIComponent(svg.split(',')[1]),
+          'text/html',
+        );
+        const root = doc.querySelector('foreignObject')
+          .firstElementChild as HTMLElement;
+        const blob = new Blob([svg], { type: 'image/png' });
+        captures.push({ root, blob });
+        return blob;
+      },
+    );
     download = spyOn(view as any, 'downloadBlob').mockImplementation(() => {});
     logError = spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -94,7 +137,8 @@ describe('view exports', () => {
     render.mockRestore();
     download.mockRestore();
     logError.mockRestore();
-    if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
+    if (originalNavigator)
+      Object.defineProperty(globalThis, 'navigator', originalNavigator);
     else delete (globalThis as any).navigator;
     (window as any).ClipboardItem = originalClipboardItem;
   });
@@ -109,17 +153,24 @@ describe('view exports', () => {
         const capture = captures[0];
         expect(capture.root.style.width).toBe('1080px');
         expect(capture.root.style.height).toBe('1440px');
-        expect(capture.root.textContent).toContain(cover ? '导出测试' : '需要导出的正文内容。');
+        expect(capture.root.textContent).toContain(
+          cover ? '导出测试' : '需要导出的正文内容。',
+        );
         expect(capture.root.style.opacity).not.toBe('0');
         expect(capture.root.style.visibility).not.toBe('hidden');
         expect(logError).not.toHaveBeenCalled();
         if (action === 'copyCurrentPage') {
           expect(clipboardWrite).toHaveBeenCalledTimes(1);
-          expect(clipboardWrite.mock.calls[0][0][0].data['image/png']).toBe(capture.blob);
+          expect(clipboardWrite.mock.calls[0][0][0].data['image/png']).toBe(
+            capture.blob,
+          );
           expect((view as any).copyBtn.disabled).toBe(false);
           expect((view as any).copyBtn.textContent).toBe('Copy');
         } else {
-          expect(download).toHaveBeenCalledWith(capture.blob, `导出测试-${cover ? '00' : '01'}.png`);
+          expect(download).toHaveBeenCalledWith(
+            capture.blob,
+            `导出测试-${cover ? '00' : '01'}.png`,
+          );
           expect((view as any).pngBtn.disabled).toBe(false);
           expect((view as any).pngBtn.textContent).toBe('PNG');
         }
@@ -133,7 +184,8 @@ describe('view exports', () => {
     await (view as any).exportAllPages();
 
     expect(captures).toHaveLength(2);
-    for (const capture of captures) expect(capture.root.style.opacity).not.toBe('0');
+    for (const capture of captures)
+      expect(capture.root.style.opacity).not.toBe('0');
     expect(captures[0].root.textContent).toContain('导出测试');
     expect(captures[1].root.textContent).toContain('需要导出的正文内容。');
     expect(download).toHaveBeenCalledTimes(1);
@@ -155,7 +207,10 @@ describe('view exports', () => {
       await (view as any)[action]();
 
       expect(logError).toHaveBeenCalledWith(
-        action === 'copyCurrentPage' ? 'Smart RED: copy failed' : 'Smart RED: export failed', error
+        action === 'copyCurrentPage'
+          ? 'Smart RED: copy failed'
+          : 'Smart RED: export failed',
+        error,
       );
       expect(download).not.toHaveBeenCalled();
       expect(clipboardWrite).not.toHaveBeenCalled();

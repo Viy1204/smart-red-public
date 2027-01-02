@@ -1,7 +1,11 @@
 import './dom-setup';
 import { describe, test, expect, beforeEach } from 'bun:test';
 import { RedView } from '../view';
-import { DEFAULT_SETTINGS, THEME_PRESETS, type SmartRedSettings } from '../settings';
+import {
+  DEFAULT_SETTINGS,
+  THEME_PRESETS,
+  type SmartRedSettings,
+} from '../settings';
 import { WorkspaceLeaf, App, TFile } from './obsidian-mock';
 
 function makeAppWithFile(content: string) {
@@ -63,7 +67,9 @@ describe('cover page model', () => {
 
   test('cover disabled leaves the page list untouched', () => {
     const plain = makeView(withCover(false));
-    (plain as any).decisions = [{ pageIndex: 0, blocks: [], hasContinuation: false }];
+    (plain as any).decisions = [
+      { pageIndex: 0, blocks: [], hasContinuation: false },
+    ];
     const pages = (plain as any).getPages();
     expect(pages).toHaveLength(1);
     expect(pages[0].kind).toBe('content');
@@ -95,7 +101,16 @@ describe('theme presets', () => {
         continue;
       }
       expect(Object.keys(preset.theme).sort()).toEqual(
-        ['accentColor', 'backgroundColor', 'boldColor', 'highlightColor', 'h1Color', 'h2Color', 'h3Color', 'textColor'].sort()
+        [
+          'accentColor',
+          'backgroundColor',
+          'boldColor',
+          'highlightColor',
+          'h1Color',
+          'h2Color',
+          'h3Color',
+          'textColor',
+        ].sort(),
       );
       expect(preset.tone === 'light' || preset.tone === 'dark').toBe(true);
     }

@@ -1,4 +1,4 @@
-import { Rules, Break } from "@cto.af/linebreak";
+import { Rules, Break } from '@cto.af/linebreak';
 
 export interface LineBreak {
   start: number;
@@ -8,12 +8,45 @@ export interface LineBreak {
 }
 
 const KINSOKU_START_PROHIBITED = new Set([
-  "。", "、", "！", "？", "）", "」", "』", "\"", "\"", "\"", "\"", "'", "'", "”", "’",
-  ",", ".", "!", "?", ")", "]", "}", ":", ";",
+  '。',
+  '、',
+  '！',
+  '？',
+  '）',
+  '」',
+  '』',
+  '"',
+  '"',
+  '"',
+  '"',
+  "'",
+  "'",
+  '”',
+  '’',
+  ',',
+  '.',
+  '!',
+  '?',
+  ')',
+  ']',
+  '}',
+  ':',
+  ';',
 ]);
 
 const KINSOKU_END_PROHIBITED = new Set([
-  "（", "「", "『", "\"", "\"", "\"", "\"", "《", "〈", "【", "[", "{",
+  '（',
+  '「',
+  '『',
+  '"',
+  '"',
+  '"',
+  '"',
+  '《',
+  '〈',
+  '【',
+  '[',
+  '{',
 ]);
 
 function isCJK(char: string): boolean {
@@ -39,7 +72,8 @@ function charWidth(char: string): number {
   if (cp >= 0xff01 && cp <= 0xff5e) return 2;
   if (cp >= 0xff65 && cp <= 0xff9f) return 1;
   if (isCJK(char)) return 2;
-  if (cp === 0x200b || cp === 0x200c || cp === 0x200d || cp === 0xfeff) return 0;
+  if (cp === 0x200b || cp === 0x200c || cp === 0x200d || cp === 0xfeff)
+    return 0;
   return 1;
 }
 
@@ -51,8 +85,7 @@ function stringWidth(str: string): number {
   return width;
 }
 
-const URL_RE =
-  /^(https?:\/\/|www\.)[a-zA-Z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/;
+const URL_RE = /^(https?:\/\/|www\.)[a-zA-Z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/;
 
 function isUrlStart(text: string, pos: number): boolean {
   const slice = text.slice(pos);
@@ -66,10 +99,10 @@ function isDigit(char: string): boolean {
 export function breakLines(
   text: string,
   width: number,
-  _font?: string
+  _font?: string,
 ): LineBreak[] {
   if (width <= 0) {
-    throw new Error("Width must be greater than 0");
+    throw new Error('Width must be greater than 0');
   }
   if (text.length === 0) {
     return [];
@@ -120,10 +153,13 @@ export function breakLines(
       const startOk = !nextChar || !KINSOKU_START_PROHIBITED.has(nextChar);
       const endOk = !KINSOKU_END_PROHIBITED.has(char);
 
-      const inUrl = isUrlStart(text, lineStart) && pos < text.length && !/\s/.test(text[pos] ?? " ");
+      const inUrl =
+        isUrlStart(text, lineStart) &&
+        pos < text.length &&
+        !/\s/.test(text[pos] ?? ' ');
       const urlOk = !inUrl;
 
-      const nextIsDigit = isDigit(nextChar ?? "");
+      const nextIsDigit = isDigit(nextChar ?? '');
       const currIsDigit = isDigit(char);
       const numberOk = !(currIsDigit && nextIsDigit);
 

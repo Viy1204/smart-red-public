@@ -1,11 +1,11 @@
-import { SemanticBlock, BlockType } from "./types";
+import { SemanticBlock, BlockType } from './types';
 import {
   breakLines,
   getBreakOpportunities,
   isProhibitedAtEnd,
   isProhibitedAtStart,
   type LineBreak,
-} from "./cjk-line-breaker";
+} from './cjk-line-breaker';
 
 export interface PaginationDecision {
   pageIndex: number;
@@ -22,17 +22,25 @@ export interface PaginateContext {
   avoidWidows?: boolean;
 }
 
-
-export function isSameParagraphSource(a: SemanticBlock, b: SemanticBlock): boolean {
-  if (a.type !== BlockType.Paragraph || b.type !== BlockType.Paragraph) return false;
+export function isSameParagraphSource(
+  a: SemanticBlock,
+  b: SemanticBlock,
+): boolean {
+  if (a.type !== BlockType.Paragraph || b.type !== BlockType.Paragraph)
+    return false;
   const aSource = a.metadata?.sourceBlockId;
   const bSource = b.metadata?.sourceBlockId;
-  return typeof aSource === "string" && aSource.length > 0 && aSource === bSource;
+  return (
+    typeof aSource === 'string' && aSource.length > 0 && aSource === bSource
+  );
 }
 
-export function mergeParagraphFragments(first: SemanticBlock, second: SemanticBlock): SemanticBlock {
+export function mergeParagraphFragments(
+  first: SemanticBlock,
+  second: SemanticBlock,
+): SemanticBlock {
   const num = (value: unknown): number | undefined =>
-    typeof value === "number" ? value : undefined;
+    typeof value === 'number' ? value : undefined;
   const firstStart = num(first.metadata?.fragmentStart);
   const secondStart = num(second.metadata?.fragmentStart);
   const firstEnd = num(first.metadata?.fragmentEnd);
@@ -45,21 +53,29 @@ export function mergeParagraphFragments(first: SemanticBlock, second: SemanticBl
     metadata: {
       ...second.metadata,
       ...first.metadata,
-      fragmentStart: Math.min(firstStart ?? secondStart ?? 0, secondStart ?? firstStart ?? 0),
+      fragmentStart: Math.min(
+        firstStart ?? secondStart ?? 0,
+        secondStart ?? firstStart ?? 0,
+      ),
       fragmentEnd: Math.max(
         firstEnd ?? secondEnd ?? content.length,
-        secondEnd ?? firstEnd ?? content.length
+        secondEnd ?? firstEnd ?? content.length,
       ),
     },
   };
 }
 
-export function normalizeParagraphFragments(blocks: SemanticBlock[]): SemanticBlock[] {
+export function normalizeParagraphFragments(
+  blocks: SemanticBlock[],
+): SemanticBlock[] {
   const normalized: SemanticBlock[] = [];
   for (const block of blocks) {
     const previous = normalized[normalized.length - 1];
     if (previous && isSameParagraphSource(previous, block)) {
-      normalized[normalized.length - 1] = mergeParagraphFragments(previous, block);
+      normalized[normalized.length - 1] = mergeParagraphFragments(
+        previous,
+        block,
+      );
     } else {
       normalized.push(block);
     }
@@ -71,17 +87,21 @@ export function createParagraphFragment(
   block: SemanticBlock,
   lines: LineBreak[],
   start: number,
-  end: number
+  end: number,
 ): SemanticBlock {
-  const baseStart = typeof block.metadata?.fragmentStart === "number"
-    ? block.metadata.fragmentStart
-    : 0;
+  const baseStart =
+    typeof block.metadata?.fragmentStart === 'number'
+      ? block.metadata.fragmentStart
+      : 0;
   const firstLineStart = lines[start]?.start ?? 0;
   const lastLineEnd = lines[end - 1]?.end ?? block.content.length;
 
   return {
     ...block,
-    content: lines.slice(start, end).map((line) => line.text).join(""),
+    content: lines
+      .slice(start, end)
+      .map((line) => line.text)
+      .join(''),
     metadata: {
       ...block.metadata,
       fragmentStart: baseStart + firstLineStart,
@@ -93,11 +113,12 @@ export function createParagraphFragment(
 export function sliceParagraph(
   block: SemanticBlock,
   start: number,
-  end: number
+  end: number,
 ): SemanticBlock {
-  const baseStart = typeof block.metadata?.fragmentStart === "number"
-    ? block.metadata.fragmentStart
-    : 0;
+  const baseStart =
+    typeof block.metadata?.fragmentStart === 'number'
+      ? block.metadata.fragmentStart
+      : 0;
 
   return {
     ...block,
@@ -142,8 +163,8 @@ function adjustCutOutsideInlineSpans(content: string, cut: number): number {
 function safeCutPositions(content: string, from: number, to: number): number[] {
   return getBreakOpportunities(content).filter((pos) => {
     if (pos <= from || pos >= to) return false;
-    const prev = content[pos - 1] ?? "";
-    const next = content[pos] ?? "";
+    const prev = content[pos - 1] ?? '';
+    const next = content[pos] ?? '';
     return !isProhibitedAtEnd(prev) && !isProhibitedAtStart(next);
   });
 }
@@ -153,7 +174,10 @@ interface SplitResult {
   second: SemanticBlock;
 }
 
-function paragraphLines(block: SemanticBlock, ctx: PaginateContext): LineBreak[] {
+function paragraphLines(
+  block: SemanticBlock,
+  ctx: PaginateContext,
+): LineBreak[] {
   const width = Math.max(1, Math.floor(ctx.breakWidthFor(block)));
   return breakLines(block.content, width);
 }
@@ -161,7 +185,7 @@ function paragraphLines(block: SemanticBlock, ctx: PaginateContext): LineBreak[]
 function binarySearchMax(
   min: number,
   max: number,
-  fits: (k: number) => boolean
+  fits: (k: number) => boolean,
 ): number {
   let low = min;
   let high = max;
@@ -184,7 +208,7 @@ function refineParagraphCut(
   current: SemanticBlock[],
   ctx: PaginateContext,
   from: number,
-  to: number
+  to: number,
 ): number {
   if (to <= from) return from;
   if (CUT_UNSAFE.test(block.content.slice(from, to))) return from;
@@ -192,9 +216,12 @@ function refineParagraphCut(
   const stops = safeCutPositions(block.content, from, to);
   if (stops.length === 0) return from;
 
-  const k = binarySearchMax(1, stops.length, (i) =>
-    ctx.measure([...current, sliceParagraph(block, 0, stops[i - 1])]) <=
-    ctx.availableHeight
+  const k = binarySearchMax(
+    1,
+    stops.length,
+    (i) =>
+      ctx.measure([...current, sliceParagraph(block, 0, stops[i - 1])]) <=
+      ctx.availableHeight,
   );
   return k >= 1 ? stops[k - 1] : from;
 }
@@ -202,14 +229,17 @@ function refineParagraphCut(
 function trySplitParagraph(
   block: SemanticBlock,
   current: SemanticBlock[],
-  ctx: PaginateContext
+  ctx: PaginateContext,
 ): SplitResult | null {
   const lines = paragraphLines(block, ctx);
   if (lines.length <= 1) return null;
 
-  let best = binarySearchMax(1, lines.length - 1, (k) =>
-    ctx.measure([...current, createParagraphFragment(block, lines, 0, k)]) <=
-    ctx.availableHeight
+  let best = binarySearchMax(
+    1,
+    lines.length - 1,
+    (k) =>
+      ctx.measure([...current, createParagraphFragment(block, lines, 0, k)]) <=
+      ctx.availableHeight,
   );
   if (best < 1) return null;
 
@@ -219,7 +249,13 @@ function trySplitParagraph(
   }
 
   const coarseCut = lines[best - 1].end;
-  let rawCut = refineParagraphCut(block, current, ctx, coarseCut, lines[best].end);
+  let rawCut = refineParagraphCut(
+    block,
+    current,
+    ctx,
+    coarseCut,
+    lines[best].end,
+  );
   if (ctx.avoidWidows && rawCut > coarseCut) {
     const width = Math.max(1, Math.floor(ctx.breakWidthFor(block)));
     if (breakLines(block.content.slice(rawCut), width).length === 1) {
@@ -238,40 +274,43 @@ function trySplitParagraph(
 function trySplitCodeBlock(
   block: SemanticBlock,
   current: SemanticBlock[],
-  ctx: PaginateContext
+  ctx: PaginateContext,
 ): SplitResult | null {
-  const codeLines = block.content.split("\n");
+  const codeLines = block.content.split('\n');
   if (codeLines.length < 2) return null;
 
-  const startLineNumber = typeof block.metadata?.startLineNumber === "number"
-    ? block.metadata.startLineNumber
-    : 1;
+  const startLineNumber =
+    typeof block.metadata?.startLineNumber === 'number'
+      ? block.metadata.startLineNumber
+      : 1;
   const isContinuation = block.metadata?.isCodeContinuation === true;
 
   const firstPart = (k: number): SemanticBlock => ({
     ...block,
-    content: codeLines.slice(0, k).join("\n"),
+    content: codeLines.slice(0, k).join('\n'),
     metadata: {
       ...block.metadata,
       isCodeContinuation: isContinuation,
-      continuationMarker: isContinuation ? "↩ continued" : undefined,
+      continuationMarker: isContinuation ? '↩ continued' : undefined,
       startLineNumber,
       endLineNumber: startLineNumber + k - 1,
     },
   });
 
-  const best = binarySearchMax(1, codeLines.length - 1, (k) =>
-    ctx.measure([...current, firstPart(k)]) <= ctx.availableHeight
+  const best = binarySearchMax(
+    1,
+    codeLines.length - 1,
+    (k) => ctx.measure([...current, firstPart(k)]) <= ctx.availableHeight,
   );
   if (best < 1) return null;
 
   const second: SemanticBlock = {
     ...block,
-    content: codeLines.slice(best).join("\n"),
+    content: codeLines.slice(best).join('\n'),
     metadata: {
       ...block.metadata,
       isCodeContinuation: true,
-      continuationMarker: "↩ continued",
+      continuationMarker: '↩ continued',
       startLineNumber: startLineNumber + best,
     },
   };
@@ -279,7 +318,9 @@ function trySplitCodeBlock(
 }
 
 function listItemLines(block: SemanticBlock): string[][] {
-  const lines = block.content.split("\n").filter((line) => line.trim().length > 0);
+  const lines = block.content
+    .split('\n')
+    .filter((line) => line.trim().length > 0);
   const items: string[][] = [];
   for (const line of lines) {
     const isItemStart = /^\s*[-*+]\s/.test(line) || /^\s*\d+\.\s/.test(line);
@@ -295,24 +336,32 @@ function listItemLines(block: SemanticBlock): string[][] {
 function trySplitList(
   block: SemanticBlock,
   current: SemanticBlock[],
-  ctx: PaginateContext
+  ctx: PaginateContext,
 ): SplitResult | null {
   if (block.children && block.children.length >= 2) {
     const children = block.children;
     const firstPart = (k: number): SemanticBlock => ({
       ...block,
-      content: children.slice(0, k).map((c) => c.content).join("\n"),
+      content: children
+        .slice(0, k)
+        .map((c) => c.content)
+        .join('\n'),
       children: children.slice(0, k),
     });
-    const best = binarySearchMax(1, children.length - 1, (k) =>
-      ctx.measure([...current, firstPart(k)]) <= ctx.availableHeight
+    const best = binarySearchMax(
+      1,
+      children.length - 1,
+      (k) => ctx.measure([...current, firstPart(k)]) <= ctx.availableHeight,
     );
     if (best < 1) return null;
     return {
       first: firstPart(best),
       second: {
         ...block,
-        content: children.slice(best).map((c) => c.content).join("\n"),
+        content: children
+          .slice(best)
+          .map((c) => c.content)
+          .join('\n'),
         children: children.slice(best),
       },
     };
@@ -322,17 +371,25 @@ function trySplitList(
   if (items.length < 2) return null;
   const firstPart = (k: number): SemanticBlock => ({
     ...block,
-    content: items.slice(0, k).map((item) => item.join("\n")).join("\n"),
+    content: items
+      .slice(0, k)
+      .map((item) => item.join('\n'))
+      .join('\n'),
   });
-  const best = binarySearchMax(1, items.length - 1, (k) =>
-    ctx.measure([...current, firstPart(k)]) <= ctx.availableHeight
+  const best = binarySearchMax(
+    1,
+    items.length - 1,
+    (k) => ctx.measure([...current, firstPart(k)]) <= ctx.availableHeight,
   );
   if (best < 1) return null;
   return {
     first: firstPart(best),
     second: {
       ...block,
-      content: items.slice(best).map((item) => item.join("\n")).join("\n"),
+      content: items
+        .slice(best)
+        .map((item) => item.join('\n'))
+        .join('\n'),
     },
   };
 }
@@ -340,24 +397,32 @@ function trySplitList(
 function trySplitBlockquote(
   block: SemanticBlock,
   current: SemanticBlock[],
-  ctx: PaginateContext
+  ctx: PaginateContext,
 ): SplitResult | null {
   if (!block.children || block.children.length < 2) return null;
   const children = block.children;
   const firstPart = (k: number): SemanticBlock => ({
     ...block,
-    content: children.slice(0, k).map((c) => c.content).join("\n\n"),
+    content: children
+      .slice(0, k)
+      .map((c) => c.content)
+      .join('\n\n'),
     children: children.slice(0, k),
   });
-  const best = binarySearchMax(1, children.length - 1, (k) =>
-    ctx.measure([...current, firstPart(k)]) <= ctx.availableHeight
+  const best = binarySearchMax(
+    1,
+    children.length - 1,
+    (k) => ctx.measure([...current, firstPart(k)]) <= ctx.availableHeight,
   );
   if (best < 1) return null;
   return {
     first: firstPart(best),
     second: {
       ...block,
-      content: children.slice(best).map((c) => c.content).join("\n\n"),
+      content: children
+        .slice(best)
+        .map((c) => c.content)
+        .join('\n\n'),
       children: children.slice(best),
     },
   };
@@ -366,7 +431,7 @@ function trySplitBlockquote(
 function trySplitBlock(
   block: SemanticBlock,
   current: SemanticBlock[],
-  ctx: PaginateContext
+  ctx: PaginateContext,
 ): SplitResult | null {
   switch (block.type) {
     case BlockType.Paragraph:
@@ -386,7 +451,7 @@ function headingShouldBreakPage(
   heading: SemanticBlock,
   follower: SemanticBlock | undefined,
   current: SemanticBlock[],
-  ctx: PaginateContext
+  ctx: PaginateContext,
 ): boolean {
   if (current.length === 0) return false;
   const withHeading = [...current, heading];
@@ -407,7 +472,7 @@ function headingShouldBreakPage(
 
 export function paginateMeasured(
   blocks: SemanticBlock[],
-  ctx: PaginateContext
+  ctx: PaginateContext,
 ): PaginationDecision[] {
   if (blocks.length === 0 || ctx.availableHeight <= 0) return [];
 
@@ -486,6 +551,7 @@ export function paginateMeasured(
     blocks: pageBlocks,
     hasContinuation: index < pages.length - 1,
     continuationFrom: index > 0 ? index - 1 : undefined,
-    isOverflow: pageBlocks.length === 1 && ctx.measure(pageBlocks) > ctx.availableHeight,
+    isOverflow:
+      pageBlocks.length === 1 && ctx.measure(pageBlocks) > ctx.availableHeight,
   }));
 }

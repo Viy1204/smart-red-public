@@ -1,7 +1,13 @@
 import '../src/__tests__/dom-setup';
 import { removeBrowserProfile } from './browser-cleanup';
 import { tmpdir } from 'node:os';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, dirname, resolve } from 'path';
 import { spawnSync } from 'child_process';
 import { App, TFile, WorkspaceLeaf } from '../src/__tests__/obsidian-mock';
@@ -39,7 +45,8 @@ function parseArgs(argv: string[]): CliOptions {
       if (next === 'dark' || next === 'light' || next === 'both') theme = next;
     } else if (arg === '--width' && argv[i + 1]) {
       const parsed = Number(argv[++i]);
-      if (Number.isFinite(parsed) && parsed >= 360 && parsed <= 900) width = Math.round(parsed);
+      if (Number.isFinite(parsed) && parsed >= 360 && parsed <= 900)
+        width = Math.round(parsed);
     } else if (arg === '--compare' && argv[i + 1]) {
       compareBefore = resolve(argv[++i]);
       screenshot = true;
@@ -120,10 +127,7 @@ function serializeWithShadowDom(node: Node): string {
 }
 
 function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function escapeAttr(s: string): string {
@@ -212,14 +216,19 @@ function makeLotusTableSvg(): string {
 
 function makeMockApp(markdown: string): App {
   const app = new App();
-  const file = new TFile('lotus-pond-moonlight.md', 'lotus-pond-moonlight.md', 'md');
+  const file = new TFile(
+    'lotus-pond-moonlight.md',
+    'lotus-pond-moonlight.md',
+    'md',
+  );
   app.workspace.getActiveFile = () => file;
   app.vault.read = async () => markdown;
   (app as any).metadataCache = {
     getFirstLinkpathDest: (raw: string) => ({ path: raw }),
   };
   (app.vault as any).getAbstractFileByPath = (p: string) => ({ path: p });
-  (app.vault as any).getResourcePath = (f: { path: string }) => makeMockLocalSvg(basename(f.path));
+  (app.vault as any).getResourcePath = (f: { path: string }) =>
+    makeMockLocalSvg(basename(f.path));
   return app;
 }
 
@@ -235,7 +244,7 @@ async function renderScenario(
   title: string,
   subtitle: string,
   settingsPatch: Partial<SmartRedSettings>,
-  afterOpen?: (view: RedView) => Promise<void> | void
+  afterOpen?: (view: RedView) => Promise<void> | void,
 ): Promise<RenderedScenario> {
   const app = makeMockApp(SAMPLE_MARKDOWN);
   const leaf = new WorkspaceLeaf(app);
@@ -283,7 +292,7 @@ function buildHtmlDocument(
   scenarios: RenderedScenario[],
   stylesCss: string,
   initialTheme: 'dark' | 'light',
-  initialWidth: number
+  initialWidth: number,
 ): string {
   return `<!doctype html>
 <html lang="zh-CN" data-theme="${initialTheme}" class="theme-${initialTheme}">
@@ -496,7 +505,7 @@ function buildHtmlDocument(
       <div class="obsidian-sidebar-frame">
         ${s.html}
       </div>
-    </div>`
+    </div>`,
       )
       .join('\n')}
   </div>
@@ -594,7 +603,13 @@ function findHeadlessBrowser(): string | null {
   return null;
 }
 
-function captureScreenshot(browserPath: string, htmlPath: string, pngPath: string, width: number, height: number): void {
+function captureScreenshot(
+  browserPath: string,
+  htmlPath: string,
+  pngPath: string,
+  width: number,
+  height: number,
+): void {
   const profileDir = mkdtempSync(resolve(tmpdir(), 'smart-red-preview-'));
   const url = `file:///${htmlPath.replace(/\\/g, '/')}`;
   try {
@@ -614,10 +629,12 @@ function captureScreenshot(browserPath: string, htmlPath: string, pngPath: strin
         `--screenshot=${pngPath}`,
         url,
       ],
-      { stdio: 'pipe', timeout: 30000 }
+      { stdio: 'pipe', timeout: 30000 },
     );
     if (res.status !== 0 || !existsSync(pngPath)) {
-      throw new Error(`Screenshot failed (exit ${res.status}): ${res.stderr?.toString() || ''}`);
+      throw new Error(
+        `Screenshot failed (exit ${res.status}): ${res.stderr?.toString() || ''}`,
+      );
     }
   } finally {
     removeBrowserProfile(profileDir);
@@ -681,8 +698,7 @@ function buildRhythmCompareHtml(outputHint: string): string {
     },
     {
       type: BlockType.Paragraph,
-      content:
-        '真正安顿人心的，从来不是喧嚣的答案，而是月下这片刻的留白。',
+      content: '真正安顿人心的，从来不是喧嚣的答案，而是月下这片刻的留白。',
     },
   ];
 
@@ -725,7 +741,7 @@ function buildRhythmCompareHtml(outputHint: string): string {
       ...structuredClone(DEFAULT_SETTINGS),
       template: 'swiss-gallery',
     },
-    'editorial'
+    'editorial',
   );
   const afterContainer = document.createElement('div');
   renderer.renderExportCard(afterContainer, blocks, page, template, {
@@ -751,8 +767,12 @@ function buildRhythmCompareHtml(outputHint: string): string {
     },
   });
 
-  const beforeCardHtml = serializeWithShadowDom(beforeContainer.firstElementChild!);
-  const afterCardHtml = serializeWithShadowDom(afterContainer.firstElementChild!);
+  const beforeCardHtml = serializeWithShadowDom(
+    beforeContainer.firstElementChild!,
+  );
+  const afterCardHtml = serializeWithShadowDom(
+    afterContainer.firstElementChild!,
+  );
 
   return `<!doctype html>
 <html lang="zh-CN">
@@ -896,7 +916,10 @@ async function main() {
       throw new Error('Headless Edge/Chrome not found for --rhythm-compare.');
     }
     mkdirSync(dirname(opts.rhythmCompareOut), { recursive: true });
-    const tmpHtml = resolve(dirname(opts.rhythmCompareOut), '.rhythm-compare.tmp.html');
+    const tmpHtml = resolve(
+      dirname(opts.rhythmCompareOut),
+      '.rhythm-compare.tmp.html',
+    );
     try {
       writeFileSync(tmpHtml, buildRhythmCompareHtml(opts.rhythmCompareOut));
       captureScreenshot(browser, tmpHtml, opts.rhythmCompareOut, 1180, 930);
@@ -921,9 +944,11 @@ async function main() {
       '3 个内置预设卡 + 保存当前组合输入框',
       { template: 'ink-editorial', outputMode: 'xhs' },
       async (view) => {
-        const presetBtn = view.containerEl.querySelector('.smart-red-preset-btn') as HTMLButtonElement | null;
+        const presetBtn = view.containerEl.querySelector(
+          '.smart-red-preset-btn',
+        ) as HTMLButtonElement | null;
         presetBtn?.click();
-      }
+      },
     ),
     await renderScenario(
       'xhs-style',
@@ -931,9 +956,11 @@ async function main() {
       '旗舰 3 套 + 双色点配色 + 封面布局 + 滑块 + 极简页眉开关',
       { template: 'ink-editorial', outputMode: 'xhs' },
       async (view) => {
-        const tplBtn = view.containerEl.querySelector('.smart-red-template-btn') as HTMLButtonElement | null;
+        const tplBtn = view.containerEl.querySelector(
+          '.smart-red-template-btn',
+        ) as HTMLButtonElement | null;
         tplBtn?.click();
-      }
+      },
     ),
     await renderScenario(
       'xhs-filmstrip',
@@ -941,15 +968,17 @@ async function main() {
       '浮层圆角托盘 + 缩略卡下方居中图注',
       { template: 'ink-editorial', outputMode: 'xhs' },
       async (view) => {
-        const pillBtn = view.containerEl.querySelector('.smart-red-filmstrip-pill') as HTMLButtonElement | null;
+        const pillBtn = view.containerEl.querySelector(
+          '.smart-red-filmstrip-pill',
+        ) as HTMLButtonElement | null;
         pillBtn?.click();
-      }
+      },
     ),
     await renderScenario(
       'wechat-dark-tpl',
       '4. 公众号 · 深色模板（深墨刊物）',
       '零白边 + 零小红书控件 + 深色模板隐藏「暗色模拟」',
-      { template: 'ink-editorial', outputMode: 'wechat' }
+      { template: 'ink-editorial', outputMode: 'wechat' },
     ),
     await renderScenario(
       'wechat-light-style',
@@ -958,12 +987,18 @@ async function main() {
       {
         template: 'swiss-gallery',
         outputMode: 'wechat',
-        wechat: { ...DEFAULT_SETTINGS.wechat, darkPreview: false, dividerMode: 'hairline' },
+        wechat: {
+          ...DEFAULT_SETTINGS.wechat,
+          darkPreview: false,
+          dividerMode: 'hairline',
+        },
       },
       async (view) => {
-        const tplBtn = view.containerEl.querySelector('.smart-red-template-btn') as HTMLButtonElement | null;
+        const tplBtn = view.containerEl.querySelector(
+          '.smart-red-template-btn',
+        ) as HTMLButtonElement | null;
         tplBtn?.click();
-      }
+      },
     ),
     await renderScenario(
       'wechat-light-darksim',
@@ -972,14 +1007,21 @@ async function main() {
       {
         template: 'swiss-gallery',
         outputMode: 'wechat',
-        wechat: { ...DEFAULT_SETTINGS.wechat, darkPreview: true, dividerMode: 'hairline' },
-      }
+        wechat: {
+          ...DEFAULT_SETTINGS.wechat,
+          darkPreview: true,
+          dividerMode: 'hairline',
+        },
+      },
     ),
   ];
 
   const initialTheme = opts.theme === 'light' ? 'light' : 'dark';
   const htmlPath = resolve(opts.outDir, 'preview-sidebar.html');
-  writeFileSync(htmlPath, buildHtmlDocument(scenarios, stylesCss, initialTheme, opts.width));
+  writeFileSync(
+    htmlPath,
+    buildHtmlDocument(scenarios, stylesCss, initialTheme, opts.width),
+  );
   console.log(`Wrote ${htmlPath} (${scenarios.length} real RedView panels)`);
 
   if (!opts.screenshot) return;
@@ -989,7 +1031,8 @@ async function main() {
     throw new Error('Headless Edge/Chrome not found for --screenshot.');
   }
 
-  const themes: Array<'dark' | 'light'> = opts.theme === 'both' ? ['dark', 'light'] : [opts.theme];
+  const themes: Array<'dark' | 'light'> =
+    opts.theme === 'both' ? ['dark', 'light'] : [opts.theme];
   const shotWidth = opts.width * 3 + 100;
   const shotHeight = 1800;
   let lastShotPath = '';
@@ -997,17 +1040,32 @@ async function main() {
   for (const theme of themes) {
     const themeHtmlPath = resolve(opts.outDir, `preview-sidebar-${theme}.html`);
     const themePngPath = resolve(opts.outDir, `preview-sidebar-${theme}.png`);
-    writeFileSync(themeHtmlPath, buildHtmlDocument(scenarios, stylesCss, theme, opts.width));
-    captureScreenshot(browser, themeHtmlPath, themePngPath, shotWidth, shotHeight);
+    writeFileSync(
+      themeHtmlPath,
+      buildHtmlDocument(scenarios, stylesCss, theme, opts.width),
+    );
+    captureScreenshot(
+      browser,
+      themeHtmlPath,
+      themePngPath,
+      shotWidth,
+      shotHeight,
+    );
     rmSync(themeHtmlPath, { force: true });
     console.log(`Captured ${themePngPath}`);
     lastShotPath = themePngPath;
   }
 
   if (opts.compareBefore && existsSync(opts.compareBefore) && lastShotPath) {
-    const compareHtmlPath = resolve(opts.outDir, 'preview-sidebar-compare.html');
+    const compareHtmlPath = resolve(
+      opts.outDir,
+      'preview-sidebar-compare.html',
+    );
     const comparePngPath = resolve(opts.outDir, 'preview-sidebar-compare.png');
-    writeFileSync(compareHtmlPath, buildCompareHtml(opts.compareBefore, lastShotPath));
+    writeFileSync(
+      compareHtmlPath,
+      buildCompareHtml(opts.compareBefore, lastShotPath),
+    );
     captureScreenshot(browser, compareHtmlPath, comparePngPath, 1920, 1280);
     rmSync(compareHtmlPath, { force: true });
     console.log(`Captured side-by-side comparison ${comparePngPath}`);

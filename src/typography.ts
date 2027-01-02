@@ -15,7 +15,9 @@ export function usesOwnPalette(templateId: string | undefined): boolean {
   return !!templateId && OWN_PALETTE_TEMPLATES.has(templateId);
 }
 
-function paletteColors(theme: Partial<TemplateThemeOverrides>): Partial<TemplateThemeOverrides> {
+function paletteColors(
+  theme: Partial<TemplateThemeOverrides>,
+): Partial<TemplateThemeOverrides> {
   const colors: Partial<TemplateThemeOverrides> = {};
   for (const key of THEME_COLOR_KEYS) {
     const value = theme[key];
@@ -71,12 +73,14 @@ export const READING_RHYTHMS: ReadingRhythmPreset[] = [
 ];
 
 export function getReadingRhythm(id: ReadingRhythmId): ReadingRhythmPreset {
-  return READING_RHYTHMS.find((preset) => preset.id === id) ?? READING_RHYTHMS[1];
+  return (
+    READING_RHYTHMS.find((preset) => preset.id === id) ?? READING_RHYTHMS[1]
+  );
 }
 
 export function applyReadingRhythm(
   settings: SmartRedSettings,
-  id: ReadingRhythmId
+  id: ReadingRhythmId,
 ): SmartRedSettings {
   const preset = getReadingRhythm(id);
   return {
@@ -96,7 +100,9 @@ export function applyReadingRhythm(
 const approxEqual = (a: number | undefined, b: number): boolean =>
   typeof a === 'number' && Number.isFinite(a) && Math.abs(a - b) <= 0.001;
 
-export function detectReadingRhythm(settings: SmartRedSettings): ReadingRhythmId | null {
+export function detectReadingRhythm(
+  settings: SmartRedSettings,
+): ReadingRhythmId | null {
   const theme = settings.theme;
   for (const preset of READING_RHYTHMS) {
     if (
@@ -117,7 +123,8 @@ export function getActiveTypography(settings: SmartRedSettings): {
   chromeFontSize: number;
   theme: Partial<TemplateThemeOverrides>;
 } {
-  const paletteChosen = !!settings.paletteId && settings.paletteId !== 'template';
+  const paletteChosen =
+    !!settings.paletteId && settings.paletteId !== 'template';
   if (usesOwnPalette(settings.template)) {
     const theme: Partial<TemplateThemeOverrides> = {
       spacing: settings.theme.spacing,
@@ -135,7 +142,11 @@ export function getActiveTypography(settings: SmartRedSettings): {
       theme,
     };
   }
-  return { fontSize: settings.fontSize, chromeFontSize: settings.chromeFontSize, theme: settings.theme };
+  return {
+    fontSize: settings.fontSize,
+    chromeFontSize: settings.chromeFontSize,
+    theme: settings.theme,
+  };
 }
 
 export function scaledHeadingSizes(fontSize: number): number[] {

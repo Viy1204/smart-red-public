@@ -19,10 +19,7 @@ import {
 } from './palettes';
 
 export { THEME_PRESETS, type ThemePreset } from './palettes';
-import {
-  getActiveTypography,
-  usesOwnPalette,
-} from './typography';
+import { getActiveTypography, usesOwnPalette } from './typography';
 
 export type HeadingSplitLevel = 'h1' | 'h2';
 export type OutputMode = 'xhs' | 'wechat';
@@ -55,12 +52,16 @@ export interface SmartRedSettings {
   exportPixelRatio: number;
 }
 
-
 export const DEFAULT_SETTINGS: SmartRedSettings = {
   outputMode: 'xhs',
   brandPresets: cloneDefaultBrandPresets(),
   activePresetId: undefined,
-  wechat: { dividerMode: 'ignore', darkPreview: false, baseFontSize: 15, appendReferences: true },
+  wechat: {
+    dividerMode: 'ignore',
+    darkPreview: false,
+    baseFontSize: 15,
+    appendReferences: true,
+  },
   template: 'swiss-gallery',
   fontSize: 31,
   chromeFontSize: 22,
@@ -115,7 +116,7 @@ export class SmartRedSettingTab extends PluginSettingTab {
     name: string,
     desc: string,
     get: () => string,
-    set: (value: string) => void
+    set: (value: string) => void,
   ): void {
     new Setting(containerEl)
       .setName(name)
@@ -126,7 +127,7 @@ export class SmartRedSettingTab extends PluginSettingTab {
           this.plugin.settings.paletteId = 'custom';
           await this.plugin.saveSettings();
           this.plugin.refreshView();
-        })
+        }),
       )
       .addExtraButton((button) =>
         button
@@ -138,7 +139,7 @@ export class SmartRedSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
             this.plugin.refreshView();
             this.display();
-          })
+          }),
       );
   }
 
@@ -153,25 +154,30 @@ export class SmartRedSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName('默认分页符')
       .setDesc('公众号文章中水平分隔线的处理方式。')
-      .addDropdown((dropdown) => dropdown
-        .addOption('ignore', '忽略')
-        .addOption('hairline', '细线')
-        .setValue(this.plugin.settings.wechat.dividerMode)
-        .onChange(async (value) => {
-          this.plugin.settings.wechat.dividerMode = value === 'hairline' ? 'hairline' : 'ignore';
-          await this.plugin.saveSettings();
-          this.plugin.refreshView();
-        }));
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption('ignore', '忽略')
+          .addOption('hairline', '细线')
+          .setValue(this.plugin.settings.wechat.dividerMode)
+          .onChange(async (value) => {
+            this.plugin.settings.wechat.dividerMode =
+              value === 'hairline' ? 'hairline' : 'ignore';
+            await this.plugin.saveSettings();
+            this.plugin.refreshView();
+          }),
+      );
     new Setting(containerEl)
       .setName('附加参考链接')
       .setDesc('将正文中的外链汇总到文章末尾。')
-      .addToggle((toggle) => toggle
-        .setValue(this.plugin.settings.wechat.appendReferences !== false)
-        .onChange(async (value) => {
-          this.plugin.settings.wechat.appendReferences = value;
-          await this.plugin.saveSettings();
-          this.plugin.refreshView();
-        }));
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.wechat.appendReferences !== false)
+          .onChange(async (value) => {
+            this.plugin.settings.wechat.appendReferences = value;
+            await this.plugin.saveSettings();
+            this.plugin.refreshView();
+          }),
+      );
 
     new Setting(containerEl)
       .setName('模板')
@@ -184,9 +190,13 @@ export class SmartRedSettingTab extends PluginSettingTab {
           .setValue(getTemplate(this.plugin.settings.template).name)
           .onChange(async (value) => {
             const nextTemplate = getTemplate(value);
-            this.plugin.settings.template = nextTemplate.name as SmartRedSettings['template'];
+            this.plugin.settings.template =
+              nextTemplate.name as SmartRedSettings['template'];
             const palette = getPalette(this.plugin.settings.paletteId);
-            if (palette?.tone && palette.tone !== templateTone(nextTemplate.backgroundColor)) {
+            if (
+              palette?.tone &&
+              palette.tone !== templateTone(nextTemplate.backgroundColor)
+            ) {
               applyThemePreset(this.plugin.settings, DEFAULT_PALETTE);
             }
             await this.plugin.saveSettings();
@@ -236,7 +246,7 @@ export class SmartRedSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName('保留单行换行')
       .setDesc(
-        '段落内单独一个换行也按换行显示，与关闭“严格换行”的 Obsidian 一致。关闭后按 CommonMark 处理：只有行尾两个空格或反斜杠才换行。'
+        '段落内单独一个换行也按换行显示，与关闭“严格换行”的 Obsidian 一致。关闭后按 CommonMark 处理：只有行尾两个空格或反斜杠才换行。',
       )
       .addToggle((toggle) => {
         toggle
@@ -256,7 +266,9 @@ export class SmartRedSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('头像')
-      .setDesc('显示在卡片页眉的图片：可填 URL、笔记库中的文件名/路径，或 avatar.png 形式的嵌入。')
+      .setDesc(
+        '显示在卡片页眉的图片：可填 URL、笔记库中的文件名/路径，或 avatar.png 形式的嵌入。',
+      )
       .addText((text) => {
         text
           .setValue(this.plugin.settings.user.avatar)
@@ -347,7 +359,9 @@ export class SmartRedSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('显示页脚')
-      .setDesc('显示每页底部的分隔线、「未完 · 接下页」提示与页码（也可在右侧样式弹窗中一键开关）。')
+      .setDesc(
+        '显示每页底部的分隔线、「未完 · 接下页」提示与页码（也可在右侧样式弹窗中一键开关）。',
+      )
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.user.showFooter)
@@ -383,14 +397,16 @@ export class SmartRedSettingTab extends PluginSettingTab {
             this.plugin.settings.topSafeArea = value;
             await this.plugin.saveSettings();
             this.plugin.refreshView();
-          })
+          }),
       );
 
     new Setting(containerEl).setName('封面').setHeading();
 
     new Setting(containerEl)
       .setName('启用封面')
-      .setDesc('在正文前添加一页大字标题封面（导出为 <标题>-00.png）。正文第一页仍保留标题。')
+      .setDesc(
+        '在正文前添加一页大字标题封面（导出为 <标题>-00.png）。正文第一页仍保留标题。',
+      )
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.cover.enabled)
@@ -453,15 +469,21 @@ export class SmartRedSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('配色预设')
-      .setDesc('“默认配色”保留模板原色；深色模板建议选深色方案，浅色模板建议选浅色方案。')
+      .setDesc(
+        '“默认配色”保留模板原色；深色模板建议选深色方案，浅色模板建议选浅色方案。',
+      )
       .addDropdown((dropdown) => {
         dropdown.addOption(DEFAULT_PALETTE_ID, '默认配色');
         for (const preset of THEME_PRESETS) {
-          if (preset.id !== DEFAULT_PALETTE_ID) dropdown.addOption(preset.id, preset.label);
+          if (preset.id !== DEFAULT_PALETTE_ID)
+            dropdown.addOption(preset.id, preset.label);
         }
         dropdown.addOption('custom', '自定义');
-        dropdown.selectEl.options[dropdown.selectEl.options.length - 1].disabled = true;
-        const current = getPalette(this.plugin.settings.paletteId)?.id ?? 'custom';
+        dropdown.selectEl.options[
+          dropdown.selectEl.options.length - 1
+        ].disabled = true;
+        const current =
+          getPalette(this.plugin.settings.paletteId)?.id ?? 'custom';
         dropdown.setValue(current).onChange(async (value) => {
           const preset = getPalette(value);
           if (!preset) return;
@@ -536,7 +558,9 @@ export class SmartRedSettingTab extends PluginSettingTab {
       '加粗颜色',
       '**加粗**文字的颜色；可恢复模板默认',
       () => this.plugin.settings.theme.boldColor ?? '',
-      (value) => { this.plugin.settings.theme.boldColor = value; }
+      (value) => {
+        this.plugin.settings.theme.boldColor = value;
+      },
     );
 
     this.colorSetting(
@@ -544,7 +568,9 @@ export class SmartRedSettingTab extends PluginSettingTab {
       '高亮颜色',
       '==高亮==文字的背景色；可恢复模板默认',
       () => this.plugin.settings.theme.highlightColor ?? '',
-      (value) => { this.plugin.settings.theme.highlightColor = value; }
+      (value) => {
+        this.plugin.settings.theme.highlightColor = value;
+      },
     );
 
     this.colorSetting(
@@ -552,7 +578,9 @@ export class SmartRedSettingTab extends PluginSettingTab {
       '一级标题颜色',
       '# 一级标题的颜色；可恢复模板默认',
       () => this.plugin.settings.theme.h1Color ?? '',
-      (value) => { this.plugin.settings.theme.h1Color = value; }
+      (value) => {
+        this.plugin.settings.theme.h1Color = value;
+      },
     );
 
     this.colorSetting(
@@ -560,7 +588,9 @@ export class SmartRedSettingTab extends PluginSettingTab {
       '二级标题颜色',
       '## 二级标题的颜色；可恢复模板默认',
       () => this.plugin.settings.theme.h2Color ?? '',
-      (value) => { this.plugin.settings.theme.h2Color = value; }
+      (value) => {
+        this.plugin.settings.theme.h2Color = value;
+      },
     );
 
     this.colorSetting(
@@ -568,7 +598,9 @@ export class SmartRedSettingTab extends PluginSettingTab {
       '三级标题颜色',
       '### 三级标题的颜色；可恢复模板默认',
       () => this.plugin.settings.theme.h3Color ?? '',
-      (value) => { this.plugin.settings.theme.h3Color = value; }
+      (value) => {
+        this.plugin.settings.theme.h3Color = value;
+      },
     );
 
     new Setting(containerEl)
@@ -611,12 +643,14 @@ export class SmartRedSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
             this.plugin.refreshView();
             this.display();
-          })
+          }),
       );
 
     new Setting(containerEl)
       .setName('避免孤行')
-      .setDesc('段落跨页时，避免把最后一行单独留在下一张卡片；开启后页面底部可能多留一点空白。')
+      .setDesc(
+        '段落跨页时，避免把最后一行单独留在下一张卡片；开启后页面底部可能多留一点空白。',
+      )
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.avoidWidows !== false)

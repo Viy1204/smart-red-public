@@ -1,5 +1,5 @@
-import type { SemanticBlock } from "../types";
-import type { PaginationDecision } from "../pagination-engine";
+import type { SemanticBlock } from '../types';
+import type { PaginationDecision } from '../pagination-engine';
 
 export interface TemplateUserInfo {
   avatar: string;
@@ -41,8 +41,8 @@ export interface TemplateRenderContext {
   sidePadding?: number;
 }
 
-export type CoverLayout = "classic" | "poster" | "split";
-export type CoverLayoutSetting = "auto" | CoverLayout;
+export type CoverLayout = 'classic' | 'poster' | 'split';
+export type CoverLayoutSetting = 'auto' | CoverLayout;
 
 export interface CoverRenderContext extends TemplateRenderContext {
   title: string;
@@ -53,9 +53,10 @@ export interface CoverRenderContext extends TemplateRenderContext {
   coverImage?: string;
 }
 
-export type TemplateCategory = "featured" | "editorial" | "brief" | "magazine" | "brand";
-export type TemplatePaletteMode = "semantic" | "legacy-custom";
-export type TemplateTypographyMode = "scaled" | "fixed";
+export type TemplateCategory =
+  'featured' | 'editorial' | 'brief' | 'magazine' | 'brand';
+export type TemplatePaletteMode = 'semantic' | 'legacy-custom';
+export type TemplateTypographyMode = 'scaled' | 'fixed';
 export type TemplateCoverLayout = CoverLayout;
 
 export interface Template {
@@ -81,7 +82,7 @@ export interface Template {
     el: HTMLElement,
     blocks: SemanticBlock[],
     page: PaginationDecision,
-    context?: TemplateRenderContext
+    context?: TemplateRenderContext,
   ): void;
   layoutCover(el: HTMLElement, context: CoverRenderContext): void;
 }

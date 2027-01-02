@@ -1,31 +1,31 @@
 export type TemplateId =
-  | "swiss-gallery"
-  | "chromatic-poster"
-  | "ink-editorial"
-  | "data-brief"
-  | "letter"
-  | "dossier"
-  | "editorial"
-  | "monochrome"
-  | "neo-grid"
-  | "warm-zine"
-  | "warm-sun"
-  | "memo"
-  | "noir-magazine"
-  | "ivory-essay"
-  | "red-ledger"
-  | "slate-journal"
-  | "pearl-magazine"
-  | "ink-report"
-  | "claude"
-  | "minimax"
-  | "xai"
-  | "lovable"
-  | "notion"
-  | "figma"
-  | "apple"
-  | "the-verge"
-  | "wired";
+  | 'swiss-gallery'
+  | 'chromatic-poster'
+  | 'ink-editorial'
+  | 'data-brief'
+  | 'letter'
+  | 'dossier'
+  | 'editorial'
+  | 'monochrome'
+  | 'neo-grid'
+  | 'warm-zine'
+  | 'warm-sun'
+  | 'memo'
+  | 'noir-magazine'
+  | 'ivory-essay'
+  | 'red-ledger'
+  | 'slate-journal'
+  | 'pearl-magazine'
+  | 'ink-report'
+  | 'claude'
+  | 'minimax'
+  | 'xai'
+  | 'lovable'
+  | 'notion'
+  | 'figma'
+  | 'apple'
+  | 'the-verge'
+  | 'wired';
 
 export {
   escapeHtml,
@@ -36,14 +36,14 @@ export {
   renderCodeBlock,
   renderBlock,
   renderBlocks,
-} from "./blocks";
+} from './blocks';
 
 export {
   renderChrome,
   layoutArticleCard,
   type TemplateChrome,
   type ChromeTopRenderer,
-} from "./chrome";
+} from './chrome';
 
 export {
   COVER_TITLE_MIN_PX,
@@ -52,4 +52,4 @@ export {
   coverTitleFontSize,
   fitCoverTitle,
   layoutTitleCover,
-} from "./cover";
+} from './cover';

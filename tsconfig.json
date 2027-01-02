@@ -12,18 +12,10 @@
     "isolatedModules": true,
     "strict": true,
     "strictNullChecks": true,
-    "lib": [
-      "DOM",
-      "DOM.Iterable",
-      "ES2020"
-    ],
+    "lib": ["DOM", "DOM.Iterable", "ES2020"],
     "allowSyntheticDefaultImports": true,
     "skipLibCheck": true
   },
-  "include": [
-    "src/**/*.ts"
-  ],
-  "exclude": [
-    "src/__tests__"
-  ]
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/__tests__"]
 }

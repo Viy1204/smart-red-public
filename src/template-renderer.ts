@@ -1,40 +1,46 @@
-import type { SemanticBlock } from "./types";
-import type { PaginationDecision } from "./pagination-engine";
+import type { SemanticBlock } from './types';
+import type { PaginationDecision } from './pagination-engine';
 import type {
   CoverRenderContext,
   Template,
   TemplateRenderContext,
   TemplateUserInfo,
-} from "./templates/types";
-import { fitCoverTitle, resolveCoverLayout } from "./templates/cover";
-import { scaledHeadingSizes } from "./typography";
-import { deriveSemanticTokens, ensureContrast, resolveTemplateSemanticTokens } from "./palettes";
-import { isQuoteCardPage } from "./templates/blocks";
+} from './templates/types';
+import { fitCoverTitle, resolveCoverLayout } from './templates/cover';
+import { scaledHeadingSizes } from './typography';
+import {
+  deriveSemanticTokens,
+  ensureContrast,
+  resolveTemplateSemanticTokens,
+} from './palettes';
+import { isQuoteCardPage } from './templates/blocks';
 
-export function cardColorProperties(tokens: ReturnType<typeof deriveSemanticTokens>) {
+export function cardColorProperties(
+  tokens: ReturnType<typeof deriveSemanticTokens>,
+) {
   return {
-    "--paper": tokens.paper,
-    "--cover-paper": tokens.coverPaper,
-    "--body": tokens.body,
-    "--heading": tokens.heading,
-    "--quote": tokens.body,
-    "--accent": tokens.accent,
-    "--accent-soft": tokens.accentSoft,
-    "--strong-color": tokens.bold,
-    "--highlight-color": tokens.highlight,
-    "--h1-color": tokens.h1,
-    "--h2-color": tokens.h2,
-    "--h3-color": tokens.h3,
-    "--chrome": tokens.chrome,
-    "--muted": tokens.muted,
-    "--quote-bg": tokens.surface,
-    "--inline-code-bg": tokens.surface,
-    "--table-head": tokens.surface,
-    "--image-bg": tokens.imageBg,
-    "--rule": tokens.rule,
-    "--hairline": tokens.hairline,
-    "--code-bg": tokens.codeBg,
-    "--code": tokens.codeText,
+    '--paper': tokens.paper,
+    '--cover-paper': tokens.coverPaper,
+    '--body': tokens.body,
+    '--heading': tokens.heading,
+    '--quote': tokens.body,
+    '--accent': tokens.accent,
+    '--accent-soft': tokens.accentSoft,
+    '--strong-color': tokens.bold,
+    '--highlight-color': tokens.highlight,
+    '--h1-color': tokens.h1,
+    '--h2-color': tokens.h2,
+    '--h3-color': tokens.h3,
+    '--chrome': tokens.chrome,
+    '--muted': tokens.muted,
+    '--quote-bg': tokens.surface,
+    '--inline-code-bg': tokens.surface,
+    '--table-head': tokens.surface,
+    '--image-bg': tokens.imageBg,
+    '--rule': tokens.rule,
+    '--hairline': tokens.hairline,
+    '--code-bg': tokens.codeBg,
+    '--code': tokens.codeText,
   };
 }
 
@@ -46,7 +52,10 @@ export const HEADER_RESERVE_BASE_PX = 36;
 export const FOOTER_CONTENT_RESERVE_PX = 42;
 
 type ProfileUser = Partial<
-  Pick<TemplateUserInfo, "showHeader" | "showFooter" | "avatar" | "nickname" | "handle" | "subtitle">
+  Pick<
+    TemplateUserInfo,
+    'showHeader' | 'showFooter' | 'avatar' | 'nickname' | 'handle' | 'subtitle'
+  >
 >;
 
 const has = (v: string | undefined) => !!(v && v.trim());
@@ -54,12 +63,17 @@ const has = (v: string | undefined) => !!(v && v.trim());
 export function computeHeaderReserve(
   user: ProfileUser | undefined,
   chromeFontSize = 22,
-  templateMinPx = 0
+  templateMinPx = 0,
 ): number {
   if (user?.showHeader === false) return 0;
   const c = chromeFontSize || 22;
   const avatar = has(user?.avatar);
-  if (!avatar && !has(user?.nickname) && !has(user?.handle) && !has(user?.subtitle)) {
+  if (
+    !avatar &&
+    !has(user?.nickname) &&
+    !has(user?.handle) &&
+    !has(user?.subtitle)
+  ) {
     return Math.max(templateMinPx, HEADER_RESERVE_BASE_PX);
   }
   const lineFs: number[] = [];
@@ -67,7 +81,8 @@ export function computeHeaderReserve(
   if (has(user?.handle)) lineFs.push(c - 1);
   if (has(user?.subtitle)) lineFs.push(c - 4);
   const textCol =
-    lineFs.reduce((sum, fs) => sum + fs * 1.3, 0) + Math.max(0, lineFs.length - 1) * 5;
+    lineFs.reduce((sum, fs) => sum + fs * 1.3, 0) +
+    Math.max(0, lineFs.length - 1) * 5;
   const avatarPx = avatar ? c * 2.9 : 0;
   return Math.max(templateMinPx, Math.round(Math.max(avatarPx, textCol) + 24));
 }
@@ -76,7 +91,9 @@ export function footerReservePx(showFooter: boolean): number {
   return showFooter ? FOOTER_CONTENT_RESERVE_PX : 0;
 }
 
-type ConstructableStyleSheet = CSSStyleSheet & { replaceSync(text: string): void };
+type ConstructableStyleSheet = CSSStyleSheet & {
+  replaceSync(text: string): void;
+};
 type AdoptedShadowRoot = ShadowRoot & { adoptedStyleSheets: CSSStyleSheet[] };
 
 const stylesheetCache = new Map<string, CSSStyleSheet>();
@@ -97,15 +114,15 @@ export class TemplateRenderer {
     blocks: SemanticBlock[],
     page: PaginationDecision,
     template: Template,
-    context?: TemplateRenderContext
+    context?: TemplateRenderContext,
   ): HTMLElement {
     const cardEl = createDiv();
-    cardEl.className = `sr-card ${template.cardClassName}${isQuoteCardPage(blocks) ? " is-quote-card" : ""}`;
+    cardEl.className = `sr-card ${template.cardClassName}${isQuoteCardPage(blocks) ? ' is-quote-card' : ''}`;
     cardEl.setCssStyles({
       width: `${CARD_WIDTH}px`,
       height: `${CARD_HEIGHT}px`,
-      boxSizing: "border-box",
-      overflow: "hidden",
+      boxSizing: 'border-box',
+      overflow: 'hidden',
       backgroundColor: template.backgroundColor,
     });
     this.applyContextStyles(cardEl, template, context);
@@ -117,92 +134,102 @@ export class TemplateRenderer {
   private applyContextStyles(
     cardEl: HTMLElement,
     template: Template,
-    context?: TemplateRenderContext
+    context?: TemplateRenderContext,
   ) {
     const theme = context?.theme;
     const fontSize = context?.fontSize;
     const chromeFontSize = context?.chromeFontSize;
-    if (template.typographyMode === "scaled") {
+    if (template.typographyMode === 'scaled') {
       const sizes = scaledHeadingSizes(fontSize || template.baseFontSize);
       cardEl.setCssProps({
-        "--h1": `${sizes[0]}px`,
-        "--h2": `${sizes[1]}px`,
-        "--h3": `${sizes[2]}px`,
-        "--h4": `${sizes[3]}px`,
+        '--h1': `${sizes[0]}px`,
+        '--h2': `${sizes[1]}px`,
+        '--h3': `${sizes[2]}px`,
+        '--h4': `${sizes[3]}px`,
       });
     }
     cardEl.setCssProps({
-      "--header-reserve": `${computeHeaderReserve(context?.user, context?.chromeFontSize, template.headerReserveMinPx ?? 0)}px`,
-      "--footer-reserve": `${footerReservePx(context?.user?.showFooter !== false)}px`,
-      "--top-safe": `${Math.max(0, context?.topSafeArea ?? 0)}px`,
+      '--header-reserve': `${computeHeaderReserve(context?.user, context?.chromeFontSize, template.headerReserveMinPx ?? 0)}px`,
+      '--footer-reserve': `${footerReservePx(context?.user?.showFooter !== false)}px`,
+      '--top-safe': `${Math.max(0, context?.topSafeArea ?? 0)}px`,
       ...(context?.sidePadding && context.sidePadding > 0
-        ? { "--pad-x": `${Math.round(context.sidePadding)}px` }
+        ? { '--pad-x': `${Math.round(context.sidePadding)}px` }
         : {}),
-      ...(theme?.highlightColor ? { "--highlight-color": theme.highlightColor } : {}),
+      ...(theme?.highlightColor
+        ? { '--highlight-color': theme.highlightColor }
+        : {}),
     });
     if (fontSize) {
       cardEl.setCssStyles({ fontSize: `${fontSize}px` });
     }
     if (chromeFontSize) {
-      cardEl.setCssProps({ "--chrome-size": `${chromeFontSize}px` });
+      cardEl.setCssProps({ '--chrome-size': `${chromeFontSize}px` });
     }
     if (theme?.fontFamily) {
       cardEl.setCssProps({
-        "--body-font": theme.fontFamily,
-        "--display": theme.fontFamily,
-        "--caption": theme.fontFamily,
+        '--body-font': theme.fontFamily,
+        '--display': theme.fontFamily,
+        '--caption': theme.fontFamily,
       });
     }
     if (theme?.bodyFontFamily) {
-      cardEl.setCssProps({ "--body-font": theme.bodyFontFamily, "--caption": theme.bodyFontFamily });
+      cardEl.setCssProps({
+        '--body-font': theme.bodyFontFamily,
+        '--caption': theme.bodyFontFamily,
+      });
     }
     if (theme?.headingFontFamily) {
-      cardEl.setCssProps({ "--display": theme.headingFontFamily });
+      cardEl.setCssProps({ '--display': theme.headingFontFamily });
     }
     if (theme?.textColor) {
       cardEl.setCssProps({
-        "--body": theme.textColor,
-        "--heading": theme.textColor,
+        '--body': theme.textColor,
+        '--heading': theme.textColor,
       });
     }
     if (theme?.backgroundColor) {
-      cardEl.setCssProps({ "--paper": theme.backgroundColor });
+      cardEl.setCssProps({ '--paper': theme.backgroundColor });
       cardEl.setCssStyles({ backgroundColor: theme.backgroundColor });
     } else {
       cardEl.setCssStyles({ backgroundColor: template.backgroundColor });
     }
     if (theme?.accentColor) {
       cardEl.setCssProps({
-        "--accent": theme.accentColor,
-        "--accent-soft": theme.accentColor,
+        '--accent': theme.accentColor,
+        '--accent-soft': theme.accentColor,
       });
     }
     if (theme?.boldColor) {
-      cardEl.setCssProps({ "--strong-color": theme.boldColor });
+      cardEl.setCssProps({ '--strong-color': theme.boldColor });
     }
-    if (theme?.h1Color) cardEl.setCssProps({ "--h1-color": theme.h1Color });
-    if (theme?.h2Color) cardEl.setCssProps({ "--h2-color": theme.h2Color });
-    if (theme?.h3Color) cardEl.setCssProps({ "--h3-color": theme.h3Color });
-    const tokens = theme?.textColor && theme.backgroundColor
-      ? deriveSemanticTokens(theme, template.backgroundColor)
-      : undefined;
+    if (theme?.h1Color) cardEl.setCssProps({ '--h1-color': theme.h1Color });
+    if (theme?.h2Color) cardEl.setCssProps({ '--h2-color': theme.h2Color });
+    if (theme?.h3Color) cardEl.setCssProps({ '--h3-color': theme.h3Color });
+    const tokens =
+      theme?.textColor && theme.backgroundColor
+        ? deriveSemanticTokens(theme, template.backgroundColor)
+        : undefined;
     if (tokens) {
       cardEl.setCssStyles({ backgroundColor: tokens.paper });
       cardEl.setCssProps(cardColorProperties(tokens));
     }
-    if (typeof theme?.spacing === "number" && theme.spacing > 0) {
-      cardEl.setCssProps({ "--para-gap": `${theme.spacing}px` });
-    }
-    if (typeof theme?.lineHeight === "number" && theme.lineHeight >= 1.2 && theme.lineHeight <= 2.4) {
-      cardEl.setCssProps({ "--line-height": String(theme.lineHeight) });
+    if (typeof theme?.spacing === 'number' && theme.spacing > 0) {
+      cardEl.setCssProps({ '--para-gap': `${theme.spacing}px` });
     }
     if (
-      typeof theme?.letterSpacing === "number" &&
+      typeof theme?.lineHeight === 'number' &&
+      theme.lineHeight >= 1.2 &&
+      theme.lineHeight <= 2.4
+    ) {
+      cardEl.setCssProps({ '--line-height': String(theme.lineHeight) });
+    }
+    if (
+      typeof theme?.letterSpacing === 'number' &&
       Number.isFinite(theme.letterSpacing) &&
       theme.letterSpacing >= -0.05 &&
       theme.letterSpacing <= 0.15
     ) {
-      cardEl.setCssProps({ "--letter-spacing": `${theme.letterSpacing}em` });
+      cardEl.setCssProps({ '--letter-spacing': `${theme.letterSpacing}em` });
     }
     return tokens;
   }
@@ -212,9 +239,11 @@ export class TemplateRenderer {
     blocks: SemanticBlock[],
     page: PaginationDecision,
     template: Template,
-    context?: TemplateRenderContext
+    context?: TemplateRenderContext,
   ): ShadowRoot {
-    const shadow = container.attachShadow({ mode: "open" }) as AdoptedShadowRoot;
+    const shadow = container.attachShadow({
+      mode: 'open',
+    }) as AdoptedShadowRoot;
 
     shadow.adoptedStyleSheets = [getStylesheet(template)];
     shadow.appendChild(this.createCardElement(blocks, page, template, context));
@@ -228,7 +257,7 @@ export class TemplateRenderer {
     blocks: SemanticBlock[],
     page: PaginationDecision,
     template: Template,
-    context?: TemplateRenderContext
+    context?: TemplateRenderContext,
   ): HTMLElement {
     while (container.firstChild) {
       container.removeChild(container.firstChild);
@@ -236,46 +265,54 @@ export class TemplateRenderer {
     container.setCssStyles({
       width: `${CARD_WIDTH}px`,
       height: `${CARD_HEIGHT}px`,
-      backgroundColor: context?.theme?.backgroundColor || template.backgroundColor,
-      overflow: "hidden",
-      boxSizing: "border-box",
+      backgroundColor:
+        context?.theme?.backgroundColor || template.backgroundColor,
+      overflow: 'hidden',
+      boxSizing: 'border-box',
     });
 
     const cardEl = this.createCardElement(blocks, page, template, context);
-    cardEl.className = `sr-card ${template.cardClassName}${isQuoteCardPage(blocks) ? " is-quote-card" : ""}`;
+    cardEl.className = `sr-card ${template.cardClassName}${isQuoteCardPage(blocks) ? ' is-quote-card' : ''}`;
     container.appendChild(cardEl);
     return cardEl;
   }
 
-  private createCoverCardElement(template: Template, context: CoverRenderContext): HTMLElement {
+  private createCoverCardElement(
+    template: Template,
+    context: CoverRenderContext,
+  ): HTMLElement {
     const cardEl = createDiv();
     cardEl.className = `sr-card ${template.cardClassName}`;
     cardEl.setCssStyles({
       width: `${CARD_WIDTH}px`,
       height: `${CARD_HEIGHT}px`,
-      boxSizing: "border-box",
-      overflow: "hidden",
+      boxSizing: 'border-box',
+      overflow: 'hidden',
       backgroundColor: template.backgroundColor,
     });
     const palette = this.applyContextStyles(cardEl, template, context);
     cardEl.setCssProps({
-      "--header-reserve": "24px",
-      "--footer-reserve": "110px",
+      '--header-reserve': '24px',
+      '--footer-reserve': '110px',
     });
 
-    const layout = resolveCoverLayout(context.coverLayout, template.defaultCoverLayout);
-    cardEl.classList.add("is-cover", `cover-layout-${layout}`);
+    const layout = resolveCoverLayout(
+      context.coverLayout,
+      template.defaultCoverLayout,
+    );
+    cardEl.classList.add('is-cover', `cover-layout-${layout}`);
 
-    if (template.paletteMode === "semantic" && palette) {
+    if (template.paletteMode === 'semantic' && palette) {
       const { coverPaper } = palette;
       cardEl.setCssStyles({ backgroundColor: coverPaper });
-      cardEl.setCssProps({ "--cover-paper": coverPaper });
+      cardEl.setCssProps({ '--cover-paper': coverPaper });
     }
-    if (context.title?.includes("==")) {
-      const { bold, highlight, heading } = palette ?? resolveTemplateSemanticTokens(template, context.theme);
+    if (context.title?.includes('==')) {
+      const { bold, highlight, heading } =
+        palette ?? resolveTemplateSemanticTokens(template, context.theme);
       cardEl.setCssProps({
-        "--cover-highlight-bg": highlight,
-        "--cover-highlight-ink": ensureContrast(bold, highlight, heading, 4.5),
+        '--cover-highlight-bg': highlight,
+        '--cover-highlight-ink': ensureContrast(bold, highlight, heading, 4.5),
       });
     }
     template.layoutCover(cardEl, { ...context, coverLayout: layout });
@@ -283,8 +320,8 @@ export class TemplateRenderer {
   }
 
   private fitCoverCard(cardEl: HTMLElement): void {
-    const titleEl = cardEl.querySelector<HTMLElement>(".cover-title");
-    const boxEl = cardEl.querySelector<HTMLElement>(".cover-title-box");
+    const titleEl = cardEl.querySelector<HTMLElement>('.cover-title');
+    const boxEl = cardEl.querySelector<HTMLElement>('.cover-title-box');
     if (titleEl && boxEl) {
       fitCoverTitle(titleEl, boxEl);
     }
@@ -293,9 +330,11 @@ export class TemplateRenderer {
   renderCoverCard(
     container: HTMLElement,
     template: Template,
-    context: CoverRenderContext
+    context: CoverRenderContext,
   ): ShadowRoot {
-    const shadow = container.attachShadow({ mode: "open" }) as AdoptedShadowRoot;
+    const shadow = container.attachShadow({
+      mode: 'open',
+    }) as AdoptedShadowRoot;
     shadow.adoptedStyleSheets = [getStylesheet(template)];
     const cardEl = this.createCoverCardElement(template, context);
     shadow.appendChild(cardEl);
@@ -306,7 +345,7 @@ export class TemplateRenderer {
   renderExportCoverCard(
     container: HTMLElement,
     template: Template,
-    context: CoverRenderContext
+    context: CoverRenderContext,
   ): HTMLElement {
     while (container.firstChild) {
       container.removeChild(container.firstChild);
@@ -314,9 +353,10 @@ export class TemplateRenderer {
     container.setCssStyles({
       width: `${CARD_WIDTH}px`,
       height: `${CARD_HEIGHT}px`,
-      backgroundColor: context?.theme?.backgroundColor || template.backgroundColor,
-      overflow: "hidden",
-      boxSizing: "border-box",
+      backgroundColor:
+        context?.theme?.backgroundColor || template.backgroundColor,
+      overflow: 'hidden',
+      boxSizing: 'border-box',
     });
 
     const cardEl = this.createCoverCardElement(template, context);
@@ -330,7 +370,7 @@ export class TemplateRenderer {
     decisions: PaginationDecision[],
     blocks: SemanticBlock[],
     template: Template,
-    context?: TemplateRenderContext
+    context?: TemplateRenderContext,
   ): ShadowRoot[] {
     const roots: ShadowRoot[] = [];
 
@@ -339,7 +379,13 @@ export class TemplateRenderer {
       const wrapper = createDiv();
       parent.appendChild(wrapper);
 
-      const shadow = this.renderCard(wrapper, pageBlocks, page, template, context);
+      const shadow = this.renderCard(
+        wrapper,
+        pageBlocks,
+        page,
+        template,
+        context,
+      );
       roots.push(shadow);
     }
 
