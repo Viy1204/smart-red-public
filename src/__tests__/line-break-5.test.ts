@@ -1,5 +1,5 @@
 import { test, expect, describe } from "bun:test";
-import { breakLines } from "../cjk-line-breaker";
+import { breakLines, getBreakOpportunities } from "../cjk-line-breaker";
 function texts(lines: any[]): string[] { return lines.map((l) => l.text); }
 
 describe("batch 5", () => {
@@ -23,4 +23,63 @@ describe("batch 5", () => {
   test("t98", () => { const lines = breakLines("你好世界", 10); expect(texts(lines)).toEqual(["你好世界"]); });
   test("t99", () => { const lines = breakLines("hello", 10); expect(texts(lines)).toEqual(["hello"]); expect(lines.map(l => l.width)).toEqual([5]); });
   test("t100", () => { const lines = breakLines("你好世界", 10); expect(texts(lines)).toEqual(["你好世界"]); expect(lines.map(l => l.width)).toEqual([8]); });
+
+  test("t101 long CJK paragraph preserves text, offsets, and width bounds", () => {
+    const unit = "这是一段用于测试中文断行性能的段落文本，包含标点符号、数字12345以及英文字母abc。";
+    const text = unit.repeat(Math.ceil(10000 / unit.length)).slice(0, 10000);
+    const lines = breakLines(text, 40);
+    expect(lines.length).toBeGreaterThan(400);
+    expect(lines.map(l => l.text).join("")).toBe(text);
+    let expectedStart = 0;
+    for (const line of lines) {
+      expect(line.start).toBe(expectedStart);
+      expect(line.end).toBe(expectedStart + line.text.length);
+      expect(line.width).toBeLessThanOrEqual(40);
+      expectedStart = line.end;
+    }
+    expect(expectedStart).toBe(text.length);
+  });
+
+  test("t102 long segmented URL preserves text and updates URL state across wraps", () => {
+    const url = "https://example.com/" + "segment/".repeat(500);
+    expect(url.length).toBe(4020);
+    const lines = breakLines(url, 40);
+    expect(lines.map(l => l.text).join("")).toBe(url);
+    expect(lines[0].text).toBe(url.slice(0, 40));
+    let expectedStart = 0;
+    for (const line of lines) {
+      expect(line.start).toBe(expectedStart);
+      expect(line.end).toBe(expectedStart + line.text.length);
+      expect(line.width).toBeLessThanOrEqual(40);
+      expectedStart = line.end;
+    }
+    expect(expectedStart).toBe(url.length);
+
+    const mixed = "前缀说明文字 " + "https://example.com/a/b/c/d/e/f" + " 后续中文说明。";
+    const mixedLines = breakLines(mixed, 14);
+    expect(mixedLines.map(l => l.text).join("")).toBe(mixed);
+
+    const barePrefix = "https:// foo bar baz";
+    const bareLines = breakLines(barePrefix, 12);
+    expect(bareLines.map(l => l.text).join("")).toBe(barePrefix);
+    expect(texts(bareLines)).toEqual(["https:// ", "foo bar baz"]);
+  });
+
+  test("t103 repeated breakLines and getBreakOpportunities calls remain deterministic", () => {
+    const samples = [
+      "https://example.com/path/to/item?a=1&b=2 接着一段中文测试。",
+      "www.example.org/docs/guide/index.html",
+      "https:// 仅前缀不构成链接",
+      "春眠不觉晓，处处闻啼鸟。夜来风雨声，花落知多少。",
+    ];
+    const baselineLines = samples.map(s => breakLines(s, 16));
+    const baselineOpps = samples.map(s => getBreakOpportunities(s));
+
+    for (let round = 0; round < 20; round++) {
+      for (let idx = 0; idx < samples.length; idx++) {
+        expect(breakLines(samples[idx], 16)).toEqual(baselineLines[idx]);
+        expect(getBreakOpportunities(samples[idx])).toEqual(baselineOpps[idx]);
+      }
+    }
+  });
 });

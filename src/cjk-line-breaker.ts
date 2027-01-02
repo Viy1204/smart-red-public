@@ -51,12 +51,14 @@ function stringWidth(str: string): number {
   return width;
 }
 
+const SHARED_RULES = new Rules();
+
 const URL_RE =
-  /^(https?:\/\/|www\.)[a-zA-Z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/;
+  /(?:https?:\/\/|www\.)[a-zA-Z0-9\-._~:/?#[\]@!$&'()*+,;=%]/y;
 
 function isUrlStart(text: string, pos: number): boolean {
-  const slice = text.slice(pos);
-  return URL_RE.test(slice);
+  URL_RE.lastIndex = pos;
+  return URL_RE.test(text);
 }
 
 function isDigit(char: string): boolean {
@@ -75,15 +77,15 @@ export function breakLines(
     return [];
   }
 
-  const rules = new Rules();
   const breaks: Break[] = [];
-  for (const brk of rules.breaks(text)) {
+  for (const brk of SHARED_RULES.breaks(text)) {
     breaks.push(brk);
   }
 
   const breakPositions: number[] = [];
 
   let lineStart = 0;
+  let lineStartsWithUrl = isUrlStart(text, lineStart);
   let lineWidth = 0;
   let lastSafeBreak = -1;
   let breakIndex = 0;
@@ -105,6 +107,7 @@ export function breakLines(
 
       breakPositions.push(breakPos);
       lineStart = breakPos;
+      lineStartsWithUrl = isUrlStart(text, lineStart);
       lineWidth = stringWidth(text.slice(lineStart, i));
       lastSafeBreak = -1;
       continue;
@@ -120,7 +123,7 @@ export function breakLines(
       const startOk = !nextChar || !KINSOKU_START_PROHIBITED.has(nextChar);
       const endOk = !KINSOKU_END_PROHIBITED.has(char);
 
-      const inUrl = isUrlStart(text, lineStart) && pos < text.length && !/\s/.test(text[pos] ?? " ");
+      const inUrl = lineStartsWithUrl && pos < text.length && !/\s/.test(text[pos] ?? " ");
       const urlOk = !inUrl;
 
       const nextIsDigit = isDigit(nextChar ?? "");
@@ -163,9 +166,8 @@ export function breakLines(
 }
 
 export function getBreakOpportunities(text: string): number[] {
-  const rules = new Rules();
   const positions: number[] = [];
-  for (const brk of rules.breaks(text)) {
+  for (const brk of SHARED_RULES.breaks(text)) {
     positions.push(brk.position);
   }
   return positions;
