@@ -73,22 +73,7 @@ export function extractFrontmatterMeta(markdown: string): FrontmatterMeta {
   }
 }
 
-export interface MarkdownRendererAPI {
-  render(
-    markdown: string,
-    el: HTMLElement,
-    sourcePath: string,
-    component: unknown
-  ): Promise<void>;
-}
-
 export class MarkdownParser {
-  private renderer: MarkdownRendererAPI | null;
-
-  constructor(renderer?: MarkdownRendererAPI) {
-    this.renderer = renderer ?? null;
-  }
-
   parse(markdown: string, options?: { softLineBreaks?: boolean }): SemanticBlock[] {
     const preprocessed = this.preprocess(markdown);
     return this.parseBlocks(preprocessed, options?.softLineBreaks === true);
@@ -96,13 +81,6 @@ export class MarkdownParser {
 
   parseFrontmatter(markdown: string): FrontmatterMeta {
     return extractFrontmatterMeta(markdown);
-  }
-
-  async renderToHTML(block: SemanticBlock): Promise<string | null> {
-    if (!this.renderer) return null;
-    const div = createDiv();
-    await this.renderer.render(block.content, div, '', null);
-    return div.innerHTML;
   }
 
   private preprocess(markdown: string): string {
