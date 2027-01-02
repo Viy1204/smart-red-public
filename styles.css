@@ -1,8 +1,12 @@
 .smart-red-view {
-  --smart-red-accent: #d9483b;
-  --smart-red-accent-hover: #c53a2d;
-  --smart-red-accent-tint: rgba(217, 72, 59, 0.09);
-  --smart-red-accent-ring: rgba(217, 72, 59, 0.34);
+  --smart-red-accent-fill: #c53a2d;
+  --smart-red-accent-fill-hover: #b33226;
+  --smart-red-accent-ink: #c53a2d;
+  --smart-red-focus-ring: #c53a2d;
+  --smart-red-warning-ink: #925400;
+  --smart-red-control-border: #707070;
+  --smart-red-accent-tint: rgba(197, 58, 45, 0.09);
+  --smart-red-accent-ring: rgba(197, 58, 45, 0.34);
   --smart-red-popover-shadow: 0 18px 48px rgba(0, 0, 0, 0.24), 0 4px 12px rgba(0, 0, 0, 0.10);
   --smart-red-tray-shadow: 0 14px 36px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.10);
   --smart-red-pill-shadow: 0 6px 18px rgba(0, 0, 0, 0.16), 0 1px 4px rgba(0, 0, 0, 0.08);
@@ -26,16 +30,21 @@
 .smart-red-view .smart-red-segmented[hidden],
 .smart-red-view .smart-red-preset-dot[hidden],
 .smart-red-view .smart-red-font-select[hidden],
+.smart-red-view .smart-red-font-fallback-badge[hidden],
 .smart-red-view .smart-red-pill-dot[hidden] {
   display: none;
 }
 
 .theme-dark .smart-red-view,
 html[data-theme="dark"] .smart-red-view {
-  --smart-red-accent: #e05a4d;
-  --smart-red-accent-hover: #ea6b5e;
-  --smart-red-accent-tint: rgba(224, 90, 77, 0.16);
-  --smart-red-accent-ring: rgba(224, 90, 77, 0.44);
+  --smart-red-accent-fill: #c83e32;
+  --smart-red-accent-fill-hover: #b53429;
+  --smart-red-accent-ink: #f07468;
+  --smart-red-focus-ring: #f07468;
+  --smart-red-warning-ink: #f5b041;
+  --smart-red-control-border: #9c9c9c;
+  --smart-red-accent-tint: rgba(240, 116, 104, 0.16);
+  --smart-red-accent-ring: rgba(240, 116, 104, 0.44);
   --smart-red-popover-shadow: 0 20px 52px rgba(0, 0, 0, 0.54), 0 4px 14px rgba(0, 0, 0, 0.32);
   --smart-red-tray-shadow: 0 16px 40px rgba(0, 0, 0, 0.46), 0 3px 10px rgba(0, 0, 0, 0.28);
   --smart-red-pill-shadow: 0 8px 20px rgba(0, 0, 0, 0.38), 0 2px 6px rgba(0, 0, 0, 0.22);
@@ -80,7 +89,6 @@ html[data-theme="dark"] .smart-red-view {
   flex: 1 1 auto;
   justify-content: center;
   min-width: 0;
-  overflow: hidden;
 }
 
 .smart-red-right-group {
@@ -123,21 +131,19 @@ html[data-theme="dark"] .smart-red-view {
   transform: translateY(1px);
 }
 
-.smart-red-tool-btn:focus-visible,
-.smart-red-lock-btn:focus-visible,
-.smart-red-flagship-card:focus-visible,
-.smart-red-palette-pill:focus-visible,
-.smart-red-seg-btn:focus-visible,
-.smart-red-switch:focus-visible,
-.smart-red-canvas-arrow:focus-visible,
-.smart-red-filmstrip-pill:focus-visible,
-.smart-red-thumb-item:focus-visible,
-.smart-red-menu-item:focus-visible,
-.smart-red-preset-card:focus-visible,
-.smart-red-preset-save-btn:focus-visible,
-.smart-red-popover-link:focus-visible {
-  outline: 2px solid var(--smart-red-accent);
+.smart-red-view :is(button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible,
+.smart-red-wechat-inspector :is(button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--smart-red-focus-ring);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--background-primary);
+}
+
+.smart-red-view .smart-red-preview-container:focus-visible,
+.smart-red-view .smart-red-wechat-shell:focus-visible,
+.smart-red-wechat-inspector .smart-red-inspector-code:focus-visible {
+  outline: 2px solid var(--smart-red-focus-ring);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--background-primary);
 }
 
 .smart-red-tool-btn:disabled,
@@ -155,31 +161,31 @@ html[data-theme="dark"] .smart-red-view {
 .smart-red-tool-btn.is-active {
   color: var(--text-normal);
   background: var(--smart-red-accent-tint);
-  border-color: var(--smart-red-accent);
+  border-color: var(--smart-red-accent-ink);
 }
 
 .smart-red-lock-btn.is-active {
   color: #ffffff;
-  background: var(--smart-red-accent);
-  border-color: var(--smart-red-accent);
+  background: var(--smart-red-accent-fill);
+  border-color: var(--smart-red-accent-fill);
   font-weight: 600;
 }
 
 .smart-red-lock-btn.is-active:hover {
-  background: var(--smart-red-accent-hover);
-  border-color: var(--smart-red-accent-hover);
+  background: var(--smart-red-accent-fill-hover);
+  border-color: var(--smart-red-accent-fill-hover);
 }
 
 .smart-red-primary-btn {
   color: #ffffff;
-  background: var(--smart-red-accent);
-  border-color: var(--smart-red-accent);
+  background: var(--smart-red-accent-fill);
+  border-color: var(--smart-red-accent-fill);
   font-weight: 600;
 }
 
 .smart-red-primary-btn:hover {
-  background: var(--smart-red-accent-hover);
-  border-color: var(--smart-red-accent-hover);
+  background: var(--smart-red-accent-fill-hover);
+  border-color: var(--smart-red-accent-fill-hover);
 }
 
 .smart-red-mode-switch {
@@ -188,7 +194,7 @@ html[data-theme="dark"] .smart-red-view {
   flex: 0 0 auto;
   gap: 2px;
   padding: 2px;
-  height: 28px;
+  height: 30px;
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
   background: var(--background-primary-alt, var(--background-primary));
@@ -199,7 +205,8 @@ html[data-theme="dark"] .smart-red-view {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 22px;
+  min-height: 24px;
+  height: 24px;
   border: 0;
   border-radius: 6px;
   padding: 0 8px;
@@ -254,14 +261,14 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 
 .smart-red-preset-btn.is-open,
 .smart-red-template-btn.is-open {
-  border-color: var(--smart-red-accent);
+  border-color: var(--smart-red-accent-ink);
   background: var(--smart-red-accent-tint);
   color: var(--text-normal);
 }
 
 .smart-red-preset-btn.is-open .smart-red-template-caret,
 .smart-red-template-btn.is-open .smart-red-template-caret {
-  color: var(--smart-red-accent);
+  color: var(--smart-red-accent-ink);
   transform: rotate(180deg);
 }
 
@@ -276,7 +283,7 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 }
 
 .smart-red-preset-dot {
-  background: var(--smart-red-preset-dot, var(--smart-red-accent));
+  background: var(--smart-red-preset-dot, var(--smart-red-accent-ink));
 }
 
 .smart-red-template-dot {
@@ -306,8 +313,7 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
   flex: 0 0 auto;
   height: 28px;
   border-radius: 7px;
-  overflow: hidden;
-  background: var(--smart-red-accent);
+  background: var(--smart-red-accent-fill);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
 }
 
@@ -326,18 +332,26 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 .smart-red-export-split .smart-red-split-main {
   padding: 0 9px;
   font-size: 12px;
+  border-radius: 7px 0 0 7px;
 }
 
 .smart-red-export-split .smart-red-split-caret {
-  min-width: 22px;
+  min-width: 24px;
   padding: 0 6px;
   font-size: 10px;
   border-left: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 0 7px 7px 0;
+}
+
+.smart-red-export-split .smart-red-split-main:focus-visible,
+.smart-red-export-split .smart-red-split-caret:focus-visible {
+  position: relative;
+  z-index: 1;
 }
 
 .smart-red-export-split .smart-red-split-main:hover,
 .smart-red-export-split .smart-red-split-caret:hover {
-  background: var(--smart-red-accent-hover);
+  background: var(--smart-red-accent-fill-hover);
 }
 
 .smart-red-export-btn {
@@ -407,9 +421,10 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 .smart-red-popover-link {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
   height: auto;
-  padding: 2px 5px;
-  margin: -2px -5px -2px 0;
+  padding: 4px 6px;
+  margin: -4px -6px -4px 0;
   border: 0;
   border-radius: 5px;
   background: transparent;
@@ -420,11 +435,12 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
   line-height: 1.3;
   cursor: pointer;
   white-space: nowrap;
+  box-sizing: border-box;
   transition: color 140ms ease, background-color 140ms ease;
 }
 
 .smart-red-popover-link:hover {
-  color: var(--smart-red-accent);
+  color: var(--smart-red-accent-ink);
   background: var(--smart-red-accent-tint);
 }
 
@@ -511,7 +527,7 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 }
 
 .smart-red-preset-card.is-active {
-  border-color: var(--smart-red-accent);
+  border-color: var(--smart-red-accent-ink);
   background: var(--smart-red-accent-tint);
 }
 
@@ -552,9 +568,9 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -611,8 +627,7 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 }
 
 .smart-red-preset-input:focus {
-  outline: none;
-  border-color: var(--smart-red-accent);
+  border-color: var(--smart-red-accent-ink);
   background: var(--background-primary);
 }
 
@@ -710,7 +725,7 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 }
 
 .smart-red-flagship-card.is-active {
-  border-color: var(--smart-red-accent);
+  border-color: var(--smart-red-accent-ink);
   background: var(--smart-red-accent-tint);
   box-shadow: 0 0 0 1px var(--smart-red-accent-ring);
 }
@@ -774,7 +789,7 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 }
 
 .smart-red-palette-pill.is-active {
-  border-color: var(--smart-red-accent);
+  border-color: var(--smart-red-accent-ink);
   background: var(--smart-red-accent-tint);
 }
 
@@ -910,18 +925,19 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 .smart-red-switch {
   position: relative;
   display: inline-block;
-  flex: 0 0 36px;
-  width: 36px;
-  min-width: 36px;
-  height: 20px;
-  min-height: 20px;
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  height: 24px;
+  min-height: 24px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--smart-red-control-border);
   border-radius: 999px;
   background: var(--background-modifier-border);
   box-shadow: none;
+  box-sizing: border-box;
   cursor: pointer;
-  transition: background-color 160ms ease;
+  transition: background-color 160ms ease, border-color 160ms ease;
 }
 
 .smart-red-switch::after {
@@ -929,8 +945,8 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
@@ -939,7 +955,8 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 
 .smart-red-switch.is-on,
 .smart-red-switch[aria-checked="true"] {
-  background: var(--smart-red-accent);
+  background: var(--smart-red-accent-fill);
+  border-color: var(--smart-red-accent-fill);
 }
 
 .smart-red-switch.is-on::after,
@@ -972,12 +989,15 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 5px;
-  margin: 4px 0;
+  min-height: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
   border-radius: 999px;
-  background: var(--background-modifier-border);
-  accent-color: var(--smart-red-accent);
+  background: transparent;
+  accent-color: var(--smart-red-accent-ink);
   cursor: pointer;
+  box-sizing: border-box;
 }
 
 .smart-red-range::-webkit-slider-runnable-track {
@@ -989,12 +1009,12 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 .smart-red-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 15px;
-  height: 15px;
-  margin-top: -5px;
+  width: 20px;
+  height: 20px;
+  margin-top: -7.5px;
   border-radius: 50%;
   border: 2px solid var(--background-primary);
-  background: var(--smart-red-accent);
+  background: var(--smart-red-accent-ink);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
   cursor: pointer;
   transition: transform 120ms ease;
@@ -1068,9 +1088,18 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
   font-variant-numeric: tabular-nums;
 }
 
+.smart-red-font-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .smart-red-font-select {
   flex: 1 1 auto;
-  min-width: 100px;
+  min-width: 72px;
   max-width: 160px;
   height: 26px;
   border-radius: 6px;
@@ -1088,8 +1117,25 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 }
 
 .smart-red-font-select.is-fallback {
-  border-color: var(--text-warning, #d19600);
-  color: var(--text-warning, #d19600);
+  border-color: var(--smart-red-warning-ink);
+  color: var(--smart-red-warning-ink);
+}
+
+.smart-red-font-fallback-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--smart-red-warning-ink);
+  background: var(--background-primary);
+  color: var(--smart-red-warning-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .smart-red-stage {
@@ -1269,7 +1315,7 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 
 .smart-red-thumb-item:hover .smart-red-thumb-card {
   transform: translateY(-1px);
-  border-color: var(--thumb-accent, var(--smart-red-accent));
+  border-color: var(--thumb-accent, var(--smart-red-accent-ink));
 }
 
 .smart-red-thumb-card {
@@ -1294,22 +1340,33 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 
 .smart-red-thumb-item.is-active .smart-red-thumb-card,
 .smart-red-thumb-card.is-active {
-  border-color: var(--smart-red-accent);
-  box-shadow: 0 0 0 1px var(--smart-red-accent), 0 4px 10px rgba(0, 0, 0, 0.22);
+  border-color: var(--smart-red-accent-ink);
+  box-shadow: 0 0 0 1px var(--smart-red-accent-ink), 0 4px 10px rgba(0, 0, 0, 0.22);
 }
 
-.smart-red-thumb-item.is-overflow .smart-red-thumb-card::after,
-.smart-red-thumb-card.is-overflow::after {
-  content: '';
+.smart-red-thumb-item.is-overflow .smart-red-thumb-card {
+  border-color: var(--smart-red-warning-ink);
+}
+
+.smart-red-thumb-overflow-badge {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ef4444;
-  border: 1.5px solid var(--thumb-paper, var(--background-primary));
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.26);
+  top: 3px;
+  right: 3px;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 18px;
+  height: 16px;
+  background: #f5b041;
+  clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+.smart-red-thumb-overflow-mark {
+  color: #1e1e1e;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 12px;
 }
 
 .smart-red-thumb-head {
@@ -1452,11 +1509,11 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
   align-items: center;
   height: 26px;
   padding: 0 9px;
-  border: 1px solid rgba(217, 119, 6, 0.35);
+  border: 1px solid var(--smart-red-warning-ink);
   border-radius: 999px;
   background: var(--background-primary);
   box-shadow: var(--smart-red-pill-shadow);
-  color: var(--text-warning, #d97706);
+  color: var(--smart-red-warning-ink);
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
@@ -1577,7 +1634,7 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 
 .smart-red-wechat-notice-icon {
   flex-shrink: 0;
-  color: var(--text-warning, #d97706);
+  color: var(--smart-red-warning-ink);
   font-weight: 700;
 }
 
@@ -1589,7 +1646,13 @@ html[data-theme="light"] .smart-red-mode-switch button.is-active {
 }
 
 .smart-red-wechat-inspector {
+  --smart-red-focus-ring: #c53a2d;
   min-width: min(680px, 90vw);
+}
+
+.theme-dark .smart-red-wechat-inspector,
+html[data-theme="dark"] .smart-red-wechat-inspector {
+  --smart-red-focus-ring: #f07468;
 }
 
 .smart-red-wechat-inspector pre {

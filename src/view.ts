@@ -186,6 +186,7 @@ export class RedView extends ItemView {
   private showHeaderSwitch: HTMLButtonElement | null = null;
   private showFooterSwitch: HTMLButtonElement | null = null;
   private fontFamilySelect: HTMLSelectElement | null = null;
+  private fontFallbackBadge: HTMLSpanElement | null = null;
   private wechatFsLabel: HTMLElement | null = null;
   private wechatFsSlider: HTMLInputElement | null = null;
   private wechatDividerSegEl: HTMLElement | null = null;
@@ -402,6 +403,7 @@ export class RedView extends ItemView {
 
     this.previewContainer = this.stageEl.createDiv({
       cls: 'smart-red-preview-container',
+      attr: { tabindex: '0', role: 'region', 'aria-label': '卡片预览区域' },
     });
 
     this.prevBtn = this.stageEl.createEl('button', {
@@ -967,7 +969,8 @@ export class RedView extends ItemView {
     });
     chromeUpBtn.addEventListener('click', () => { void this.changeChromeFontSize(1); });
 
-    this.fontFamilySelect = extraRow.createEl('select', {
+    const fontControl = extraRow.createDiv({ cls: 'smart-red-font-control' });
+    this.fontFamilySelect = fontControl.createEl('select', {
       cls: 'smart-red-font-select',
       attr: { title: '正文字体' },
     });
@@ -980,6 +983,15 @@ export class RedView extends ItemView {
     this.fontFamilySelect.addEventListener('change', () => {
       void this.changeFontFamily(this.fontFamilySelect!.value);
     });
+    this.fontFallbackBadge = fontControl.createSpan({
+      cls: 'smart-red-font-fallback-badge',
+      text: '⚠ 回退',
+      attr: {
+        id: 'smart-red-font-fallback-badge',
+        role: 'status',
+      },
+    });
+    this.fontFallbackBadge.hidden = true;
 
     const wechatSection = this.stylePopoverEl.createDiv({
       cls: 'smart-red-style-section smart-red-wechat-only',
@@ -1259,11 +1271,24 @@ export class RedView extends ItemView {
       probe.length === 0 ||
       !fontApi?.check ||
       probe.some((name) => fontApi.check(`16px "${name}"`));
+    const fallbackActive = !available && !this.fontFamilySelect.hidden;
     this.fontFamilySelect.toggleClass('is-fallback', !available);
     this.fontFamilySelect.setAttribute(
       'title',
       available ? '正文字体' : `${selected?.label || 'Selected font'} not installed, fallback is used`
     );
+    if (this.fontFallbackBadge) {
+      this.fontFallbackBadge.hidden = !fallbackActive;
+      this.fontFallbackBadge.setAttribute(
+        'title',
+        fallbackActive ? `${selected?.label || 'Selected font'} 未安装，当前使用系统回退字体` : ''
+      );
+      if (fallbackActive) {
+        this.fontFamilySelect.setAttribute('aria-describedby', this.fontFallbackBadge.id);
+      } else {
+        this.fontFamilySelect.removeAttribute('aria-describedby');
+      }
+    }
   }
 
   private async persistSettings(): Promise<void> {
@@ -2228,7 +2253,10 @@ export class RedView extends ItemView {
         'smart-red-wechat-shell',
         isDarkPaper ? 'is-dark-paper' : active.wechat.darkPreview ? 'is-dark-sim' : 'is-light-paper',
       ].join(' ');
-      const shell = this.previewContainer.createDiv({ cls: shellCls });
+      const shell = this.previewContainer.createDiv({
+        cls: shellCls,
+        attr: { tabindex: '0', role: 'region', 'aria-label': '公众号文章预览' },
+      });
       if (isDarkPaper) {
         shell.style.backgroundColor = tokens.paper;
       }
@@ -2320,28 +2348,11 @@ export class RedView extends ItemView {
 
       pages.forEach((page, index) => {
         const isOverflow = page.kind === 'content' && Boolean(page.decision.isOverflow);
-        const item = track.createEl('button', {
-          cls: `smart-red-thumb-item${index === this.currentPageIndex ? ' is-active' : ''}${isOverflow ? ' is-overflow' : ''}`,
-          attr: { type: 'button', 'data-page-index': String(index) },
-        });
-        const card = item.createDiv({
-          cls: `smart-red-thumb-card${page.kind === 'cover' ? ' is-cover-thumb' : ''}`,
-        });
         const snippetRaw =
           page.kind === 'cover'
             ? this.coverRawTitle || this.documentTitle
             : page.decision.blocks.map((block) => block.content).join(' ');
         const cleanSnippet = stripInlineMarkdown(snippetRaw).replace(/\s+/g, ' ').trim();
-        card.createSpan({
-          cls: 'smart-red-thumb-snippet',
-          text: cleanSnippet.slice(0, 36),
-        });
-        if (isOverflow) {
-          card.createSpan({
-            cls: 'smart-red-thumb-overflow-dot',
-            attr: { 'aria-hidden': 'true' },
-          });
-        }
 
         let captionLabel = '封面';
         if (page.kind === 'content') {
@@ -2354,9 +2365,33 @@ export class RedView extends ItemView {
             ? (captionSource.length > 7 ? `${captionSource.slice(0, 7)}…` : captionSource)
             : '正文';
         }
+
+        const item = track.createEl('button', {
+          cls: `smart-red-thumb-item${index === this.currentPageIndex ? ' is-active' : ''}${isOverflow ? ' is-overflow' : ''}`,
+          attr: {
+            type: 'button',
+            'data-page-index': String(index),
+            'aria-label': `第 ${index + 1} 页 ${captionLabel}${isOverflow ? '（内容溢出）' : ''}`,
+          },
+        });
+        const card = item.createDiv({
+          cls: `smart-red-thumb-card${page.kind === 'cover' ? ' is-cover-thumb' : ''}`,
+        });
+        card.createSpan({
+          cls: 'smart-red-thumb-snippet',
+          text: cleanSnippet.slice(0, 36),
+        });
+        if (isOverflow) {
+          const badge = card.createSpan({
+            cls: 'smart-red-thumb-overflow-badge',
+            attr: { 'aria-hidden': 'true' },
+          });
+          badge.createSpan({ cls: 'smart-red-thumb-overflow-mark', text: '!' });
+        }
+
         item.createSpan({
           cls: 'smart-red-thumb-caption',
-          text: `${index + 1} · ${captionLabel}`,
+          text: isOverflow ? `${index + 1} · ⚠ ${captionLabel}` : `${index + 1} · ${captionLabel}`,
         });
         item.addEventListener('click', () => {
           this.currentPageIndex = index;

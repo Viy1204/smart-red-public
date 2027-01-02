@@ -3,7 +3,7 @@ import { BlockType } from '../types';
 import { DEFAULT_SETTINGS } from '../settings';
 import { getTemplate } from '../templates/gallery';
 import { compileWeChatArticle } from '../wechat-compiler';
-import { resolveTemplateSemanticTokens } from '../palettes';
+import { contrastRatio, resolveTemplateSemanticTokens } from '../palettes';
 
 const compile = (blocks: any[], extra: Partial<any> = {}) => {
   const template = getTemplate('swiss-gallery');
@@ -66,6 +66,51 @@ describe('wechat compiler boundary cases', () => {
     expect(r.html).toContain('<th');
     expect(r.html).not.toContain('<th style="border:1px solid #c8cacc;padding:8px;text-align:left;background-color:#f0eeef;color:#171a1f;font-weight:700;">---</th>');
     expect(r.html).toContain('Custom');
-    expect(r.html).toContain('#e67700');
+    expect(r.html).toContain('#a65400');
+  });
+  test('callouts and dark-simulated eyebrow meet 4.5:1 WCAG contrast without breaking inline hygiene', () => {
+    const calloutBlocks = [
+      { type: BlockType.Callout, content: 'tip body', metadata: { calloutType: 'tip', calloutTitle: 'TipTitle' } },
+      { type: BlockType.Callout, content: 'warn body', metadata: { calloutType: 'warning', calloutTitle: 'WarnTitle' } },
+      { type: BlockType.Callout, content: 'quote body', metadata: { calloutType: 'quote', calloutTitle: 'QuoteTitle' } },
+    ];
+    const lightTemplate = getTemplate('swiss-gallery');
+    const lightTokens = resolveTemplateSemanticTokens(lightTemplate, DEFAULT_SETTINGS.theme);
+    const lightRes = compileWeChatArticle({
+      title: 'Title',
+      meta: { series: '经典重读 · 01' },
+      blocks: calloutBlocks,
+      template: lightTemplate,
+      tokens: lightTokens,
+      options: { ...DEFAULT_SETTINGS.wechat, darkPreview: true },
+    });
+    expect(lightRes.audit.hasStyleTag).toBe(false);
+    expect(lightRes.audit.hasClassAttr).toBe(false);
+    expect(lightRes.audit.hasCssVar).toBe(false);
+
+    const lightTitleColors = [...lightRes.html.matchAll(/font-weight:700;color:(#[0-9a-fA-F]{6})/g)].map((m) => m[1]);
+    expect(lightTitleColors).toHaveLength(3);
+    for (const color of lightTitleColors) {
+      expect(contrastRatio(color, lightTokens.surface)).toBeGreaterThanOrEqual(4.5);
+    }
+
+    const darkPreviewEyebrow = lightRes.previewHtml.match(/color:(#[0-9a-fA-F]{6});font-size:12px;font-weight:700;letter-spacing:0\.12em;text-transform:uppercase;">经典重读/)?.[1];
+    expect(darkPreviewEyebrow).toBeTruthy();
+    expect(contrastRatio(darkPreviewEyebrow!, '#191919')).toBeGreaterThanOrEqual(4.5);
+
+    const darkTemplate = getTemplate('ink-editorial');
+    const darkTokens = resolveTemplateSemanticTokens(darkTemplate, DEFAULT_SETTINGS.theme);
+    const darkRes = compileWeChatArticle({
+      title: 'Title',
+      blocks: calloutBlocks,
+      template: darkTemplate,
+      tokens: darkTokens,
+      options: DEFAULT_SETTINGS.wechat,
+    });
+    const darkTitleColors = [...darkRes.html.matchAll(/font-weight:700;color:(#[0-9a-fA-F]{6})/g)].map((m) => m[1]);
+    expect(darkTitleColors).toHaveLength(3);
+    for (const color of darkTitleColors) {
+      expect(contrastRatio(color, darkTokens.surface)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
