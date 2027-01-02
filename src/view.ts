@@ -53,6 +53,15 @@ import {
 } from './presets';
 import { compileWeChatArticle, type WeChatCompileResult } from './wechat-compiler';
 import { WeChatInspectorModal } from './wechat-inspector-modal';
+import {
+  captureFocusKey,
+  focusFirstFocusable,
+  handlePopoverTabKeyDown,
+  handleRovingMenuKeyDown,
+  resolveRemovalFocusTarget,
+  restoreFocus,
+  restoreFocusByKey,
+} from './focus-manager';
 
 import {
   READING_RHYTHMS,
@@ -203,10 +212,26 @@ export class RedView extends ItemView {
   private lastWeChatResult: WeChatCompileResult | null = null;
   private frontmatterMatchedPreset: BrandPreset | null = null;
   private openPopover: 'preset' | 'style' | 'export' | null = null;
+  private activePopoverTrigger: HTMLElement | null = null;
+  private flagshipCardMap = new Map<string, HTMLButtonElement>();
+  private palettePillMap = new Map<
+    string,
+    { pill: HTMLButtonElement; paperDot: HTMLElement; accentDot: HTMLElement }
+  >();
   private documentMouseDownHandler: ((event: MouseEvent) => void) | null = null;
   private documentKeyDownHandler: ((event: KeyboardEvent) => void) | null = null;
   private filmstripExpanded = false;
   private filmstripDockEl: HTMLElement | null = null;
+  private filmstripTrayEl: HTMLElement | null = null;
+  private filmstripTrackEl: HTMLElement | null = null;
+  private filmstripPillRowEl: HTMLElement | null = null;
+  private filmstripPillEl: HTMLButtonElement | null = null;
+  private filmstripPillDotEl: HTMLElement | null = null;
+  private filmstripToggleLabelEl: HTMLElement | null = null;
+  private filmstripOverflowChipEl: HTMLButtonElement | null = null;
+  private filmstripLimitWarnEl: HTMLElement | null = null;
+  private filmstripOverflowIndex = -1;
+  private filmstripThumbSignature = '';
   private modeSwitch: HTMLElement | null = null;
   private wechatBarEl: HTMLElement | null = null;
   private wechatDarkBtn: HTMLButtonElement | null = null;
@@ -252,6 +277,11 @@ export class RedView extends ItemView {
     this.xhsOnlyEls = [];
     this.wechatOnlyEls = [];
     this.openPopover = null;
+    this.activePopoverTrigger = null;
+    this.flagshipCardMap.clear();
+    this.palettePillMap.clear();
+    this.filmstripThumbSignature = '';
+    this.filmstripOverflowIndex = -1;
 
     const toolbar = container.createDiv({ cls: 'smart-red-toolbar' });
     const primaryRow = toolbar.createDiv({
@@ -275,7 +305,13 @@ export class RedView extends ItemView {
     });
     this.presetBtn = centerGroup.createEl('button', {
       cls: 'smart-red-tool-btn smart-red-preset-btn',
-      attr: { type: 'button', title: '品牌预设', 'aria-label': '品牌预设' },
+      attr: {
+        type: 'button',
+        title: '品牌预设',
+        'aria-label': '品牌预设',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+      },
     });
     this.presetDot = this.presetBtn.createSpan({ cls: 'smart-red-preset-dot' });
     this.presetLabel = this.presetBtn.createSpan({
@@ -291,7 +327,13 @@ export class RedView extends ItemView {
 
     this.templateBtn = centerGroup.createEl('button', {
       cls: 'smart-red-tool-btn smart-red-template-btn',
-      attr: { type: 'button', title: '选择模板与样式', 'aria-label': '选择模板' },
+      attr: {
+        type: 'button',
+        title: '选择模板与样式',
+        'aria-label': '选择模板',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+      },
     });
     this.templateDot = this.templateBtn.createSpan({ cls: 'smart-red-template-dot' });
     this.templateLabel = this.templateBtn.createSpan({ cls: 'smart-red-template-label' });
@@ -319,13 +361,19 @@ export class RedView extends ItemView {
       attr: { type: 'button', title: '复制当前页为图片' },
     });
     this.copyBtn.addEventListener('click', () => {
-      this.closePopovers();
+      this.closePopovers(false);
       void this.copyCurrentPage();
     });
     this.exportCaretBtn = this.exportSplitEl.createEl('button', {
       cls: 'smart-red-tool-btn smart-red-primary-btn smart-red-split-caret',
       text: '▾',
-      attr: { type: 'button', title: '更多导出选项', 'aria-label': '更多导出选项' },
+      attr: {
+        type: 'button',
+        title: '更多导出选项',
+        'aria-label': '更多导出选项',
+        'aria-haspopup': 'menu',
+        'aria-expanded': 'false',
+      },
     });
     this.exportCaretBtn.addEventListener('click', () => this.togglePopover('export'));
 
@@ -340,6 +388,15 @@ export class RedView extends ItemView {
       cls: 'smart-red-popover smart-red-export-menu',
       attr: { hidden: '', role: 'menu', 'aria-label': '导出选项' },
     });
+    this.exportMenuEl.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (!this.exportMenuEl || this.openPopover !== 'export') return;
+      handleRovingMenuKeyDown(event, this.exportMenuEl, {
+        itemSelector: '[role="menuitem"]',
+        trigger: this.exportCaretBtn,
+        root: this.rootContainer,
+        onDismiss: (shouldRestore) => this.closePopovers(shouldRestore),
+      });
+    });
     this.pngBtn = this.exportMenuEl.createEl('button', {
       cls: 'smart-red-menu-item smart-red-export-btn',
       attr: { type: 'button', role: 'menuitem', title: '导出当前页为 PNG' },
@@ -347,7 +404,7 @@ export class RedView extends ItemView {
     this.pngBtn.createSpan({ cls: 'smart-red-menu-item-title', text: 'PNG' });
     this.pngBtn.createSpan({ cls: 'smart-red-menu-item-sub', text: '导出当前页' });
     this.pngBtn.addEventListener('click', () => {
-      this.closePopovers();
+      this.closePopovers(true);
       void this.exportCurrentPage();
     });
 
@@ -358,7 +415,7 @@ export class RedView extends ItemView {
     this.zipBtn.createSpan({ cls: 'smart-red-menu-item-title', text: 'ZIP' });
     this.zipBtn.createSpan({ cls: 'smart-red-menu-item-sub', text: '导出全部页' });
     this.zipBtn.addEventListener('click', () => {
-      this.closePopovers();
+      this.closePopovers(true);
       void this.exportAllPages();
     });
 
@@ -419,6 +476,7 @@ export class RedView extends ItemView {
     this.nextBtn.addEventListener('click', () => this.nextPage());
 
     this.filmstripDockEl = this.stageEl.createDiv({ cls: 'smart-red-filmstrip-dock' });
+    this.buildFilmstripDock();
     this.observePreviewResize();
 
     this.emptyStateEl = this.previewContainer.createDiv({
@@ -448,11 +506,12 @@ export class RedView extends ItemView {
       ) {
         return;
       }
-      this.closePopovers();
+      this.closePopovers(false);
     };
     this.documentKeyDownHandler = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && this.openPopover) {
-        this.closePopovers();
+        event.preventDefault();
+        this.closePopovers(true);
       }
     };
     document.addEventListener('mousedown', this.documentMouseDownHandler);
@@ -502,6 +561,7 @@ export class RedView extends ItemView {
       this.documentKeyDownHandler = null;
     }
     this.openPopover = null;
+    this.activePopoverTrigger = null;
     if (this.pendingRaf !== null) {
       window.cancelAnimationFrame(this.pendingRaf);
       this.pendingRaf = null;
@@ -637,6 +697,13 @@ export class RedView extends ItemView {
       cls: 'smart-red-popover smart-red-preset-popover',
       attr: { hidden: '', role: 'dialog', 'aria-label': '品牌预设' },
     });
+    this.presetPopoverEl.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (!this.presetPopoverEl || this.openPopover !== 'preset') return;
+      handlePopoverTabKeyDown(event, this.presetPopoverEl, this.presetBtn, {
+        root: this.rootContainer,
+        onClose: (shouldRestore) => this.closePopovers(shouldRestore),
+      });
+    });
     const head = this.presetPopoverEl.createDiv({ cls: 'smart-red-popover-head' });
     head.createSpan({ cls: 'smart-red-popover-title', text: '品牌预设' });
     head.createSpan({ cls: 'smart-red-popover-hint', text: '自动存本地' });
@@ -673,8 +740,12 @@ export class RedView extends ItemView {
     });
   }
 
-  private renderPresetList(): void {
+  private renderPresetList(options?: { focusAfterDeleteIndex?: number }): void {
     if (!this.presetListEl) return;
+    const focusedPresetId =
+      options?.focusAfterDeleteIndex === undefined
+        ? captureFocusKey(this.presetListEl, 'data-preset-id')
+        : null;
     this.presetListEl.empty();
     const activePreset = this.getActivePreset();
     const activeId = activePreset?.id;
@@ -706,6 +777,12 @@ export class RedView extends ItemView {
       });
       delBtn.addEventListener('click', (event: MouseEvent) => {
         event.stopPropagation();
+        const removedIndex = this.pluginSettings.brandPresets.findIndex(
+          (item) => item.id === preset.id
+        );
+        const shouldRestoreFocus = Boolean(
+          this.presetListEl?.contains(document.activeElement)
+        );
         this.pluginSettings = {
           ...this.pluginSettings,
           brandPresets: deleteBrandPreset(this.pluginSettings.brandPresets, preset.id),
@@ -718,7 +795,10 @@ export class RedView extends ItemView {
           this.frontmatterMatchedPreset = null;
         }
         void this.persistSettings().then(() => {
-          this.renderPresetList();
+          this.renderPresetList({
+            focusAfterDeleteIndex:
+              shouldRestoreFocus && removedIndex >= 0 ? removedIndex : undefined,
+          });
           this.updatePresetButton();
         });
       });
@@ -730,11 +810,31 @@ export class RedView extends ItemView {
         void apply();
       });
       card.addEventListener('keydown', (event: KeyboardEvent) => {
+        if (event.target !== card) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           void apply();
         }
       });
+    }
+
+    if (options?.focusAfterDeleteIndex !== undefined) {
+      const cards = Array.from(
+        this.presetListEl.querySelectorAll<HTMLElement>('.smart-red-preset-card')
+      );
+      const nextTarget = resolveRemovalFocusTarget(
+        cards,
+        options.focusAfterDeleteIndex,
+        this.presetInputEl
+      );
+      restoreFocus(nextTarget);
+    } else if (focusedPresetId !== null) {
+      restoreFocusByKey(
+        this.presetListEl,
+        focusedPresetId,
+        this.presetInputEl,
+        'data-preset-id'
+      );
     }
   }
 
@@ -746,7 +846,7 @@ export class RedView extends ItemView {
       activePresetId: preset.id,
     };
     this.lastRenderKey = null;
-    this.closePopovers();
+    this.closePopovers(true);
     this.updatePresetButton();
     this.updateTemplateButton();
     this.updateStylePopover();
@@ -780,6 +880,13 @@ export class RedView extends ItemView {
       cls: 'smart-red-popover smart-red-style-popover',
       attr: { hidden: '', role: 'dialog', 'aria-label': '模板与样式工作台' },
     });
+    this.stylePopoverEl.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (!this.stylePopoverEl || this.openPopover !== 'style') return;
+      handlePopoverTabKeyDown(event, this.stylePopoverEl, this.templateBtn, {
+        root: this.rootContainer,
+        onClose: (shouldRestore) => this.closePopovers(shouldRestore),
+      });
+    });
 
     const templateSection = this.stylePopoverEl.createDiv({ cls: 'smart-red-style-section' });
     const templateHead = templateSection.createDiv({ cls: 'smart-red-style-section-head' });
@@ -790,10 +897,26 @@ export class RedView extends ItemView {
       attr: { type: 'button' },
     });
     allTemplatesLink.addEventListener('click', () => {
-      this.closePopovers();
+      this.closePopovers(false);
       this.openTemplateModal();
     });
     this.flagshipGridEl = templateSection.createDiv({ cls: 'smart-red-flagship-grid' });
+    for (const id of FLAGSHIP_TEMPLATE_IDS) {
+      const tpl = getTemplate(id);
+      const card = this.flagshipGridEl.createEl('button', {
+        cls: 'smart-red-flagship-card',
+        attr: { type: 'button', 'data-template-id': id },
+      });
+      const swatch = card.createDiv({ cls: 'smart-red-flagship-swatch' });
+      swatch.style.backgroundColor = tpl.backgroundColor;
+      const line = swatch.createSpan({ cls: 'smart-red-flagship-line' });
+      line.style.backgroundColor = templateAccentHex(tpl);
+      card.createSpan({ cls: 'smart-red-flagship-name', text: tpl.displayName });
+      card.addEventListener('click', () => {
+        void this.changeTemplate(id);
+      });
+      this.flagshipCardMap.set(id, card);
+    }
 
     const paletteSection = this.stylePopoverEl.createDiv({ cls: 'smart-red-style-section' });
     const paletteHead = paletteSection.createDiv({ cls: 'smart-red-style-section-head' });
@@ -809,10 +932,28 @@ export class RedView extends ItemView {
       attr: { type: 'button' },
     });
     allPalettesLink.addEventListener('click', () => {
-      this.closePopovers();
+      this.closePopovers(false);
       this.openPaletteModal();
     });
     this.paletteGridEl = paletteSection.createDiv({ cls: 'smart-red-palette-grid' });
+    const initialPalettes = [
+      DEFAULT_PALETTE,
+      ...THEME_PRESETS.filter((preset) => preset.group === 'curated'),
+    ];
+    for (const preset of initialPalettes) {
+      const pill = this.paletteGridEl.createEl('button', {
+        cls: 'smart-red-palette-pill',
+        attr: { type: 'button', 'data-palette-id': preset.id },
+      });
+      const dots = pill.createSpan({ cls: 'smart-red-palette-dots' });
+      const paperDot = dots.createSpan({ cls: 'smart-red-palette-dot-item' });
+      const accentDot = dots.createSpan({ cls: 'smart-red-palette-dot-item' });
+      pill.createSpan({ cls: 'smart-red-palette-pill-name', text: preset.label });
+      pill.addEventListener('click', () => {
+        void this.applyPalette(preset);
+      });
+      this.palettePillMap.set(preset.id, { pill, paperDot, accentDot });
+    }
 
     const coverSection = this.stylePopoverEl.createDiv({
       cls: 'smart-red-style-section smart-red-xhs-only',
@@ -1052,21 +1193,9 @@ export class RedView extends ItemView {
     const tone = templateTone(activeTemplate.backgroundColor);
 
     if (this.flagshipGridEl) {
-      this.flagshipGridEl.empty();
       for (const id of FLAGSHIP_TEMPLATE_IDS) {
-        const tpl = getTemplate(id);
-        const card = this.flagshipGridEl.createEl('button', {
-          cls: `smart-red-flagship-card${active.template === id ? ' is-active' : ''}`,
-          attr: { type: 'button', 'data-template-id': id },
-        });
-        const swatch = card.createDiv({ cls: 'smart-red-flagship-swatch' });
-        swatch.style.backgroundColor = tpl.backgroundColor;
-        const line = swatch.createSpan({ cls: 'smart-red-flagship-line' });
-        line.style.backgroundColor = templateAccentHex(tpl);
-        card.createSpan({ cls: 'smart-red-flagship-name', text: tpl.displayName });
-        card.addEventListener('click', () => {
-          void this.changeTemplate(id);
-        });
+        const card = this.flagshipCardMap.get(id);
+        card?.toggleClass('is-active', active.template === id);
       }
     }
 
@@ -1075,7 +1204,6 @@ export class RedView extends ItemView {
     }
 
     if (this.paletteGridEl) {
-      this.paletteGridEl.empty();
       const curated = THEME_PRESETS.filter((preset) => preset.group === 'curated');
       curated.sort((a, b) => {
         const aMatch = a.tone === tone ? 0 : 1;
@@ -1086,23 +1214,26 @@ export class RedView extends ItemView {
       const activePaletteId = active.paletteId || 'template';
       const defaultPaper = activeTemplate.backgroundColor;
       const defaultAccent = templateAccentHex(activeTemplate);
+      const focusedPaletteEl = this.paletteGridEl.contains(document.activeElement)
+        ? (document.activeElement as HTMLElement)
+        : null;
 
-      for (const preset of paletteList) {
-        const pill = this.paletteGridEl.createEl('button', {
-          cls: `smart-red-palette-pill${activePaletteId === preset.id ? ' is-active' : ''}`,
-          attr: { type: 'button', 'data-palette-id': preset.id },
-        });
-        const dots = pill.createSpan({ cls: 'smart-red-palette-dots' });
-        const paperDot = dots.createSpan({ cls: 'smart-red-palette-dot-item' });
+      paletteList.forEach((preset, index) => {
+        const entry = this.palettePillMap.get(preset.id);
+        if (!entry) return;
+        const { pill, paperDot, accentDot } = entry;
+        pill.toggleClass('is-active', activePaletteId === preset.id);
         paperDot.style.backgroundColor =
           preset.id === 'template' ? defaultPaper : (preset.theme.backgroundColor || defaultPaper);
-        const accentDot = dots.createSpan({ cls: 'smart-red-palette-dot-item' });
         accentDot.style.backgroundColor =
           preset.id === 'template' ? defaultAccent : (preset.theme.accentColor || defaultAccent);
-        pill.createSpan({ cls: 'smart-red-palette-pill-name', text: preset.label });
-        pill.addEventListener('click', () => {
-          void this.applyPalette(preset);
-        });
+        if (this.paletteGridEl!.children[index] !== pill) {
+          this.paletteGridEl!.insertBefore(pill, this.paletteGridEl!.children[index] ?? null);
+        }
+      });
+
+      if (focusedPaletteEl && document.activeElement !== focusedPaletteEl) {
+        restoreFocus(focusedPaletteEl);
       }
     }
 
@@ -1148,8 +1279,25 @@ export class RedView extends ItemView {
     button.toggleClass('is-on', isOn);
   }
 
+  private getPopoverTrigger(target: 'preset' | 'style' | 'export'): HTMLButtonElement | null {
+    if (target === 'preset') return this.presetBtn;
+    if (target === 'style') return this.templateBtn;
+    return this.exportCaretBtn;
+  }
+
+  private getPopoverElement(target: 'preset' | 'style' | 'export'): HTMLElement | null {
+    if (target === 'preset') return this.presetPopoverEl;
+    if (target === 'style') return this.stylePopoverEl;
+    return this.exportMenuEl;
+  }
+
   private togglePopover(target: 'preset' | 'style' | 'export'): void {
-    this.openPopover = this.openPopover === target ? null : target;
+    if (this.openPopover === target) {
+      this.closePopovers(true);
+      return;
+    }
+    this.openPopover = target;
+    this.activePopoverTrigger = this.getPopoverTrigger(target);
     if (this.openPopover === 'preset') {
       this.renderPresetList();
     } else if (this.openPopover === 'style') {
@@ -1157,12 +1305,18 @@ export class RedView extends ItemView {
       this.updateTypographyControls();
     }
     this.updatePopoverVisibility();
+    focusFirstFocusable(this.getPopoverElement(target));
   }
 
-  private closePopovers(): void {
+  private closePopovers(shouldRestoreFocus: boolean = false): void {
     if (!this.openPopover) return;
+    const trigger = this.activePopoverTrigger ?? this.getPopoverTrigger(this.openPopover);
     this.openPopover = null;
+    this.activePopoverTrigger = null;
     this.updatePopoverVisibility();
+    if (shouldRestoreFocus) {
+      restoreFocus(trigger);
+    }
   }
 
   private updatePopoverVisibility(): void {
@@ -1177,6 +1331,10 @@ export class RedView extends ItemView {
     this.presetBtn?.toggleClass('is-open', presetOpen);
     this.templateBtn?.toggleClass('is-open', styleOpen);
     this.exportCaretBtn?.toggleClass('is-open', exportOpen);
+
+    this.presetBtn?.setAttribute('aria-expanded', String(presetOpen));
+    this.templateBtn?.setAttribute('aria-expanded', String(styleOpen));
+    this.exportCaretBtn?.setAttribute('aria-expanded', String(exportOpen));
   }
 
   private updatePresetButton(): void {
@@ -1276,7 +1434,7 @@ export class RedView extends ItemView {
   private async changeOutputMode(mode: 'xhs' | 'wechat'): Promise<void> {
     if (this.pluginSettings.outputMode === mode) return;
     if (mode === 'wechat' && this.openPopover === 'export') {
-      this.openPopover = null;
+      this.closePopovers(false);
     }
     this.pluginSettings = { ...this.pluginSettings, outputMode: mode };
     this.lastRenderKey = null;
@@ -2295,14 +2453,95 @@ export class RedView extends ItemView {
     }
   }
 
-  private updateFilmstrip(): void {
+  private buildFilmstripDock(): void {
     if (!this.filmstripDockEl) return;
     this.filmstripDockEl.empty();
+
+    this.filmstripTrayEl = createDiv({ cls: 'smart-red-filmstrip-tray' });
+    this.filmstripTrayEl.hidden = true;
+    this.filmstripTrackEl = this.filmstripTrayEl.createDiv({ cls: 'smart-red-filmstrip-track' });
+
+    this.filmstripPillRowEl = this.filmstripDockEl.createDiv({ cls: 'smart-red-filmstrip-pill-row' });
+    this.filmstripPillEl = this.filmstripPillRowEl.createEl('button', {
+      cls: 'smart-red-filmstrip-pill',
+      attr: { type: 'button', 'aria-expanded': String(this.filmstripExpanded) },
+    });
+    this.navIndicator = this.filmstripPillEl.createSpan({
+      cls: 'smart-red-page-indicator',
+      text: '第 0 / 0 页',
+    });
+    this.filmstripPillDotEl = this.filmstripPillEl.createSpan({
+      cls: 'smart-red-pill-dot',
+      attr: { 'aria-hidden': 'true' },
+    });
+    this.filmstripPillDotEl.hidden = true;
+    this.filmstripPillEl.createSpan({
+      cls: 'smart-red-pill-sep',
+      text: '·',
+      attr: { 'aria-hidden': 'true' },
+    });
+    this.filmstripToggleLabelEl = this.filmstripPillEl.createSpan({
+      cls: 'smart-red-filmstrip-toggle-label',
+      text: '展开缩略图',
+    });
+    this.filmstripPillEl.addEventListener('click', () => {
+      this.filmstripExpanded = !this.filmstripExpanded;
+      this.updateFilmstrip();
+    });
+
+    this.filmstripOverflowChipEl = createEl('button', {
+      cls: 'smart-red-filmstrip-overflow',
+      attr: { type: 'button', title: '点击跳转到溢出页' },
+    }) as HTMLButtonElement;
+    this.filmstripOverflowChipEl.addEventListener('click', () => {
+      if (this.filmstripOverflowIndex >= 0) {
+        this.currentPageIndex = this.filmstripOverflowIndex;
+        this.renderCurrentPage();
+      }
+    });
+
+    this.filmstripLimitWarnEl = createSpan({
+      cls: 'smart-red-page-limit-warn',
+      text: '超出 18 图上限',
+    });
+  }
+
+  private describeFilmstripPage(page: PageModel): {
+    isOverflow: boolean;
+    snippet: string;
+    captionLabel: string;
+  } {
+    const isOverflow = page.kind === 'content' && Boolean(page.decision.isOverflow);
+    const snippetRaw =
+      page.kind === 'cover'
+        ? this.coverRawTitle || this.documentTitle
+        : page.decision.blocks.map((block) => block.content).join(' ');
+    const cleanSnippet = stripInlineMarkdown(snippetRaw).replace(/\s+/g, ' ').trim();
+    const snippet = cleanSnippet.slice(0, 36);
+
+    let captionLabel = '封面';
+    if (page.kind === 'content') {
+      const firstHeading = page.decision.blocks.find(
+        (block) => block.type === BlockType.Heading && block.content.trim()
+      );
+      const captionSource = stripInlineMarkdown((firstHeading?.content || cleanSnippet).trim())
+        .replace(/\s+/g, ' ');
+      captionLabel = captionSource
+        ? (captionSource.length > 7 ? `${captionSource.slice(0, 7)}…` : captionSource)
+        : '正文';
+    }
+    return { isOverflow, snippet, captionLabel };
+  }
+
+  private updateFilmstrip(): void {
+    if (!this.filmstripDockEl) return;
+    if (!this.filmstripPillRowEl || !this.filmstripPillEl || !this.filmstripTrayEl || !this.filmstripTrackEl) {
+      this.buildFilmstripDock();
+    }
     const active = this.getRenderSettings();
     const pages = this.getPages();
     this.filmstripDockEl.hidden = active.outputMode !== 'xhs' || pages.length === 0;
     if (this.filmstripDockEl.hidden) {
-      this.navIndicator = null;
       return;
     }
 
@@ -2310,105 +2549,111 @@ export class RedView extends ItemView {
 
     if (this.filmstripExpanded) {
       const tokens = this.getResolvedTokens(active);
-      const tray = this.filmstripDockEl.createDiv({ cls: 'smart-red-filmstrip-tray' });
-      const track = tray.createDiv({ cls: 'smart-red-filmstrip-track' });
-      track.style.setProperty('--thumb-paper', tokens.paper);
-      track.style.setProperty('--thumb-ink', tokens.body);
-      track.style.setProperty('--thumb-muted', tokens.muted);
-      track.style.setProperty('--thumb-accent', tokens.accent);
-      track.style.setProperty('--thumb-rule', tokens.rule);
+      this.filmstripTrayEl!.hidden = false;
+      if (this.filmstripTrayEl!.parentElement !== this.filmstripDockEl) {
+        this.filmstripDockEl.insertBefore(this.filmstripTrayEl!, this.filmstripPillRowEl!);
+      }
+      this.filmstripTrackEl!.style.setProperty('--thumb-paper', tokens.paper);
+      this.filmstripTrackEl!.style.setProperty('--thumb-ink', tokens.body);
+      this.filmstripTrackEl!.style.setProperty('--thumb-muted', tokens.muted);
+      this.filmstripTrackEl!.style.setProperty('--thumb-accent', tokens.accent);
+      this.filmstripTrackEl!.style.setProperty('--thumb-rule', tokens.rule);
 
-      pages.forEach((page, index) => {
-        const isOverflow = page.kind === 'content' && Boolean(page.decision.isOverflow);
-        const item = track.createEl('button', {
-          cls: `smart-red-thumb-item${index === this.currentPageIndex ? ' is-active' : ''}${isOverflow ? ' is-overflow' : ''}`,
-          attr: { type: 'button', 'data-page-index': String(index) },
-        });
-        const card = item.createDiv({
-          cls: `smart-red-thumb-card${page.kind === 'cover' ? ' is-cover-thumb' : ''}`,
-        });
-        const snippetRaw =
-          page.kind === 'cover'
-            ? this.coverRawTitle || this.documentTitle
-            : page.decision.blocks.map((block) => block.content).join(' ');
-        const cleanSnippet = stripInlineMarkdown(snippetRaw).replace(/\s+/g, ' ').trim();
-        card.createSpan({
-          cls: 'smart-red-thumb-snippet',
-          text: cleanSnippet.slice(0, 36),
-        });
-        if (isOverflow) {
-          card.createSpan({
-            cls: 'smart-red-thumb-overflow-dot',
-            attr: { 'aria-hidden': 'true' },
+      const pageMeta = pages.map((page) => this.describeFilmstripPage(page));
+      const signature = pageMeta
+        .map((meta, index) => `${pages[index].kind}|${meta.isOverflow ? 1 : 0}|${meta.snippet}|${meta.captionLabel}`)
+        .join('\u001f');
+
+      if (signature !== this.filmstripThumbSignature) {
+        const focusedPageIndex = captureFocusKey(this.filmstripTrackEl, 'data-page-index');
+        this.filmstripTrackEl!.empty();
+        pages.forEach((page, index) => {
+          const { isOverflow, snippet, captionLabel } = pageMeta[index];
+          const item = this.filmstripTrackEl!.createEl('button', {
+            cls: `smart-red-thumb-item${index === this.currentPageIndex ? ' is-active' : ''}${isOverflow ? ' is-overflow' : ''}`,
+            attr: { type: 'button', 'data-page-index': String(index) },
           });
-        }
+          const card = item.createDiv({
+            cls: `smart-red-thumb-card${page.kind === 'cover' ? ' is-cover-thumb' : ''}`,
+          });
+          card.createSpan({
+            cls: 'smart-red-thumb-snippet',
+            text: snippet,
+          });
+          if (isOverflow) {
+            card.createSpan({
+              cls: 'smart-red-thumb-overflow-dot',
+              attr: { 'aria-hidden': 'true' },
+            });
+          }
+          item.createSpan({
+            cls: 'smart-red-thumb-caption',
+            text: `${index + 1} · ${captionLabel}`,
+          });
+          item.addEventListener('click', () => {
+            this.currentPageIndex = index;
+            this.renderCurrentPage();
+          });
+        });
+        this.filmstripThumbSignature = signature;
 
-        let captionLabel = '封面';
-        if (page.kind === 'content') {
-          const firstHeading = page.decision.blocks.find(
-            (block) => block.type === BlockType.Heading && block.content.trim()
+        if (focusedPageIndex !== null) {
+          const numericIndex = Number(focusedPageIndex);
+          const clampedIndex = Number.isFinite(numericIndex)
+            ? Math.max(0, Math.min(numericIndex, pages.length - 1))
+            : 0;
+          restoreFocusByKey(
+            this.filmstripTrackEl,
+            String(clampedIndex),
+            this.filmstripPillEl,
+            'data-page-index'
           );
-          const captionSource = stripInlineMarkdown((firstHeading?.content || cleanSnippet).trim())
-            .replace(/\s+/g, ' ');
-          captionLabel = captionSource
-            ? (captionSource.length > 7 ? `${captionSource.slice(0, 7)}…` : captionSource)
-            : '正文';
         }
-        item.createSpan({
-          cls: 'smart-red-thumb-caption',
-          text: `${index + 1} · ${captionLabel}`,
-        });
-        item.addEventListener('click', () => {
-          this.currentPageIndex = index;
-          this.renderCurrentPage();
-        });
-      });
+      }
+
+      this.filmstripTrackEl!.querySelectorAll<HTMLButtonElement>('.smart-red-thumb-item').forEach(
+        (item, index) => {
+          item.toggleClass('is-active', index === this.currentPageIndex);
+        }
+      );
+    } else {
+      this.filmstripTrayEl!.hidden = true;
+      if (this.filmstripTrayEl!.parentElement === this.filmstripDockEl) {
+        this.filmstripTrayEl!.remove();
+      }
     }
 
-    const pillRow = this.filmstripDockEl.createDiv({ cls: 'smart-red-filmstrip-pill-row' });
-    const pill = pillRow.createEl('button', {
-      cls: 'smart-red-filmstrip-pill',
-      attr: { type: 'button', 'aria-expanded': String(this.filmstripExpanded) },
-    });
-    this.navIndicator = pill.createSpan({
-      cls: 'smart-red-page-indicator',
-      text: `第 ${this.currentPageIndex + 1} / ${pages.length} 页`,
-    });
-    const pillDot = pill.createSpan({
-      cls: 'smart-red-pill-dot',
-      attr: { 'aria-hidden': 'true' },
-    });
-    pillDot.hidden = overflow < 0;
-    pill.createSpan({
-      cls: 'smart-red-pill-sep',
-      text: '·',
-      attr: { 'aria-hidden': 'true' },
-    });
-    pill.createSpan({
-      cls: 'smart-red-filmstrip-toggle-label',
-      text: this.filmstripExpanded ? '收起缩略图' : '展开缩略图',
-    });
-    pill.addEventListener('click', () => {
-      this.filmstripExpanded = !this.filmstripExpanded;
-      this.updateFilmstrip();
-    });
-
-    if (overflow >= 0) {
-      const chip = pillRow.createEl('button', {
-        cls: 'smart-red-filmstrip-overflow',
-        text: `第 ${overflow + 1} 页溢出`,
-        attr: { type: 'button', title: '点击跳转到溢出页' },
-      });
-      chip.addEventListener('click', () => {
-        this.currentPageIndex = overflow;
-        this.renderCurrentPage();
-      });
+    this.filmstripPillEl!.setAttribute('aria-expanded', String(this.filmstripExpanded));
+    if (this.navIndicator) {
+      this.navIndicator.textContent = `第 ${this.currentPageIndex + 1} / ${pages.length} 页`;
     }
-    if (pages.length > 18) {
-      pillRow.createSpan({
-        cls: 'smart-red-page-limit-warn',
-        text: '超出 18 图上限',
-      });
+    if (this.filmstripPillDotEl) {
+      this.filmstripPillDotEl.hidden = overflow < 0;
+    }
+    if (this.filmstripToggleLabelEl) {
+      this.filmstripToggleLabelEl.textContent = this.filmstripExpanded ? '收起缩略图' : '展开缩略图';
+    }
+
+    this.filmstripOverflowIndex = overflow;
+    if (overflow >= 0 && this.filmstripOverflowChipEl) {
+      this.filmstripOverflowChipEl.textContent = `第 ${overflow + 1} 页溢出`;
+      if (this.filmstripOverflowChipEl.parentElement !== this.filmstripPillRowEl) {
+        this.filmstripPillRowEl!.appendChild(this.filmstripOverflowChipEl);
+      }
+    } else if (this.filmstripOverflowChipEl?.parentElement === this.filmstripPillRowEl) {
+      const chipHadFocus = document.activeElement === this.filmstripOverflowChipEl;
+      this.filmstripOverflowChipEl.remove();
+      if (chipHadFocus) {
+        restoreFocus(this.filmstripPillEl);
+      }
+    }
+
+    if (pages.length > 18 && this.filmstripLimitWarnEl) {
+      if (this.filmstripLimitWarnEl.parentElement !== this.filmstripPillRowEl) {
+        this.filmstripPillRowEl!.appendChild(this.filmstripLimitWarnEl);
+      }
+    } else if (this.filmstripLimitWarnEl?.parentElement === this.filmstripPillRowEl) {
+      this.filmstripLimitWarnEl.remove();
     }
   }
 

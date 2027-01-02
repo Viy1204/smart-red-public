@@ -142,6 +142,7 @@ export class Setting {
     const input = document.createElement('input');
     input.type = 'range';
     const api = {
+      sliderEl: input,
       setLimits: (min: number, max: number, step: number) => {
         input.min = String(min);
         input.max = String(max);
@@ -196,6 +197,7 @@ export class Setting {
   addExtraButton(cb: any): Setting {
     const button = document.createElement('button');
     const api = {
+      extraSettingsEl: button,
       setIcon: () => api,
       setTooltip: (value: string) => { button.title = value; return api; },
       onClick: (fn: any) => { button.addEventListener('click', fn); return api; },
@@ -208,6 +210,7 @@ export class Setting {
     const input = document.createElement('input');
     input.type = 'checkbox';
     const api = {
+      toggleEl: input,
       setValue: (v: boolean) => {
         input.checked = v;
         return api;
