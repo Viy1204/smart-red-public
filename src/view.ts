@@ -63,6 +63,19 @@ import {
   usesOwnPalette,
   type ReadingRhythmId,
 } from './typography';
+import {
+  SR_ONLY_CLASS,
+  bindPopoverTrigger,
+  createA11yId,
+  createLiveRegion,
+  setCurrentPageState,
+  setGroupRole,
+  setLabelInName,
+  setPoliteStatusAttributes,
+  setPopoverExpanded,
+  setPressedState,
+  type LiveRegionController,
+} from './a11y';
 
 export const VIEW_TYPE_SMART_RED = 'smart-red-preview';
 
@@ -214,6 +227,7 @@ export class RedView extends ItemView {
   private prevBtn: HTMLButtonElement | null = null;
   private nextBtn: HTMLButtonElement | null = null;
   private wechatNotice: HTMLElement | null = null;
+  private liveRegion: LiveRegionController | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -252,6 +266,7 @@ export class RedView extends ItemView {
     this.xhsOnlyEls = [];
     this.wechatOnlyEls = [];
     this.openPopover = null;
+    this.liveRegion = createLiveRegion(container);
 
     const toolbar = container.createDiv({ cls: 'smart-red-toolbar' });
     const primaryRow = toolbar.createDiv({
@@ -275,7 +290,7 @@ export class RedView extends ItemView {
     });
     this.presetBtn = centerGroup.createEl('button', {
       cls: 'smart-red-tool-btn smart-red-preset-btn',
-      attr: { type: 'button', title: '品牌预设', 'aria-label': '品牌预设' },
+      attr: { type: 'button', title: '品牌预设' },
     });
     this.presetDot = this.presetBtn.createSpan({ cls: 'smart-red-preset-dot' });
     this.presetLabel = this.presetBtn.createSpan({
@@ -287,11 +302,12 @@ export class RedView extends ItemView {
       text: '▾',
       attr: { 'aria-hidden': 'true' },
     });
+    setLabelInName(this.presetBtn, '自定义组合', '品牌预设');
     this.presetBtn.addEventListener('click', () => this.togglePopover('preset'));
 
     this.templateBtn = centerGroup.createEl('button', {
       cls: 'smart-red-tool-btn smart-red-template-btn',
-      attr: { type: 'button', title: '选择模板与样式', 'aria-label': '选择模板' },
+      attr: { type: 'button', title: '选择模板与样式' },
     });
     this.templateDot = this.templateBtn.createSpan({ cls: 'smart-red-template-dot' });
     this.templateLabel = this.templateBtn.createSpan({ cls: 'smart-red-template-label' });
@@ -310,6 +326,7 @@ export class RedView extends ItemView {
       text: '锁定',
       attr: { type: 'button', title: '锁定预览，编辑时不再刷新' },
     });
+    setPressedState(this.lockBtn, this.isLocked);
     this.lockBtn.addEventListener('click', () => this.toggleLock());
 
     this.exportSplitEl = rightGroup.createDiv({ cls: 'smart-red-export-split' });
@@ -365,6 +382,25 @@ export class RedView extends ItemView {
     this.buildPresetPopover(container);
 
     this.buildStylePopover(container);
+
+    bindPopoverTrigger(
+      this.presetBtn,
+      this.presetPopoverEl,
+      'dialog',
+      createA11yId('smart-red-preset-popover')
+    );
+    bindPopoverTrigger(
+      this.templateBtn,
+      this.stylePopoverEl,
+      'dialog',
+      createA11yId('smart-red-style-popover')
+    );
+    bindPopoverTrigger(
+      this.exportCaretBtn,
+      this.exportMenuEl,
+      'menu',
+      createA11yId('smart-red-export-menu')
+    );
 
     this.stageEl = container.createDiv({ cls: 'smart-red-stage' });
     this.wechatBarEl = this.stageEl.createDiv({ cls: 'smart-red-wechat-bar' });
@@ -510,6 +546,7 @@ export class RedView extends ItemView {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
     }
+    this.liveRegion = null;
   }
 
   setSettings(settings: SmartRedSettings): void {
@@ -794,6 +831,7 @@ export class RedView extends ItemView {
       this.openTemplateModal();
     });
     this.flagshipGridEl = templateSection.createDiv({ cls: 'smart-red-flagship-grid' });
+    setGroupRole(this.flagshipGridEl, '旗舰模板');
 
     const paletteSection = this.stylePopoverEl.createDiv({ cls: 'smart-red-style-section' });
     const paletteHead = paletteSection.createDiv({ cls: 'smart-red-style-section-head' });
@@ -813,6 +851,7 @@ export class RedView extends ItemView {
       this.openPaletteModal();
     });
     this.paletteGridEl = paletteSection.createDiv({ cls: 'smart-red-palette-grid' });
+    setGroupRole(this.paletteGridEl, '语义配色');
 
     const coverSection = this.stylePopoverEl.createDiv({
       cls: 'smart-red-style-section smart-red-xhs-only',
@@ -831,6 +870,7 @@ export class RedView extends ItemView {
     });
 
     this.coverLayoutSegEl = coverSection.createDiv({ cls: 'smart-red-segmented' });
+    setGroupRole(this.coverLayoutSegEl, '封面布局');
     for (const option of COVER_LAYOUT_OPTIONS) {
       const btn = this.coverLayoutSegEl.createEl('button', {
         cls: 'smart-red-seg-btn',
@@ -955,6 +995,7 @@ export class RedView extends ItemView {
       text: 'H-',
       attr: { type: 'button', title: '缩小页眉页脚字号' },
     });
+    setLabelInName(chromeDownBtn, 'H-', '缩小页眉页脚字号', ' ');
     chromeDownBtn.addEventListener('click', () => { void this.changeChromeFontSize(-1); });
     this.chromeSizeLabel = chromeCluster.createSpan({
       cls: 'smart-red-chrome-size-label',
@@ -965,6 +1006,7 @@ export class RedView extends ItemView {
       text: 'H+',
       attr: { type: 'button', title: '放大页眉页脚字号' },
     });
+    setLabelInName(chromeUpBtn, 'H+', '放大页眉页脚字号', ' ');
     chromeUpBtn.addEventListener('click', () => { void this.changeChromeFontSize(1); });
 
     this.fontFamilySelect = extraRow.createEl('select', {
@@ -1016,6 +1058,7 @@ export class RedView extends ItemView {
       text: '--- 分页符处理',
     });
     this.wechatDividerSegEl = wechatSection.createDiv({ cls: 'smart-red-segmented' });
+    setGroupRole(this.wechatDividerSegEl, '分页符处理');
     for (const option of WECHAT_DIVIDER_OPTIONS) {
       const btn = this.wechatDividerSegEl.createEl('button', {
         cls: 'smart-red-seg-btn',
@@ -1056,9 +1099,10 @@ export class RedView extends ItemView {
       for (const id of FLAGSHIP_TEMPLATE_IDS) {
         const tpl = getTemplate(id);
         const card = this.flagshipGridEl.createEl('button', {
-          cls: `smart-red-flagship-card${active.template === id ? ' is-active' : ''}`,
+          cls: 'smart-red-flagship-card',
           attr: { type: 'button', 'data-template-id': id },
         });
+        setPressedState(card, active.template === id);
         const swatch = card.createDiv({ cls: 'smart-red-flagship-swatch' });
         swatch.style.backgroundColor = tpl.backgroundColor;
         const line = swatch.createSpan({ cls: 'smart-red-flagship-line' });
@@ -1089,9 +1133,10 @@ export class RedView extends ItemView {
 
       for (const preset of paletteList) {
         const pill = this.paletteGridEl.createEl('button', {
-          cls: `smart-red-palette-pill${activePaletteId === preset.id ? ' is-active' : ''}`,
+          cls: 'smart-red-palette-pill',
           attr: { type: 'button', 'data-palette-id': preset.id },
         });
+        setPressedState(pill, activePaletteId === preset.id);
         const dots = pill.createSpan({ cls: 'smart-red-palette-dots' });
         const paperDot = dots.createSpan({ cls: 'smart-red-palette-dot-item' });
         paperDot.style.backgroundColor =
@@ -1115,7 +1160,7 @@ export class RedView extends ItemView {
           ? (activeTemplate.defaultCoverLayout ?? 'classic')
           : active.cover.layout;
       this.coverLayoutSegEl.querySelectorAll<HTMLButtonElement>('[data-cover-layout]').forEach((btn) => {
-        btn.toggleClass('is-active', btn.dataset.coverLayout === effectiveLayout);
+        setPressedState(btn, btn.dataset.coverLayout === effectiveLayout);
       });
     }
 
@@ -1133,7 +1178,7 @@ export class RedView extends ItemView {
     if (this.wechatDividerSegEl) {
       const dividerMode = this.pluginSettings.wechat.dividerMode === 'hairline' ? 'hairline' : 'ignore';
       this.wechatDividerSegEl.querySelectorAll<HTMLButtonElement>('[data-divider-mode]').forEach((btn) => {
-        btn.toggleClass('is-active', btn.dataset.dividerMode === dividerMode);
+        setPressedState(btn, btn.dataset.dividerMode === dividerMode);
       });
     }
     this.setSwitchState(
@@ -1170,19 +1215,16 @@ export class RedView extends ItemView {
     const styleOpen = this.openPopover === 'style';
     const exportOpen = this.openPopover === 'export';
 
-    if (this.presetPopoverEl) this.presetPopoverEl.hidden = !presetOpen;
-    if (this.stylePopoverEl) this.stylePopoverEl.hidden = !styleOpen;
-    if (this.exportMenuEl) this.exportMenuEl.hidden = !exportOpen;
-
-    this.presetBtn?.toggleClass('is-open', presetOpen);
-    this.templateBtn?.toggleClass('is-open', styleOpen);
-    this.exportCaretBtn?.toggleClass('is-open', exportOpen);
+    setPopoverExpanded(this.presetBtn, this.presetPopoverEl, presetOpen);
+    setPopoverExpanded(this.templateBtn, this.stylePopoverEl, styleOpen);
+    setPopoverExpanded(this.exportCaretBtn, this.exportMenuEl, exportOpen);
   }
 
   private updatePresetButton(): void {
     const activePreset = this.getActivePreset();
+    const labelText = activePreset ? activePreset.name : '自定义组合';
     if (this.presetLabel) {
-      this.presetLabel.textContent = activePreset ? activePreset.name : '自定义组合';
+      this.presetLabel.textContent = labelText;
     }
     if (this.presetDot) {
       this.presetDot.hidden = !activePreset;
@@ -1193,6 +1235,11 @@ export class RedView extends ItemView {
       }
     }
     if (this.presetBtn) {
+      setLabelInName(
+        this.presetBtn,
+        labelText,
+        this.frontmatterMatchedPreset ? '品牌预设（仅本篇）' : '品牌预设'
+      );
       this.presetBtn.setAttribute(
         'title',
         this.frontmatterMatchedPreset
@@ -1208,7 +1255,7 @@ export class RedView extends ItemView {
     if (!this.rhythmSegEl) return;
     const activeRhythm = detectReadingRhythm(active);
     this.rhythmSegEl.querySelectorAll<HTMLButtonElement>('[data-rhythm-id]').forEach((btn) => {
-      btn.toggleClass('is-active', btn.dataset.rhythmId === activeRhythm);
+      setPressedState(btn, btn.dataset.rhythmId === activeRhythm);
     });
   }
 
@@ -1292,7 +1339,7 @@ export class RedView extends ItemView {
     const wechat = active.outputMode === 'wechat';
     this.rootContainer?.toggleClass('is-wechat-mode', wechat);
     this.modeSwitch?.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((button) => {
-      button.toggleClass('is-active', button.dataset.mode === active.outputMode);
+      setPressedState(button, button.dataset.mode === active.outputMode);
     });
     if (this.exportSplitEl) this.exportSplitEl.hidden = wechat;
     if (this.wechatCopyBtn) this.wechatCopyBtn.hidden = !wechat;
@@ -1308,15 +1355,15 @@ export class RedView extends ItemView {
     const isDarkPaper = templateTone(tokens.paper) === 'dark';
     if (this.wechatDarkBtn) {
       this.wechatDarkBtn.hidden = isDarkPaper;
-      this.wechatDarkBtn.toggleClass(
-        'is-active',
+      setPressedState(
+        this.wechatDarkBtn,
         !isDarkPaper && Boolean(this.pluginSettings.wechat.darkPreview)
       );
     }
     if (this.wechatDividerBtn) {
       const isHairline = this.pluginSettings.wechat.dividerMode === 'hairline';
       this.wechatDividerBtn.textContent = isHairline ? '分页符 · 细线' : '分页符 · 忽略';
-      this.wechatDividerBtn.toggleClass('is-active', isHairline);
+      setPressedState(this.wechatDividerBtn, isHairline);
     }
     this.updateCanvasArrows();
     this.updateFilmstrip();
@@ -1514,14 +1561,16 @@ export class RedView extends ItemView {
           ? '自定义'
           : '默认配色';
     const tokens = this.getResolvedTokens(active);
+    const visibleText = `${template.displayName} · ${paletteLabel}`;
     if (this.templateLabel) {
-      this.templateLabel.textContent = `${template.displayName} · ${paletteLabel}`;
+      this.templateLabel.textContent = visibleText;
     }
     this.templateBtn.style.setProperty('--smart-red-template-dot', tokens.accent);
     if (this.templateDot) {
       this.templateDot.style.backgroundColor = tokens.accent;
     }
-    this.templateBtn.setAttribute('title', `选择模板：${template.displayName} · ${paletteLabel}`);
+    setLabelInName(this.templateBtn, visibleText, '选择模板');
+    this.templateBtn.setAttribute('title', `选择模板：${visibleText}`);
   }
 
   private openTemplateModal(): void {
@@ -1599,7 +1648,7 @@ export class RedView extends ItemView {
     this.isLocked = !this.isLocked;
     if (this.lockBtn) {
       this.lockBtn.textContent = this.isLocked ? '已锁' : '锁定';
-      this.lockBtn.toggleClass('is-active', this.isLocked);
+      setPressedState(this.lockBtn, this.isLocked);
       this.lockBtn.setAttribute(
         'title',
         this.isLocked ? '已锁定预览' : '锁定预览，编辑时不再刷新'
@@ -2235,15 +2284,22 @@ export class RedView extends ItemView {
       shell.appendChild(sanitizeHTMLToDom(this.lastWeChatResult.previewHtml));
       if (this.lastWeChatResult.audit.localImages.length > 0) {
         const names = this.lastWeChatResult.audit.localImages.map((image) => image.fileName).join('、');
+        const noticeText = `含 ${this.lastWeChatResult.audit.localImages.length} 张本地图片，复制后请在公众号后台补传：${names}`;
         this.wechatNotice = this.previewContainer.createDiv({
           cls: 'smart-red-wechat-notice',
           attr: { title: names },
         });
-        this.wechatNotice.createSpan({ cls: 'smart-red-wechat-notice-icon', text: 'ⓘ' });
+        setPoliteStatusAttributes(this.wechatNotice);
+        this.wechatNotice.createSpan({
+          cls: 'smart-red-wechat-notice-icon',
+          text: 'ⓘ',
+          attr: { 'aria-hidden': 'true' },
+        });
         this.wechatNotice.createSpan({
           cls: 'smart-red-wechat-notice-text',
-          text: `含 ${this.lastWeChatResult.audit.localImages.length} 张本地图片，复制后请在公众号后台补传：${names}`,
+          text: noticeText,
         });
+        this.liveRegion?.announce(noticeText);
       }
       this.updateFilmstrip();
       this.updateCanvasArrows();
@@ -2321,9 +2377,10 @@ export class RedView extends ItemView {
       pages.forEach((page, index) => {
         const isOverflow = page.kind === 'content' && Boolean(page.decision.isOverflow);
         const item = track.createEl('button', {
-          cls: `smart-red-thumb-item${index === this.currentPageIndex ? ' is-active' : ''}${isOverflow ? ' is-overflow' : ''}`,
+          cls: `smart-red-thumb-item${isOverflow ? ' is-overflow' : ''}`,
           attr: { type: 'button', 'data-page-index': String(index) },
         });
+        setCurrentPageState(item, index === this.currentPageIndex);
         const card = item.createDiv({
           cls: `smart-red-thumb-card${page.kind === 'cover' ? ' is-cover-thumb' : ''}`,
         });
@@ -2358,6 +2415,12 @@ export class RedView extends ItemView {
           cls: 'smart-red-thumb-caption',
           text: `${index + 1} · ${captionLabel}`,
         });
+        if (isOverflow) {
+          item.createSpan({
+            cls: SR_ONLY_CLASS,
+            text: '，内容溢出',
+          });
+        }
         item.addEventListener('click', () => {
           this.currentPageIndex = index;
           this.renderCurrentPage();
@@ -2374,6 +2437,7 @@ export class RedView extends ItemView {
       cls: 'smart-red-page-indicator',
       text: `第 ${this.currentPageIndex + 1} / ${pages.length} 页`,
     });
+    setPoliteStatusAttributes(this.navIndicator);
     const pillDot = pill.createSpan({
       cls: 'smart-red-pill-dot',
       attr: { 'aria-hidden': 'true' },
@@ -2405,10 +2469,11 @@ export class RedView extends ItemView {
       });
     }
     if (pages.length > 18) {
-      pillRow.createSpan({
+      const warnEl = pillRow.createSpan({
         cls: 'smart-red-page-limit-warn',
         text: '超出 18 图上限',
       });
+      setPoliteStatusAttributes(warnEl);
     }
   }
 
@@ -2618,11 +2683,15 @@ export class RedView extends ItemView {
     if (this.navIndicator) {
       const total = this.getPages().length;
       const current = total > 0 ? this.currentPageIndex + 1 : 0;
-      this.navIndicator.textContent = `第 ${current} / ${total} 页`;
+      const pageText = `第 ${current} / ${total} 页`;
+      this.navIndicator.textContent = pageText;
       this.navIndicator.setAttribute(
         'title',
         this.currentPage()?.kind === 'cover' ? 'Cover page' : ''
       );
+      if (total > 0) {
+        this.liveRegion?.announce(total > 18 ? `${pageText}，超出 18 图上限` : pageText);
+      }
     }
   }
 
