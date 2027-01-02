@@ -247,6 +247,41 @@ export class TemplateRenderer {
     return cardEl;
   }
 
+  createMeasurementCard(
+    container: HTMLElement,
+    template: Template,
+    context?: TemplateRenderContext
+  ): { card: HTMLElement; flow: HTMLElement } | null {
+    while (container.firstChild) {
+      container.removeChild(container.firstChild);
+    }
+    container.setCssStyles({
+      width: `${CARD_WIDTH}px`,
+      height: "auto",
+      backgroundColor: context?.theme?.backgroundColor || template.backgroundColor,
+      overflow: "visible",
+      boxSizing: "border-box",
+    });
+
+    const emptyPage: PaginationDecision = {
+      pageIndex: 0,
+      blocks: [],
+      hasContinuation: false,
+    };
+    const cardEl = this.createCardElement([], emptyPage, template, context);
+    cardEl.setCssStyles({ height: "auto", minHeight: "0", overflow: "visible" });
+    for (const chrome of Array.from(cardEl.querySelectorAll<HTMLElement>(".card-chrome"))) {
+      chrome.setCssStyles({ display: "none" });
+    }
+    const flow = cardEl.querySelector<HTMLElement>(".article-flow");
+    if (!flow) {
+      return null;
+    }
+    flow.setCssStyles({ height: "auto", overflow: "visible", flex: "none" });
+    container.appendChild(cardEl);
+    return { card: cardEl, flow };
+  }
+
   private createCoverCardElement(template: Template, context: CoverRenderContext): HTMLElement {
     const cardEl = createDiv();
     cardEl.className = `sr-card ${template.cardClassName}`;

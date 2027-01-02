@@ -21,6 +21,7 @@ import {
 import { ExportPipeline, coverFileName, pageFileName, sanitizeFileName } from './export-pipeline';
 import { copyPngBlobToClipboard, copyRichHtmlToClipboard } from './clipboard';
 import { getTemplate, templates } from './templates/gallery';
+import { isQuoteCardPage, renderBlock } from './templates/blocks';
 import { stripInlineMarkdown } from './templates/utils';
 import { buildRenderSegments } from './section-splitter';
 import type { SmartRedSettings } from './settings';
@@ -77,6 +78,7 @@ const MAX_WECHAT_FONT_SIZE = 18;
 const PAGE_SAFETY_PX = 0;
 const IMAGE_MAX_HEIGHT = 960;
 const IMAGE_LOAD_TIMEOUT_MS = 1600;
+const SLIDER_DEBOUNCE_MS = 150;
 const FLAGSHIP_TEMPLATE_IDS = ['swiss-gallery', 'chromatic-poster', 'ink-editorial'] as const;
 const COVER_LAYOUT_OPTIONS: Array<{ id: CoverLayout; label: string }> = [
   { id: 'classic', label: '经典居中' },
@@ -147,6 +149,7 @@ export class RedView extends ItemView {
   private currentPageIndex = 0;
   private isLocked = false;
   private debouncedRefresh: () => void;
+  private sliderDebounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private pendingRaf: number | null = null;
   private rootContainer: HTMLElement | null = null;
   private previewContainer: HTMLElement | null = null;
@@ -502,6 +505,7 @@ export class RedView extends ItemView {
       this.documentKeyDownHandler = null;
     }
     this.openPopover = null;
+    this.clearSliderDebounceTimers();
     if (this.pendingRaf !== null) {
       window.cancelAnimationFrame(this.pendingRaf);
       this.pendingRaf = null;
@@ -885,11 +889,18 @@ export class RedView extends ItemView {
         'aria-label': '正文字号',
       },
     });
-    const onFontSliderChange = () => {
-      const val = Number(this.fontSizeSlider!.value);
-      void this.setFontSize(val);
+    const onFontSliderInput = () => {
+      const val = this.clampFontSize(Number(this.fontSizeSlider!.value));
+      if (this.fontSizeLabel) {
+        this.fontSizeLabel.textContent = `${val}px`;
+      }
+      this.scheduleSliderCommit('fontSize', () => this.setFontSize(val));
     };
-    this.fontSizeSlider.addEventListener('input', onFontSliderChange);
+    const onFontSliderChange = () => {
+      const val = this.clampFontSize(Number(this.fontSizeSlider!.value));
+      this.flushSliderCommit('fontSize', () => this.setFontSize(val));
+    };
+    this.fontSizeSlider.addEventListener('input', onFontSliderInput);
     this.fontSizeSlider.addEventListener('change', onFontSliderChange);
 
     const sideSliderRow = xhsTypoSection.createDiv({ cls: 'smart-red-slider-row' });
@@ -909,11 +920,18 @@ export class RedView extends ItemView {
         'aria-label': '左右留白',
       },
     });
-    const onSideSliderChange = () => {
-      const val = Number(this.sidePaddingSlider!.value);
-      void this.setSidePadding(val);
+    const onSideSliderInput = () => {
+      const val = this.clampSidePadding(Number(this.sidePaddingSlider!.value));
+      if (this.sidePaddingLabel) {
+        this.sidePaddingLabel.textContent = `${val}px`;
+      }
+      this.scheduleSliderCommit('sidePadding', () => this.setSidePadding(val));
     };
-    this.sidePaddingSlider.addEventListener('input', onSideSliderChange);
+    const onSideSliderChange = () => {
+      const val = this.clampSidePadding(Number(this.sidePaddingSlider!.value));
+      this.flushSliderCommit('sidePadding', () => this.setSidePadding(val));
+    };
+    this.sidePaddingSlider.addEventListener('input', onSideSliderInput);
     this.sidePaddingSlider.addEventListener('change', onSideSliderChange);
 
     const chromeSwitchGrid = xhsTypoSection.createDiv({ cls: 'smart-red-switch-grid' });
@@ -1003,11 +1021,18 @@ export class RedView extends ItemView {
         'aria-label': '公众号正文字号',
       },
     });
-    const onWechatFsChange = () => {
-      const val = Number(this.wechatFsSlider!.value);
-      void this.setWechatFontSize(val);
+    const onWechatFsInput = () => {
+      const val = this.clampWechatFontSize(Number(this.wechatFsSlider!.value));
+      if (this.wechatFsLabel) {
+        this.wechatFsLabel.textContent = `${val}px`;
+      }
+      this.scheduleSliderCommit('wechatFontSize', () => this.setWechatFontSize(val));
     };
-    this.wechatFsSlider.addEventListener('input', onWechatFsChange);
+    const onWechatFsChange = () => {
+      const val = this.clampWechatFontSize(Number(this.wechatFsSlider!.value));
+      this.flushSliderCommit('wechatFontSize', () => this.setWechatFontSize(val));
+    };
+    this.wechatFsSlider.addEventListener('input', onWechatFsInput);
     this.wechatFsSlider.addEventListener('change', onWechatFsChange);
 
     const dividerSubhead = wechatSection.createDiv({ cls: 'smart-red-style-subhead' });
@@ -1350,6 +1375,34 @@ export class RedView extends ItemView {
     await this.persistSettings();
     this.lastRenderKey = null;
     this.refreshPreview();
+  }
+
+  private clearSliderDebounceTimers(): void {
+    for (const timer of this.sliderDebounceTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.sliderDebounceTimers.clear();
+  }
+
+  private scheduleSliderCommit(key: string, commit: () => Promise<void>): void {
+    const existing = this.sliderDebounceTimers.get(key);
+    if (existing !== undefined) {
+      clearTimeout(existing);
+    }
+    const timer = setTimeout(() => {
+      this.sliderDebounceTimers.delete(key);
+      void commit();
+    }, SLIDER_DEBOUNCE_MS);
+    this.sliderDebounceTimers.set(key, timer);
+  }
+
+  private flushSliderCommit(key: string, commit: () => Promise<void>): void {
+    const existing = this.sliderDebounceTimers.get(key);
+    if (existing !== undefined) {
+      clearTimeout(existing);
+      this.sliderDebounceTimers.delete(key);
+    }
+    void commit();
   }
 
   private async setWechatFontSize(value: number): Promise<void> {
@@ -1962,8 +2015,19 @@ export class RedView extends ItemView {
     const lineHeightPx = fontSize * template.lineHeightRatio;
     const contentWidth = CARD_WIDTH - 2 * this.effectiveSidePadding(template);
     const cjkCharsPerLine = Math.max(8, Math.floor(contentWidth / (fontSize * (template.typographyMode === 'scaled' ? 1 : 0.86))));
+    const renderContext = this.getRenderContext();
+
+    type CachedBlockMetric = {
+      height: number;
+      marginTop: number;
+      marginBottom: number;
+      empty: boolean;
+    };
 
     let root: HTMLElement | null = null;
+    let shell: { card: HTMLElement; flow: HTMLElement; sentinel: HTMLElement } | null = null;
+    let shellFailed = false;
+    const blockCache = new Map<string, CachedBlockMetric>();
 
     const estimate = (blocks: SemanticBlock[]): number =>
       blocks.reduce(
@@ -1980,36 +2044,124 @@ export class RedView extends ItemView {
         0
       );
 
+    const ensureShell = (): { card: HTMLElement; flow: HTMLElement; sentinel: HTMLElement } | null => {
+      if (shell || shellFailed) return shell;
+      root = this.createMeasurementRoot(template.backgroundColor);
+      const created = this.renderer.createMeasurementCard(root, template, renderContext);
+      if (!created) {
+        shellFailed = true;
+        return null;
+      }
+      const sentinel = createEl('span', { attr: { 'aria-hidden': 'true' } });
+      sentinel.setCssStyles({ display: 'none', margin: '0', padding: '0', height: '0' });
+      created.flow.appendChild(sentinel);
+      shell = { card: created.card, flow: created.flow, sentinel };
+      return shell;
+    };
+
+    const measureSingleBlock = (
+      html: string,
+      quoteCard: boolean,
+      nonFirstWiredParagraph: boolean
+    ): CachedBlockMetric => {
+      if (!html) {
+        return { height: 0, marginTop: 0, marginBottom: 0, empty: true };
+      }
+      const currentShell = ensureShell();
+      if (!currentShell) {
+        return { height: 0, marginTop: 0, marginBottom: 0, empty: true };
+      }
+      const { card, flow, sentinel } = currentShell;
+      card.classList.toggle('is-quote-card', quoteCard);
+      while (flow.lastChild && flow.lastChild !== sentinel) {
+        flow.removeChild(flow.lastChild);
+      }
+      let anchor: HTMLElement = sentinel;
+      if (nonFirstWiredParagraph) {
+        const pSentinel = createEl('p', { attr: { 'aria-hidden': 'true' } });
+        pSentinel.setCssStyles({ display: 'none', margin: '0', padding: '0', height: '0' });
+        flow.appendChild(pSentinel);
+        anchor = pSentinel;
+      }
+      flow.appendChild(sanitizeHTMLToDom(html));
+      const measuredEls: HTMLElement[] = [];
+      let cursor = anchor.nextElementSibling;
+      while (cursor) {
+        measuredEls.push(cursor as HTMLElement);
+        cursor = cursor.nextElementSibling;
+      }
+      if (measuredEls.length === 0) {
+        return { height: 0, marginTop: 0, marginBottom: 0, empty: true };
+      }
+      if (measuredEls.length === 1) {
+        const blockEl = measuredEls[0];
+        const styles = getComputedStyle(blockEl);
+        const marginTop = parseFloat(styles.marginTop || '0') || 0;
+        const marginBottom = parseFloat(styles.marginBottom || '0') || 0;
+        const height = blockEl.getBoundingClientRect().height;
+        return { height, marginTop, marginBottom, empty: false };
+      }
+      let totalHeight = 0;
+      let firstMarginTop = 0;
+      let previousMarginBottom = 0;
+      for (let index = 0; index < measuredEls.length; index++) {
+        const childEl = measuredEls[index];
+        const styles = getComputedStyle(childEl);
+        const marginTop = parseFloat(styles.marginTop || '0') || 0;
+        const marginBottom = parseFloat(styles.marginBottom || '0') || 0;
+        if (index === 0) {
+          firstMarginTop = marginTop;
+        } else {
+          totalHeight += this.collapseVerticalMargins(previousMarginBottom, marginTop);
+        }
+        totalHeight += childEl.getBoundingClientRect().height;
+        previousMarginBottom = marginBottom;
+      }
+      return { height: totalHeight, marginTop: firstMarginTop, marginBottom: previousMarginBottom, empty: false };
+    };
+
     const measure = (blocks: SemanticBlock[]): number => {
       if (blocks.length === 0) return 0;
       const normalized = normalizeParagraphFragments(blocks);
-      if (!root) {
-        root = this.createMeasurementRoot(template.backgroundColor);
-      }
-      const page: PaginationDecision = {
-        pageIndex: 0,
-        blocks: normalized,
-        hasContinuation: false,
-      };
-      this.renderer.renderExportCard(root, normalized, page, template, this.getRenderContext());
-      const card = root.querySelector<HTMLElement>(`.${template.cardClassName}`);
-      const flow = root.querySelector<HTMLElement>('.article-flow');
-      if (!card || !flow) return estimate(normalized);
+      const currentShell = ensureShell();
+      if (!currentShell) return estimate(normalized);
 
-      root.setCssStyles({ height: 'auto' });
-      card.setCssStyles({ height: 'auto', minHeight: '0', overflow: 'visible' });
-      for (const chrome of Array.from(card.querySelectorAll<HTMLElement>('.card-chrome'))) {
-        chrome.setCssStyles({ display: 'none' });
-      }
-      flow.setCssStyles({ height: 'auto', overflow: 'visible', flex: 'none' });
+      const quoteCard = isQuoteCardPage(normalized);
+      let totalHeight = 0;
+      let hasVisibleBlock = false;
+      let previousMarginBottom = 0;
+      let seenParagraph = false;
 
-      const measured = this.measureElementHeight(flow, false);
-      return measured > 0 ? measured : estimate(normalized);
+      for (const block of normalized) {
+        const isParagraph = block.type === BlockType.Paragraph;
+        const nonFirstWiredParagraph = template.name === 'wired' && isParagraph && seenParagraph;
+        if (isParagraph) seenParagraph = true;
+
+        const html = renderBlock(block);
+        const cacheKey = `${quoteCard ? 'q' : 'f'}:${nonFirstWiredParagraph ? 'p' : 'n'}:${html}`;
+        let metric = blockCache.get(cacheKey);
+        if (!metric) {
+          metric = measureSingleBlock(html, quoteCard, nonFirstWiredParagraph);
+          blockCache.set(cacheKey, metric);
+        }
+        if (metric.empty) continue;
+
+        const collapsedGap = hasVisibleBlock
+          ? this.collapseVerticalMargins(previousMarginBottom, metric.marginTop)
+          : 0;
+        totalHeight += metric.height + collapsedGap;
+        previousMarginBottom = metric.marginBottom;
+        hasVisibleBlock = true;
+      }
+
+      return totalHeight > 0 ? totalHeight : estimate(normalized);
     };
 
     return {
       measure,
       dispose: () => {
+        blockCache.clear();
+        shell = null;
         root?.remove();
         root = null;
       },
@@ -2160,29 +2312,27 @@ export class RedView extends ItemView {
   }
 
   private measureElementHeight(el: HTMLElement, includeTrailingMargin = true): number {
-    const rectHeight = el.getBoundingClientRect().height;
-    const scrollHeight = el.scrollHeight;
     const children = Array.from(el.children) as HTMLElement[];
-    const childHeight = children.reduce((sum, childEl, index) => {
+    let childHeight = 0;
+    let previousMarginBottom = 0;
+    for (let index = 0; index < children.length; index++) {
+      const childEl = children[index];
       const styles = getComputedStyle(childEl);
       const marginTop = parseFloat(styles.marginTop || '0') || 0;
       const marginBottom = parseFloat(styles.marginBottom || '0') || 0;
-      const previous = index > 0 ? children[index - 1] : null;
-      const previousMarginBottom = previous
-        ? parseFloat(getComputedStyle(previous).marginBottom || '0') || 0
-        : 0;
       const collapsedGap = index === 0
         ? marginTop
         : this.collapseVerticalMargins(previousMarginBottom, marginTop);
       const tailMargin = includeTrailingMargin && index === children.length - 1
         ? marginBottom
         : 0;
-      return sum + childEl.getBoundingClientRect().height + collapsedGap + tailMargin;
-    }, 0);
+      childHeight += childEl.getBoundingClientRect().height + collapsedGap + tailMargin;
+      previousMarginBottom = marginBottom;
+    }
     if (children.length > 0 && childHeight > 0) {
       return childHeight;
     }
-    return Math.max(rectHeight, scrollHeight, childHeight);
+    return Math.max(el.getBoundingClientRect().height, el.scrollHeight, childHeight);
   }
 
   private collapseVerticalMargins(previousBottom: number, currentTop: number): number {

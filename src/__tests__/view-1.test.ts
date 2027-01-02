@@ -340,9 +340,10 @@ describe('RedView', () => {
     expect(fontSlider.max).toBe('42');
     fontSlider.value = '35';
     dispatchInputEvent(fontSlider, 'input');
+    expect(stylePopover.querySelector('.smart-red-font-size-label')?.textContent).toBe('35px');
+    dispatchInputEvent(fontSlider, 'change');
     await new Promise((r) => setTimeout(r, 0));
     expect(savedSettings.fontSize).toBe(35);
-    expect(stylePopover.querySelector('.smart-red-font-size-label')?.textContent).toBe('35px');
     expect(editorialBtn.classList.contains('is-active')).toBe(false);
 
     const sideSlider = stylePopover.querySelector('.smart-red-side-slider') as HTMLInputElement;
@@ -434,9 +435,10 @@ describe('RedView', () => {
     expect(wechatFsSlider.max).toBe('18');
     wechatFsSlider.value = '17';
     dispatchInputEvent(wechatFsSlider, 'input');
+    expect(stylePopover.querySelector('.smart-red-wechat-fs-label')?.textContent).toBe('17px');
+    dispatchInputEvent(wechatFsSlider, 'change');
     await new Promise((r) => setTimeout(r, 0));
     expect((view as any).pluginSettings.wechat.baseFontSize).toBe(17);
-    expect(stylePopover.querySelector('.smart-red-wechat-fs-label')?.textContent).toBe('17px');
 
     (stylePopover.querySelector('[data-divider-mode="hairline"]') as HTMLButtonElement).click();
     await new Promise((r) => setTimeout(r, 0));
