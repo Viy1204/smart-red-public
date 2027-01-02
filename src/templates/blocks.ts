@@ -1,4 +1,6 @@
 import { BlockType, type SemanticBlock } from "../types";
+import { tokenizeInlineMath, unescapeDollarSigns } from "../inline-math";
+import type { InlineMathMap, PreRenderedInlineMath } from "../math-mermaid-renderer";
 
 export function escapeHtml(text: string): string {
   return text
@@ -16,7 +18,18 @@ function applyEmphasis(escaped: string): string {
     .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
 }
 
-export function renderInlineMarkdown(text: string): string {
+function renderInlineMathToken(expr: string, preRendered?: PreRenderedInlineMath): string {
+  if (preRendered?.svg) {
+    const va = preRendered.verticalAlign ? ` style="vertical-align:${escapeHtml(preRendered.verticalAlign)};"` : "";
+    return `<span class="sr-inline-math"${va}>${preRendered.svg}</span>`;
+  }
+  if (preRendered?.error) {
+    return `<code class="sr-inline-math-fallback" title="${escapeHtml(preRendered.error)}">$${escapeHtml(expr)}$</code>`;
+  }
+  return `<span class="sr-inline-math" data-math="${escapeHtml(expr)}">${escapeHtml(expr)}</span>`;
+}
+
+export function renderInlineMarkdown(text: string, inlineMath?: InlineMathMap): string {
   const tokens: string[] = [];
   const stash = (html: string) => {
     const token = `\u0000${tokens.length}\u0000`;
@@ -24,11 +37,18 @@ export function renderInlineMarkdown(text: string): string {
     return token;
   };
 
-  let safe = escapeHtml(text);
+  let safe = "";
+  for (const part of tokenizeInlineMath(text)) {
+    if (part.type === "code") {
+      const inner = part.value.replace(/^`+|`+$/g, "");
+      safe += stash(`<code>${escapeHtml(inner)}</code>`);
+    } else if (part.type === "math") {
+      safe += stash(renderInlineMathToken(part.value, inlineMath?.[part.value]));
+    } else {
+      safe += escapeHtml(unescapeDollarSigns(part.value));
+    }
+  }
 
-  safe = safe.replace(/`([^`]+)`/g, (_m, code: string) =>
-    stash(`<code>${code}</code>`)
-  );
   safe = safe.replace(/\[\[([^\]]+)\]\]/g, (_m, raw: string) => {
     const display = raw.includes("|") ? raw.split("|").slice(1).join("|") : raw;
     return stash(`<span class="wikilink">${escapeHtml(display.replace("#", " / "))}</span>`);
@@ -54,7 +74,10 @@ export function renderInlineMarkdown(text: string): string {
 }
 
 export function stripInlineMarkdown(text: string): string {
-  return text
+  const unwrapped = tokenizeInlineMath(text)
+    .map((part) => (part.type === "math" ? part.value : part.type === "code" ? part.value : unescapeDollarSigns(part.value)))
+    .join("");
+  return unwrapped
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
     .replace(/\[([^\]]*)\]\([^)]+\)/g, "$1")
     .replace(/\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, (_m, page: string, alias: string) => alias || page)
@@ -67,7 +90,7 @@ export function stripInlineMarkdown(text: string): string {
     .trim();
 }
 
-export function renderList(raw: string): string {
+export function renderList(raw: string, inlineMath?: InlineMathMap): string {
   const lines = raw.split("\n").filter((line) => line.trim().length > 0);
   const ordered = lines.some((line) => /^\s*\d+\.\s/.test(line));
   const tag = ordered ? "ol" : "ul";
@@ -75,15 +98,15 @@ export function renderList(raw: string): string {
     const task = line.match(/^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/);
     if (task) {
       const checked = task[1].toLowerCase() === "x";
-      return `<li class="task-item ${checked ? "is-checked" : ""}"><span class="task-box">${checked ? "✓" : ""}</span><span>${renderInlineMarkdown(task[2])}</span></li>`;
+      return `<li class="task-item ${checked ? "is-checked" : ""}"><span class="task-box">${checked ? "✓" : ""}</span><span>${renderInlineMarkdown(task[2], inlineMath)}</span></li>`;
     }
     const clean = line.replace(/^\s*[-*+]\s+/, "").replace(/^\s*\d+\.\s+/, "");
-    return `<li>${renderInlineMarkdown(clean)}</li>`;
+    return `<li>${renderInlineMarkdown(clean, inlineMath)}</li>`;
   });
   return `<${tag}>${items.join("")}</${tag}>`;
 }
 
-export function renderTable(raw: string): string {
+export function renderTable(raw: string, inlineMath?: InlineMathMap): string {
   const rows = raw.split("\n").filter((row) => row.trim().length > 0);
   if (rows.length === 0) return "";
 
@@ -98,10 +121,10 @@ export function renderTable(raw: string): string {
 
   return [
     "<table><thead><tr>",
-    headers.map((header) => `<th>${renderInlineMarkdown(header)}</th>`).join(""),
+    headers.map((header) => `<th>${renderInlineMarkdown(header, inlineMath)}</th>`).join(""),
     "</tr></thead><tbody>",
     bodyRows
-      .map((row) => `<tr>${row.map((cell) => `<td>${renderInlineMarkdown(cell)}</td>`).join("")}</tr>`)
+      .map((row) => `<tr>${row.map((cell) => `<td>${renderInlineMarkdown(cell, inlineMath)}</td>`).join("")}</tr>`)
       .join(""),
     "</tbody></table>",
   ].join("");
@@ -143,6 +166,7 @@ export function isQuoteCardPage(blocks: SemanticBlock[]): boolean {
 }
 
 function renderCallout(block: SemanticBlock): string {
+  const inlineMath = block.metadata?.inlineMath as InlineMathMap | undefined;
   const rawType =
     typeof block.metadata?.calloutType === "string" && block.metadata.calloutType.trim()
       ? block.metadata.calloutType.trim().toLowerCase()
@@ -155,34 +179,69 @@ function renderCallout(block: SemanticBlock): string {
   const bodyHtml = trimmedBody
     ? trimmedBody
         .split(/\n{2,}/)
-        .map((para) => `<p>${renderInlineMarkdown(para).replace(/\n/g, "<br />")}</p>`)
+        .map((para) => `<p>${renderInlineMarkdown(para, inlineMath).replace(/\n/g, "<br />")}</p>`)
         .join("")
     : "";
 
   return [
     `<aside class="sr-callout sr-callout-${mapped.kind}" data-callout="${escapeHtml(rawType)}">`,
-    `<div class="sr-callout-title">${renderInlineMarkdown(displayTitle)}</div>`,
+    `<div class="sr-callout-title">${renderInlineMarkdown(displayTitle, inlineMath)}</div>`,
     bodyHtml ? `<div class="sr-callout-body">${bodyHtml}</div>` : "",
     `</aside>`,
   ].join("");
 }
 
+function renderRenderedAssetBlock(block: SemanticBlock, kind: "math" | "mermaid"): string {
+  const renderedPng = typeof block.metadata?.renderedPng === "string" ? block.metadata.renderedPng : "";
+  const renderedSvg = typeof block.metadata?.renderedSvg === "string" ? block.metadata.renderedSvg : "";
+  const renderError = typeof block.metadata?.renderError === "string" ? block.metadata.renderError : "";
+  const naturalWidth = block.metadata?.naturalWidth;
+  const naturalHeight = block.metadata?.naturalHeight;
+  const figureClass = kind === "math" ? "math-block" : "mermaid-block";
+  const alt = kind === "math" ? "Math formula" : "Mermaid diagram";
+
+  if (renderedPng) {
+    let imgAttrs = "";
+    if (typeof naturalWidth === "number" && typeof naturalHeight === "number" && naturalWidth > 0 && naturalHeight > 0) {
+      const widthAtMaxHeight = Math.round((960 * naturalWidth) / naturalHeight);
+      const maxWidth = kind === "math" ? Math.min(Math.round(naturalWidth), widthAtMaxHeight) : widthAtMaxHeight;
+      imgAttrs =
+        ` width="${Math.round(naturalWidth)}" height="${Math.round(naturalHeight)}"` +
+        ` style="width: min(100%, ${maxWidth}px); height: auto;"`;
+    }
+    return `<figure class="${figureClass}"><img src="${escapeHtml(renderedPng)}" alt="${alt}"${imgAttrs} /></figure>`;
+  }
+
+  if (renderedSvg) {
+    return `<figure class="${figureClass}"><div class="${figureClass}-svg">${renderedSvg}</div></figure>`;
+  }
+
+  const label = kind === "math" ? "MATH FALLBACK" : "MERMAID FALLBACK";
+  const hint = renderError ? ` · ${escapeHtml(renderError)}` : "";
+  return `<figure class="sr-render-fallback sr-${kind}-fallback"><figcaption>${label}${hint}</figcaption><pre><code>${escapeHtml(block.content)}</code></pre></figure>`;
+}
+
 export function renderBlock(block: SemanticBlock): string {
+  const inlineMath = block.metadata?.inlineMath as InlineMathMap | undefined;
   switch (block.type) {
     case BlockType.Heading: {
       const level = Math.min(Math.max((block.metadata?.level as number) || 2, 1), 6);
-      return `<h${level}>${renderInlineMarkdown(block.content)}</h${level}>`;
+      return `<h${level}>${renderInlineMarkdown(block.content, inlineMath)}</h${level}>`;
     }
     case BlockType.Paragraph:
-      return `<p>${renderInlineMarkdown(block.content).replace(/\n/g, "<br />")}</p>`;
+      return `<p>${renderInlineMarkdown(block.content, inlineMath).replace(/\n/g, "<br />")}</p>`;
     case BlockType.CodeBlock:
       return renderCodeBlock(block);
+    case BlockType.MathBlock:
+      return renderRenderedAssetBlock(block, "math");
+    case BlockType.Mermaid:
+      return renderRenderedAssetBlock(block, "mermaid");
     case BlockType.Blockquote:
-      return `<blockquote>${renderInlineMarkdown(block.content).replace(/\n/g, "<br />")}</blockquote>`;
+      return `<blockquote>${renderInlineMarkdown(block.content, inlineMath).replace(/\n/g, "<br />")}</blockquote>`;
     case BlockType.Callout:
       return renderCallout(block);
     case BlockType.List:
-      return renderList(block.content);
+      return renderList(block.content, inlineMath);
     case BlockType.HorizontalRule:
       return `<hr />`;
     case BlockType.Spacer: {
@@ -200,13 +259,13 @@ export function renderBlock(block: SemanticBlock): string {
           ` width="${Math.round(naturalWidth)}" height="${Math.round(naturalHeight)}"` +
           ` style="width: min(100%, ${widthAtMaxHeight}px); height: auto;"`;
       }
-      const caption = alt ? `<figcaption>${renderInlineMarkdown(alt)}</figcaption>` : "";
+      const caption = alt ? `<figcaption>${renderInlineMarkdown(alt, inlineMath)}</figcaption>` : "";
       return `<figure class="image-block"><img src="${escapeHtml(block.content)}" alt="${escapeHtml(alt)}"${imgAttrs} />${caption}</figure>`;
     }
     case BlockType.Table:
-      return renderTable(block.content);
+      return renderTable(block.content, inlineMath);
     default:
-      return `<p>${renderInlineMarkdown(block.content)}</p>`;
+      return `<p>${renderInlineMarkdown(block.content, inlineMath)}</p>`;
   }
 }
 

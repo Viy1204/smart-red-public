@@ -228,6 +228,15 @@ export function sanitizeHTMLToDom(html: string): DocumentFragment {
   return range.createContextualFragment(html);
 }
 
+export async function loadMathJax(): Promise<void> {}
+export async function finishRenderMath(): Promise<void> {}
+export function renderMath(_source: string, _display: boolean): HTMLElement {
+  return document.createElement('span');
+}
+export async function loadMermaid(): Promise<any> {
+  return null;
+}
+
 export class App {
   vault: any;
   workspace: any;

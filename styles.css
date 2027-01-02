@@ -2367,6 +2367,75 @@ hr {
   font-size: 22px;
   font-family: var(--caption);
 }
+.math-block,
+.mermaid-block {
+  margin: 26px 0 28px;
+  padding: 20px 22px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--quote-bg);
+  border: 1px solid var(--hairline);
+}
+.math-block img,
+.mermaid-block img {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  max-height: 960px;
+  height: auto;
+  object-fit: contain;
+}
+.math-block-svg,
+.mermaid-block-svg {
+  max-width: 100%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+.sr-inline-math {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 2px;
+  line-height: 1;
+}
+.sr-inline-math svg {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+}
+.sr-inline-math-fallback {
+  border: 1px dashed var(--accent);
+}
+.sr-render-fallback {
+  margin: 26px 0 28px;
+  border: 1px dashed var(--accent);
+  background: var(--quote-bg);
+  color: var(--body);
+}
+.sr-render-fallback figcaption {
+  padding: 12px 18px 10px;
+  border-bottom: 1px dashed var(--hairline);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 19px;
+}
+.sr-render-fallback pre {
+  margin: 0;
+  padding: 16px 18px;
+  font-family: var(--mono);
+  font-size: 22px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.sr-render-fallback code {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
 table {
   width: 100%;
   border-collapse: collapse;

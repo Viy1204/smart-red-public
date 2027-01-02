@@ -53,6 +53,7 @@ import {
 } from './presets';
 import { compileWeChatArticle, type WeChatCompileResult } from './wechat-compiler';
 import { WeChatInspectorModal } from './wechat-inspector-modal';
+import { MathMermaidRenderer } from './math-mermaid-renderer';
 
 import {
   READING_RHYTHMS,
@@ -201,6 +202,7 @@ export class RedView extends ItemView {
   private resolvedAvatar = '';
   private coverRawTitle = '';
   private lastWeChatResult: WeChatCompileResult | null = null;
+  private mathMermaidRenderer = new MathMermaidRenderer();
   private frontmatterMatchedPreset: BrandPreset | null = null;
   private openPopover: 'preset' | 'style' | 'export' | null = null;
   private documentMouseDownHandler: ((event: MouseEvent) => void) | null = null;
@@ -1731,15 +1733,23 @@ export class RedView extends ItemView {
       const rawTitleBlock = rawBlocks.find((block) => block.type === BlockType.Heading && block.metadata?.level === 1 && block.content.trim());
       this.coverRawTitle = rawTitleBlock?.content.trim() || this.documentTitle;
       if (active.outputMode === 'wechat') {
+        const wechatTokens = resolveTemplateSemanticTokens(template, {
+          ...(getPalette(active.paletteId)?.theme ?? {}),
+          ...active.theme,
+        });
+        const preparedWeChatBlocks = await this.mathMermaidRenderer.prepareBlocks(rawBlocks, {
+          tokens: wechatTokens,
+          pixelRatio: active.exportPixelRatio || 2,
+          fontSize: active.wechat.baseFontSize || 15,
+          mode: 'wechat',
+        });
+        if (seq !== this.renderSeq) return;
         this.lastWeChatResult = compileWeChatArticle({
           title: this.coverRawTitle || this.documentTitle,
-          blocks: rawBlocks,
+          blocks: preparedWeChatBlocks,
           meta: this.documentMeta,
           template,
-          tokens: resolveTemplateSemanticTokens(template, {
-            ...(getPalette(active.paletteId)?.theme ?? {}),
-            ...active.theme,
-          }),
+          tokens: wechatTokens,
           options: active.wechat,
           resolvePreviewImageSrc: (rawSrc) => this.resolveImageSource(rawSrc, currentFile),
         });
@@ -1844,13 +1854,27 @@ export class RedView extends ItemView {
     blocks: SemanticBlock[],
     activeFile: TFile
   ): Promise<SemanticBlock[]> {
-    const prepared = await Promise.all(
+    const active = this.getRenderSettings();
+    const template = getTemplate(active.template);
+    const tokens = resolveTemplateSemanticTokens(template, {
+      ...(getPalette(active.paletteId)?.theme ?? {}),
+      ...active.theme,
+    });
+    const fontSize = getActiveTypography(active).fontSize || template.baseFontSize;
+
+    const withImages = await Promise.all(
       blocks.map(async (block) => {
         if (block.type !== BlockType.Image) return block;
         return this.prepareImageBlock(block, activeFile);
       })
     );
-    return prepared.filter((block): block is SemanticBlock => block !== null);
+    const validBlocks = withImages.filter((block): block is SemanticBlock => block !== null);
+    return this.mathMermaidRenderer.prepareBlocks(validBlocks, {
+      tokens,
+      pixelRatio: active.exportPixelRatio || 2,
+      fontSize,
+      mode: 'xhs',
+    });
   }
 
   private async prepareImageBlock(
@@ -2101,6 +2125,30 @@ export class RedView extends ItemView {
           height = this.measureImageBlockHeight(block, contentWidth);
           break;
         }
+        case BlockType.MathBlock:
+        case BlockType.Mermaid: {
+          const naturalWidth = typeof block.metadata?.naturalWidth === 'number'
+            ? block.metadata.naturalWidth
+            : 0;
+          const naturalHeight = typeof block.metadata?.naturalHeight === 'number'
+            ? block.metadata.naturalHeight
+            : 0;
+          if (naturalWidth > 0 && naturalHeight > 0 && !block.metadata?.renderError) {
+            measuredLines = 1;
+            const displayWidth = block.type === BlockType.MathBlock
+              ? Math.min(contentWidth, naturalWidth)
+              : contentWidth;
+            const assetHeight = Math.min(
+              IMAGE_MAX_HEIGHT,
+              Math.round((displayWidth / naturalWidth) * naturalHeight)
+            );
+            height = assetHeight + 94;
+          } else {
+            measuredLines = Math.max(1, block.content.split('\n').length);
+            height = Math.ceil(measuredLines * fontSize * 0.84 * 1.5 + 96);
+          }
+          break;
+        }
         case BlockType.Table: {
           measuredLines = Math.max(2, block.content.split('\n').filter((line) => line.trim()).length);
           height = Math.ceil(measuredLines * (fontSize * 1.42 + 28) + 30);
@@ -2233,16 +2281,28 @@ export class RedView extends ItemView {
         shell.style.backgroundColor = tokens.paper;
       }
       shell.appendChild(sanitizeHTMLToDom(this.lastWeChatResult.previewHtml));
-      if (this.lastWeChatResult.audit.localImages.length > 0) {
-        const names = this.lastWeChatResult.audit.localImages.map((image) => image.fileName).join('、');
+      const { localImages, renderedDiagrams, renderErrors } = this.lastWeChatResult.audit;
+      if (localImages.length > 0 || renderErrors.length > 0 || renderedDiagrams.length > 0) {
+        const parts: string[] = [];
+        if (localImages.length > 0) {
+          const names = localImages.map((image) => image.fileName).join('、');
+          parts.push(`含 ${localImages.length} 张本地图片待补传：${names}`);
+        }
+        if (renderedDiagrams.length > 0) {
+          parts.push(`已栅格化 ${renderedDiagrams.length} 张公式/图表 PNG`);
+        }
+        if (renderErrors.length > 0) {
+          parts.push(`${renderErrors.length} 处公式或图表语法渲染异常`);
+        }
+        const summary = parts.join('；');
         this.wechatNotice = this.previewContainer.createDiv({
           cls: 'smart-red-wechat-notice',
-          attr: { title: names },
+          attr: { title: summary },
         });
-        this.wechatNotice.createSpan({ cls: 'smart-red-wechat-notice-icon', text: 'ⓘ' });
+        this.wechatNotice.createSpan({ cls: 'smart-red-wechat-notice-icon', text: renderErrors.length > 0 ? '⚠' : 'ⓘ' });
         this.wechatNotice.createSpan({
           cls: 'smart-red-wechat-notice-text',
-          text: `含 ${this.lastWeChatResult.audit.localImages.length} 张本地图片，复制后请在公众号后台补传：${names}`,
+          text: summary,
         });
       }
       this.updateFilmstrip();
