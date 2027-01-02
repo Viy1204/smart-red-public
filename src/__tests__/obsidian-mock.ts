@@ -73,10 +73,26 @@ export class PluginSettingTab {
 }
 
 export class Notice {
+  static history: string[] = [];
   message: string;
-  constructor(message: string) {
+  constructor(message: string, _timeout?: number) {
     this.message = message;
+    Notice.history.push(message);
   }
+}
+
+export type MockRequestUrlHandler = (request: any) => Promise<any>;
+let mockRequestUrlHandler: MockRequestUrlHandler | null = null;
+
+export function setMockRequestUrlHandler(handler: MockRequestUrlHandler | null): void {
+  mockRequestUrlHandler = handler;
+}
+
+export async function requestUrl(request: any): Promise<any> {
+  if (mockRequestUrlHandler) {
+    return mockRequestUrlHandler(request);
+  }
+  throw new Error('Unexpected requestUrl call in test without mock handler');
 }
 
 export class Modal {
@@ -204,6 +220,19 @@ export class Setting {
     this.settingEl.appendChild(button);
     return this;
   }
+  addButton(cb: any): Setting {
+    const button = document.createElement('button');
+    const api = {
+      buttonEl: button,
+      setButtonText: (value: string) => { button.textContent = value; return api; },
+      setDisabled: (disabled: boolean) => { button.disabled = disabled; return api; },
+      setCta: () => api,
+      onClick: (fn: any) => { button.addEventListener('click', fn); return api; },
+    };
+    cb(api);
+    this.settingEl.appendChild(button);
+    return this;
+  }
   addToggle(cb: any): Setting {
     const input = document.createElement('input');
     input.type = 'checkbox';
@@ -236,6 +265,7 @@ export class App {
       on: () => {},
       off: () => {},
       read: async () => '',
+      readBinary: async () => new ArrayBuffer(0),
     };
     this.workspace = {
       getActiveFile: () => null,

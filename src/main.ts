@@ -5,6 +5,7 @@ import { getTemplate } from './templates/gallery';
 import { usesOwnPalette } from './typography';
 import { THEME_COLOR_KEYS } from './palettes';
 import { cloneDefaultBrandPresets, normalizeBrandPresets } from './presets';
+import { normalizeWeChatDraftSyncSettings } from './wechat-api';
 
 function normalizeSettings(raw: Partial<SmartRedSettings> & { headingLevel?: unknown }): SmartRedSettings {
   const rawHeadingLevel: unknown = raw.headingLevel;
@@ -35,6 +36,7 @@ function normalizeSettings(raw: Partial<SmartRedSettings> & { headingLevel?: unk
         ? Math.min(18, Math.max(14, Math.round(raw.wechat.baseFontSize)))
         : DEFAULT_SETTINGS.wechat.baseFontSize,
     },
+    wechatDraftSync: normalizeWeChatDraftSyncSettings(raw.wechatDraftSync),
     template,
     paletteId: typeof raw.paletteId === 'string' && raw.paletteId.trim()
       ? raw.paletteId.trim()
