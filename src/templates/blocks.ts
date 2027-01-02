@@ -167,6 +167,31 @@ function renderCallout(block: SemanticBlock): string {
   ].join("");
 }
 
+function extractImageDisplayName(src: string): string {
+  const trimmed = src.trim();
+  if (!trimmed) return "未命名图片";
+  const withoutQuery = trimmed.split(/[?#]/)[0];
+  const segments = withoutQuery.split(/[\\/]/).filter(Boolean);
+  const last = segments[segments.length - 1] || trimmed;
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
+function formatImageLoadError(reason: string): string {
+  switch (reason) {
+    case "timeout":
+      return "加载超时（>1.6s）";
+    case "invalid_dimensions":
+      return "图片尺寸无效";
+    case "load_error":
+    default:
+      return "图片加载失败";
+  }
+}
+
 export function renderBlock(block: SemanticBlock): string {
   switch (block.type) {
     case BlockType.Heading: {
@@ -191,6 +216,26 @@ export function renderBlock(block: SemanticBlock): string {
     }
     case BlockType.Image: {
       const alt = (block.metadata?.alt as string | undefined) || "";
+      const caption = alt ? `<figcaption>${renderInlineMarkdown(alt)}</figcaption>` : "";
+      const loadError = typeof block.metadata?.loadError === "string" ? block.metadata.loadError : "";
+      if (loadError) {
+        const rawSrc =
+          typeof block.metadata?.rawSrc === "string" && block.metadata.rawSrc.trim()
+            ? block.metadata.rawSrc
+            : block.content;
+        const fileName = extractImageDisplayName(rawSrc);
+        const reasonText = formatImageLoadError(loadError);
+        return [
+          `<figure class="image-block">`,
+          `<div class="image-block-error" data-load-error="${escapeHtml(loadError)}">`,
+          `<div class="image-block-error-badge">图片未加载</div>`,
+          `<div class="image-block-error-name">${escapeHtml(fileName)}</div>`,
+          `<div class="image-block-error-reason">${escapeHtml(reasonText)}</div>`,
+          `</div>`,
+          caption,
+          `</figure>`,
+        ].join("");
+      }
       const naturalWidth = block.metadata?.naturalWidth;
       const naturalHeight = block.metadata?.naturalHeight;
       let imgAttrs = "";
@@ -200,7 +245,6 @@ export function renderBlock(block: SemanticBlock): string {
           ` width="${Math.round(naturalWidth)}" height="${Math.round(naturalHeight)}"` +
           ` style="width: min(100%, ${widthAtMaxHeight}px); height: auto;"`;
       }
-      const caption = alt ? `<figcaption>${renderInlineMarkdown(alt)}</figcaption>` : "";
       return `<figure class="image-block"><img src="${escapeHtml(block.content)}" alt="${escapeHtml(alt)}"${imgAttrs} />${caption}</figure>`;
     }
     case BlockType.Table:

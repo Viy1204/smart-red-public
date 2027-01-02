@@ -82,6 +82,35 @@ export function isLikelyBlankImageData(
 	return maxR - minR <= 3 && maxG - minG <= 3 && maxB - minB <= 3 && maxA - minA <= 3;
 }
 
+export type ExportErrorReason =
+	| "renderer_null"
+	| "empty_png"
+	| "invalid_mime"
+	| "blank_png"
+	| "zip_failed";
+
+export class ExportPageError extends Error {
+	readonly pageIndex: number;
+	readonly reason: ExportErrorReason;
+
+	constructor(pageIndex: number, reason: ExportErrorReason, message: string) {
+		super(message);
+		this.name = "ExportPageError";
+		this.pageIndex = pageIndex;
+		this.reason = reason;
+		Object.setPrototypeOf(this, ExportPageError.prototype);
+	}
+}
+
+export type ExportProgressStage = "rendering" | "rendered" | "zipping";
+
+export interface ExportProgressEvent {
+	completed: number;
+	total: number;
+	pageIndex: number;
+	stage: ExportProgressStage;
+}
+
 export class ExportPipeline {
 	private config: ExportConfig;
 
@@ -99,7 +128,9 @@ export class ExportPipeline {
 		await this.waitForImages(container);
 		const blob = await this.renderToImage(container);
 		if (!blob) {
-			throw new Error(
+			throw new ExportPageError(
+				pageIndex,
+				"renderer_null",
 				`Export failed for page ${pageIndex}: both renderers returned null`,
 			);
 		}
@@ -118,10 +149,13 @@ export class ExportPipeline {
 		containers: HTMLElement[],
 		title?: string,
 		hasCover = false,
+		onProgress?: (progress: ExportProgressEvent) => void,
 	): Promise<Blob> {
 		const files: Record<string, Uint8Array> = {};
+		const total = containers.length;
 
-		for (let i = 0; i < containers.length; i++) {
+		for (let i = 0; i < total; i++) {
+			onProgress?.({ completed: i, total, pageIndex: i, stage: "rendering" });
 			const blob = await this.renderToBlob(containers[i], i);
 			const array = new Uint8Array(await blob.arrayBuffer());
 			const name = hasCover
@@ -130,12 +164,26 @@ export class ExportPipeline {
 					: pageFileName(i - 1, title)
 				: pageFileName(i, title);
 			files[name] = array;
+			onProgress?.({ completed: i + 1, total, pageIndex: i, stage: "rendered" });
 		}
+
+		onProgress?.({
+			completed: total,
+			total,
+			pageIndex: Math.max(0, total - 1),
+			stage: "zipping",
+		});
 
 		return new Promise((resolve, reject) => {
 			zip(files, (err, data) => {
 				if (err) {
-					reject(err);
+					reject(
+						new ExportPageError(
+							-1,
+							"zip_failed",
+							`Export failed while creating ZIP: ${err.message || String(err)}`,
+						),
+					);
 				} else {
 					resolve(new Blob([data], { type: "application/zip" }));
 				}
@@ -190,13 +238,25 @@ export class ExportPipeline {
 
 	private async validateBlob(blob: Blob, pageIndex: number): Promise<void> {
 		if (blob.size <= 0) {
-			throw new Error(`Export failed for page ${pageIndex}: renderer returned an empty PNG`);
+			throw new ExportPageError(
+				pageIndex,
+				"empty_png",
+				`Export failed for page ${pageIndex}: renderer returned an empty PNG`,
+			);
 		}
 		if (blob.type && blob.type !== "image/png") {
-			throw new Error(`Export failed for page ${pageIndex}: renderer returned ${blob.type}`);
+			throw new ExportPageError(
+				pageIndex,
+				"invalid_mime",
+				`Export failed for page ${pageIndex}: renderer returned ${blob.type}`,
+			);
 		}
 		if (await this.isLikelyBlankBlob(blob)) {
-			throw new Error(`Export failed for page ${pageIndex}: renderer returned a blank PNG`);
+			throw new ExportPageError(
+				pageIndex,
+				"blank_png",
+				`Export failed for page ${pageIndex}: renderer returned a blank PNG`,
+			);
 		}
 	}
 

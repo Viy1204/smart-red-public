@@ -1,7 +1,11 @@
 import "./dom-setup";
 import * as images from "html-to-image";
 import { describe, test, expect, beforeEach, spyOn } from "bun:test";
-import { ExportPipeline } from "../export-pipeline";
+import {
+	ExportPipeline,
+	ExportPageError,
+	type ExportProgressEvent,
+} from "../export-pipeline";
 
 beforeEach(() => {
 	if (!(globalThis as any).document?.fonts) {
@@ -135,3 +139,88 @@ test("timeout releases a stalled decode and late completion cannot clean up twic
     timer.mockRestore();
   }
 }, 1000);
+
+describe("ExportPipeline structured errors and progress", () => {
+	test("renderToBlob throws ExportPageError with renderer_null when both renderers return null", async () => {
+		const pipeline = new ExportPipeline();
+		const container = document.createElement("div");
+		try {
+			await pipeline.renderToBlob(container, 2);
+			expect.unreachable("should have thrown ExportPageError");
+		} catch (err) {
+			expect(err).toBeInstanceOf(ExportPageError);
+			const pageErr = err as ExportPageError;
+			expect(pageErr.pageIndex).toBe(2);
+			expect(pageErr.reason).toBe("renderer_null");
+			expect(pageErr.message).toContain("Export failed for page 2");
+		}
+	});
+
+	test("validateBlob throws ExportPageError for empty_png, invalid_mime, and blank_png", async () => {
+		const pipeline = new ExportPipeline() as any;
+
+		try {
+			await pipeline.validateBlob(new Blob([], { type: "image/png" }), 1);
+			expect.unreachable("empty blob should throw");
+		} catch (err) {
+			expect(err).toBeInstanceOf(ExportPageError);
+			expect((err as ExportPageError).pageIndex).toBe(1);
+			expect((err as ExportPageError).reason).toBe("empty_png");
+		}
+
+		try {
+			await pipeline.validateBlob(new Blob(["abc"], { type: "image/jpeg" }), 3);
+			expect.unreachable("invalid mime should throw");
+		} catch (err) {
+			expect(err).toBeInstanceOf(ExportPageError);
+			expect((err as ExportPageError).pageIndex).toBe(3);
+			expect((err as ExportPageError).reason).toBe("invalid_mime");
+		}
+
+		const blankSpy = spyOn(pipeline, "isLikelyBlankBlob").mockResolvedValueOnce(true);
+		try {
+			await pipeline.validateBlob(new Blob(["abc"], { type: "image/png" }), 4);
+			expect.unreachable("blank png should throw");
+		} catch (err) {
+			expect(err).toBeInstanceOf(ExportPageError);
+			expect((err as ExportPageError).pageIndex).toBe(4);
+			expect((err as ExportPageError).reason).toBe("blank_png");
+		} finally {
+			blankSpy.mockRestore();
+		}
+	});
+
+	test("exportAllPages invokes onProgress before and after each page and before zipping", async () => {
+		const pipeline = new ExportPipeline();
+		const renderSpy = spyOn(pipeline, "renderToBlob").mockImplementation(
+			async (_el, idx) => new Blob([`page-${idx}`], { type: "image/png" }),
+		);
+		const events: ExportProgressEvent[] = [];
+		try {
+			const containers = [
+				document.createElement("div"),
+				document.createElement("div"),
+				document.createElement("div"),
+			];
+			const zipBlob = await pipeline.exportAllPages(
+				containers,
+				"进度测试",
+				true,
+				(event) => events.push(event),
+			);
+			expect(zipBlob.type).toBe("application/zip");
+			expect(events).toEqual([
+				{ completed: 0, total: 3, pageIndex: 0, stage: "rendering" },
+				{ completed: 1, total: 3, pageIndex: 0, stage: "rendered" },
+				{ completed: 1, total: 3, pageIndex: 1, stage: "rendering" },
+				{ completed: 2, total: 3, pageIndex: 1, stage: "rendered" },
+				{ completed: 2, total: 3, pageIndex: 2, stage: "rendering" },
+				{ completed: 3, total: 3, pageIndex: 2, stage: "rendered" },
+				{ completed: 3, total: 3, pageIndex: 2, stage: "zipping" },
+			]);
+		} finally {
+			renderSpy.mockRestore();
+		}
+	});
+});
+
