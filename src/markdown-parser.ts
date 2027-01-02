@@ -110,8 +110,6 @@ export class MarkdownParser {
     text = this.stripFrontmatter(text);
     text = this.convertImageEmbeds(text);
     text = this.stripEmbeds(text);
-    text = this.stripMermaid(text);
-    text = this.stripMath(text);
     return text;
   }
 
@@ -131,14 +129,6 @@ export class MarkdownParser {
     return text
       .replace(/^[ \t]*!\[\[[^\]]+\]\][ \t]*(?:\r?\n(?:[ \t]*\r?\n)?)?/gm, '')
       .replace(/!\[\[[^\]]+\]\]/g, '');
-  }
-
-  private stripMermaid(text: string): string {
-    return text.replace(/```mermaid\n[\s\S]*?```\n?/g, '');
-  }
-
-  private stripMath(text: string): string {
-    return text.replace(/\$\$[\s\S]*?\$\$/g, '');
   }
 
   private parseBlocks(text: string, softLineBreaks = false): SemanticBlock[] {
@@ -185,10 +175,29 @@ export class MarkdownParser {
       if (line.trimStart().startsWith('```')) {
         const lang = line.trimStart().slice(3).trim();
         const { content: codeContent, endLine } = this.collectCodeBlock(lines, i);
+        if (lang.toLowerCase() === 'mermaid') {
+          blocks.push({
+            type: BlockType.Mermaid,
+            content: codeContent,
+            metadata: { language: 'mermaid' },
+          });
+        } else {
+          blocks.push({
+            type: BlockType.CodeBlock,
+            content: codeContent,
+            metadata: { language: lang || 'text' },
+          });
+        }
+        i = endLine + 1;
+        continue;
+      }
+
+      if (line.trimStart().startsWith('$$')) {
+        const { content: mathContent, endLine, unclosed } = this.collectMathBlock(lines, i);
         blocks.push({
-          type: BlockType.CodeBlock,
-          content: codeContent,
-          metadata: { language: lang || 'text' },
+          type: BlockType.MathBlock,
+          content: mathContent,
+          ...(unclosed ? { metadata: { unclosed: true } } : {}),
         });
         i = endLine + 1;
         continue;
@@ -277,6 +286,45 @@ export class MarkdownParser {
     return { content: content.join('\n'), endLine: i };
   }
 
+  private collectMathBlock(
+    lines: string[],
+    start: number
+  ): { content: string; endLine: number; unclosed: boolean } {
+    const firstTrimmed = lines[start].trim();
+    if (firstTrimmed.length >= 4 && firstTrimmed.endsWith('$$')) {
+      return {
+        content: firstTrimmed.slice(2, -2).trim(),
+        endLine: start,
+        unclosed: false,
+      };
+    }
+
+    const content: string[] = [];
+    const firstRemainder = firstTrimmed.slice(2).trim();
+    if (firstRemainder) {
+      content.push(firstRemainder);
+    }
+
+    let i = start + 1;
+    while (i < lines.length) {
+      const trimmed = lines[i].trim();
+      if (trimmed === '$$') {
+        return { content: content.join('\n').trim(), endLine: i, unclosed: false };
+      }
+      if (trimmed.endsWith('$$')) {
+        const beforeClose = trimmed.slice(0, -2).trim();
+        if (beforeClose) {
+          content.push(beforeClose);
+        }
+        return { content: content.join('\n').trim(), endLine: i, unclosed: false };
+      }
+      content.push(lines[i]);
+      i++;
+    }
+
+    return { content: content.join('\n').trim(), endLine: lines.length - 1, unclosed: true };
+  }
+
   private collectTable(lines: string[], start: number): { content: string; endLine: number } {
     const content: string[] = [];
     let i = start;
@@ -334,6 +382,7 @@ export class MarkdownParser {
       if (line.trim() === '') break;
       if (line.trimStart().startsWith('#')) break;
       if (line.trimStart().startsWith('```')) break;
+      if (line.trimStart().startsWith('$$')) break;
       if (line.trimStart().startsWith('|')) break;
       if (line.trimStart().startsWith('>')) break;
       if (/^[\s]*[-*+]\s/.test(line)) break;

@@ -95,7 +95,7 @@ The inline compiler (`src/wechat-compiler.ts`) produces clean, paste-safe HTML d
 
 ### Supported Markdown
 
-Smart RED supports H1–H6 headings, **bold**, `==highlights==`, *italic*, ~~strikethrough~~, inline code, links and `[[wikilink]]` labels, unordered/ordered/task lists, blockquotes, Obsidian Callouts (`> [!tip]`, `> [!warning]`, `> [!quote]`, `> [!note]`, etc.), fenced code blocks, tables, images (including `![[photo.png|alt]]`), and `---` manual breaks. Non-image `![[embeds]]`, `mermaid` fences, and `$$math$$` blocks are stripped before rendering.
+Smart RED supports H1–H6 headings, **bold**, `==highlights==`, *italic*, ~~strikethrough~~, inline code, inline math (`$...$`), display math (`$$...$$`), `mermaid` diagrams, links and `[[wikilink]]` labels, unordered/ordered/task lists, blockquotes, Obsidian Callouts (`> [!tip]`, `> [!warning]`, `> [!quote]`, `> [!note]`, etc.), fenced code blocks, tables, images (including `![[photo.png|alt]]`), and `---` manual breaks. Math formulas and Mermaid diagrams render locally via Obsidian's built-in MathJax and Mermaid engines with high-DPI PNG rasterization and graceful syntax-error fallbacks. Non-image `![[embeds]]` are stripped before rendering.
 
 ## Frontmatter Reference
 

@@ -2,6 +2,8 @@ export enum BlockType {
   Paragraph = 'paragraph',
   Heading = 'heading',
   CodeBlock = 'code_block',
+  MathBlock = 'math_block',
+  Mermaid = 'mermaid',
   Image = 'image',
   Table = 'table',
   Blockquote = 'blockquote',

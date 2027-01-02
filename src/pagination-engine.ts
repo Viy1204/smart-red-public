@@ -1,4 +1,5 @@
 import { SemanticBlock, BlockType } from "./types";
+import { inlineMathSpanRanges } from "./inline-math";
 import {
   breakLines,
   getBreakOpportunities,
@@ -110,11 +111,11 @@ export function sliceParagraph(
   };
 }
 
-const CUT_UNSAFE = /[*`~=[\]\\\n]/;
+const CUT_UNSAFE = /[*`~=[\]\\$\n]/;
 
 // The coarse line cut can bisect a span before refinement even starts.
 function inlineSpanRanges(content: string): Array<[number, number]> {
-  const ranges: Array<[number, number]> = [];
+  const ranges: Array<[number, number]> = [...inlineMathSpanRanges(content)];
   const patterns = [
     /[*][*][^*]+[*][*]/g,
     /==(?:[^=]|=(?!=))+==/g,

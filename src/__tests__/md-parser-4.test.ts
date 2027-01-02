@@ -39,17 +39,25 @@ describe("md-parser: unsupported syntax stripping", () => {
     expect(blocks[0].content).not.toContain("![[image.png]]");
   });
 
-  test("strip mermaid blocks", () => {
+  test("parse mermaid blocks into Mermaid semantic blocks", () => {
     const md = "```mermaid\ngraph TD\n  A-->B\n```\n\nText after";
     const blocks = p.parse(md);
-    expect(blocks.every(b => b.type !== BlockType.CodeBlock || b.metadata?.language !== 'mermaid')).toBe(true);
-    expect(blocks.some(b => b.type === BlockType.Paragraph)).toBe(true);
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0].type).toBe(BlockType.Mermaid);
+    expect(blocks[0].content).toBe("graph TD\n  A-->B");
+    expect(blocks[1].type).toBe(BlockType.Paragraph);
+    expect(blocks[1].content).toBe("Text after");
   });
 
-  test("strip math blocks", () => {
-    const md = "Before $$E=mc^2$$ After";
+  test("parse display math blocks into MathBlock semantic blocks", () => {
+    const md = "Before\n\n$$E=mc^2$$\n\nAfter";
     const blocks = p.parse(md);
-    expect(blocks[0].content).not.toContain("$$");
+    expect(blocks.map((b) => b.type)).toEqual([
+      BlockType.Paragraph,
+      BlockType.MathBlock,
+      BlockType.Paragraph,
+    ]);
+    expect(blocks[1].content).toBe("E=mc^2");
   });
 
   test("preserve wikilinks for template rendering", () => {
